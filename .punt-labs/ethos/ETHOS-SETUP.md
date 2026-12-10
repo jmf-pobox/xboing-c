@@ -134,6 +134,22 @@ moved or deleted. Ethos performs no Git staging or commit; review tracked
 changes and commit normally. Reconnect long-lived MCP servers after installing
 a new binary so they run it.
 
+**Migration order for legacy trace.** The upgrader can only archive legacy
+mission `log.jsonl` and session `audit.jsonl` files that still exist on disk.
+Before pulling a commit that deletes them, run Ethos 5.3.2 on the old revision
+so the local archive receives the trace, and verify the archive contains it.
+If you already pulled the cleanup, check out the pre-upgrade revision, run
+Ethos 5.3.2 there to migrate, then return to the current branch. Do not
+recommit the private trace.
+
+**Redacted audit records across worktrees.** A redacted sealed audit record
+keeps its session ID and timestamp, so a linked worktree holding the original
+payload conflicts with the redacted copy. Coordinate a cutover: update the
+canonical checkout and every linked worktree used with Ethos to the redacted
+record before resuming seals. If a stale local copy conflicts, remove that
+conflicting copy from the linked worktree and pull the redacted version, then
+run `ethos doctor` and confirm that sealing the changed stream succeeds.
+
 ## Verify
 
 ```bash
@@ -170,8 +186,10 @@ DOES add the `@`-import so daily-use guidance auto-injects.
 
 ## Troubleshooting for the agent
 
-- **`ethos doctor` reports "hook missing"** → the storage upgrade
-  reinstalls the audit-seal and trailer git hooks on the next ethos run.
+- **`ethos doctor` reports "hook missing"** → run `ethos enable` in the
+  affected checkout, then rerun `ethos doctor` to verify the audit-seal and
+  trailer git hooks. The storage upgrade does not reinstall hooks on an
+  already-migrated checkout.
 - **`ethos doctor` reports "stale binary version"** → the binary on PATH
   is older than the plugin. Ask the human to run `make install` from a
   shell (agent sessions cannot overwrite their own running binary on
