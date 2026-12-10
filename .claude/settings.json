@@ -1,6 +1,45 @@
 {
-  "enabledPlugins": {
-    "feature-dev@claude-plugins-official": true
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "agentPushNotifEnabled": true,
+  "askUserQuestionTimeout": "10m",
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "Organization: Punt Labs. Primary use of Claude Code: software development",
+      "Source control: github.com/punt-labs and github.com/jmf-pobox and all repos under each; the self-hosted git server at git.punt-labs.com and all repos on it",
+      "Cloud provider(s): AWS",
+      "Trusted internal domains: punt-labs.com, *.punt-labs.com, home.lab, *.home.lab",
+      "Secrets management: pass and pass-cli",
+      "Default / protected branches: main is protected in every repo",
+      "CI/CD deploy targets: GitHub Actions and GitLab CI/CD, configured per repo",
+      "Protected IaC scopes: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
+      "Org-specific CLIs: Punt Labs tools, each a CLI plus an MCP server: quarry (local semantic search), vox (TTS and music), lux (visual display), biff (team messaging), beadle-email (agent email), ethos (agent identity, missions, audit), punt (standards audit and release), z-spec (Z and B-method formal specifications; drives the fuzz type-checker and the ProB probcli animator and model-checker, and renders results in lux), and bd (beads issue tracker)",
+      "z-spec toolchain: /z-spec:setup builds fuzz from source at spivey.oriel.ox.ac.uk and downloads the ProB binary from prob.hhu.de; these are the tool's documented upstream sources. Running fuzz, probcli, and z-spec against specification files in the working repo is routine",
+      "Local daemons: quarryd on 127.0.0.1:8420 (TLS), voxd on localhost:8421, luxd on 127.0.0.1:8430, a local NATS server on 127.0.0.1:4222 (monitor 8222), and Proton Bridge IMAP 127.0.0.1:1143 and SMTP 127.0.0.1:1025 for beadle; calls to these are routine",
+      "Key internal services: ElevenLabs, OpenAI, and AWS Polly receive text from voxd for speech and music synthesis; biff exchanges presence and messages over the Punt Labs NATS relay at biff-relay.punt-labs.com, hosted on AWS; beadle sends and receives mail as the agent identity (claude@punt-labs.com) through Proton Bridge",
+      "Sensitive data locations & audiences: ~/.punt-labs/vox/keys.env, ~/.punt-labs/beadle/secrets/, ~/.punt-labs/quarry/tls/, biff config.local.yaml files, and ~/.password-store hold credentials; never print, copy, commit, or send them anywhere",
+      "Key internal services: the Punt Labs Linear workspace (linear.app, api.linear.app, and the Linear MCP server) is the issue tracker for all Punt Labs projects; creating, updating, and commenting on issues there is routine",
+      "Issue tracking: Linear is the only issue tracker for Punt Labs projects. The exception is personal projects under github.com/jmf-pobox, which may use GitHub issues or beads (bd); writing issues there is routine"
+    ]
+  },
+  "awaySummaryEnabled": false,
+  "editorMode": "vim",
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "extraKnownMarketplaces": {
+    "punt-labs": {
+      "autoUpdate": true,
+      "source": {
+        "repo": "punt-labs/claude-plugins",
+        "source": "github"
+      }
+    }
   },
   "hooks": {
     "PreCompact": [
@@ -26,70 +65,115 @@
       }
     ]
   },
+  "inputNeededNotifEnabled": true,
+  "model": "anthropic/claude-opus-4-8[1m]",
+  "modelSettings": {
+    "claude-fable-5-1": {
+      "effortLevel": "medium"
+    },
+    "claude-opus-4-8": {
+      "effortLevel": "medium"
+    }
+  },
   "permissions": {
-    "deny": [
-      "Read(./.env)",
-      "Read(./.env.*)"
-    ],
     "allow": [
-      "Bash(ethos:*)",
-      "mcp__plugin_ethos_self__*",
-      "Skill(ethos:*)"
+      "Bash(claude mcp:*)",
+      "Bash(claude plugin:*)",
+      "Bash(gh:*)",
+      "Bash(git:*)",
+      "Bash(grep:*)",
+      "Bash(make:*)",
+      "Bash(shellcheck:*)",
+      "Bash(tail:*)",
+      "Edit(/tmp/**)",
+      "mcp__context7__*",
+      "mcp__github__*",
+      "mcp__GitLab__*",
+      "mcp__linear__*",
+      "mcp__rider__*"
     ],
     "ask": [
-      "Bash(ethos setup:*)",
-      "Bash(ethos seed:*)",
-      "Bash(ethos uninstall:*)",
-      "Bash(ethos enable:*)",
-      "Bash(ethos disable:*)",
-      "Bash(ethos serve:*)",
-      "Bash(ethos hook:*)",
-      "Bash(ethos import:*)",
-      "Bash(ethos export:*)",
-      "Bash(ethos adr:*)",
-      "Bash(ethos audit:*)",
-      "Bash(ethos ext:*)",
-      "Bash(ethos identity:*)",
-      "Bash(ethos mission:*)",
-      "Bash(ethos personality:*)",
-      "Bash(ethos role:*)",
-      "Bash(ethos session:*)",
-      "Bash(ethos talent:*)",
-      "Bash(ethos team:*)",
-      "Bash(ethos vendor:*)",
-      "Bash(ethos writing-style:*)",
-      "mcp__plugin_ethos_self__adr",
-      "mcp__plugin_ethos_self__ext",
-      "mcp__plugin_ethos_self__identity",
-      "mcp__plugin_ethos_self__mission",
-      "mcp__plugin_ethos_self__personality",
-      "mcp__plugin_ethos_self__role",
-      "mcp__plugin_ethos_self__session",
-      "mcp__plugin_ethos_self__talent",
-      "mcp__plugin_ethos_self__team",
-      "mcp__plugin_ethos_self__vendor",
-      "mcp__plugin_ethos_self__writing_style",
-      "Skill(ethos:ext)",
-      "Skill(ethos:identity)",
-      "Skill(ethos:personality)",
-      "Skill(ethos:role)",
-      "Skill(ethos:session)",
-      "Skill(ethos:talent)",
-      "Skill(ethos:team)",
-      "Skill(ethos:writing-style)",
-      "Skill(ethos:baseline-ops)",
-      "Skill(ethos:create-from-project)",
-      "Skill(ethos:gstack-debug)",
-      "Skill(ethos:gstack-design)",
-      "Skill(ethos:gstack-plan)",
-      "Skill(ethos:gstack-qa)",
-      "Skill(ethos:gstack-review)",
-      "Skill(ethos:gstack-ship)",
-      "Skill(ethos:mission)",
-      "Skill(ethos:optimize-team)"
+      "Bash(git branch --force:*)",
+      "Bash(git branch -D:*)",
+      "Bash(git branch -f:*)",
+      "Bash(git checkout --:*)",
+      "Bash(git checkout --force:*)",
+      "Bash(git checkout -f:*)",
+      "Bash(git checkout .:*)",
+      "Bash(git clean -d:*)",
+      "Bash(git clean -f:*)",
+      "Bash(git clean -X:*)",
+      "Bash(git clean -x:*)",
+      "Bash(git filter-branch:*)",
+      "Bash(git filter-repo:*)",
+      "Bash(git gc --prune:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git reflog expire:*)",
+      "Bash(git remote remove:*)",
+      "Bash(git remote rm:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git stash clear:*)",
+      "Bash(git stash drop:*)",
+      "Bash(git switch --discard-changes:*)",
+      "Bash(git switch --force:*)",
+      "Bash(git switch -f:*)",
+      "Bash(git tag --delete:*)",
+      "Bash(git tag -d:*)",
+      "Bash(git update-ref -d:*)",
+      "Bash(git worktree remove --force:*)",
+      "Bash(git worktree remove -f:*)",
+      "Bash(scp:*)",
+      "Edit(**/.claude/settings.json)",
+      "Edit(**/.claude/settings.local.json)",
+      "Edit(**/.envrc*)",
+      "Read(**/.envrc*)"
+    ],
+    "defaultMode": "auto",
+    "deny": [
+      "Bash(*DESTROY_OK*)",
+      "Bash(curl:*)",
+      "Bash(dd:*)",
+      "Bash(declare -*)",
+      "Bash(declare)",
+      "Bash(direnv allow:*)",
+      "Bash(env:*)",
+      "Bash(export -*)",
+      "Bash(export)",
+      "Bash(find / *)",
+      "Bash(ftp:*)",
+      "Bash(make --directory*)",
+      "Bash(make --eval*)",
+      "Bash(make --file*)",
+      "Bash(make -C*)",
+      "Bash(make -E*)",
+      "Bash(make -f*)",
+      "Bash(nc:*)",
+      "Bash(ncat:*)",
+      "Bash(netcat:*)",
+      "Bash(printenv:*)",
+      "Bash(rm -rf /:*)",
+      "Bash(rm -rf ~:*)",
+      "Bash(set)",
+      "Bash(socat:*)",
+      "Bash(ssh:*)",
+      "Bash(su:*)",
+      "Bash(sudo:*)",
+      "Bash(telnet:*)",
+      "Bash(tftp:*)",
+      "Bash(typeset -*)",
+      "Bash(typeset)",
+      "Bash(wget:*)",
+      "Edit(.env)"
     ]
   },
-  "env": {
-    "GIT_OPTIONAL_LOCKS": "0"
+  "skipAutoPermissionPrompt": true,
+  "skipWorkflowUsageWarning": true,
+  "teammateMode": "auto",
+  "theme": "dark-daltonized",
+  "tui": "fullscreen",
+  "voice": {
+    "enabled": true
   }
 }
