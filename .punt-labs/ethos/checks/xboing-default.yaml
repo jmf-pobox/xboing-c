@@ -1,5 +1,5 @@
 name: xboing-default
-description: Fast edit feedback and commit formatting, with the full make check gate at handoff.
+description: Fast edit feedback and commit-time formatting. The full make check gate runs before every PR (docs/WORKFLOW.md Gate 2) and in CI.
 checks:
   - name: clang-format
     stage: edit
@@ -21,9 +21,3 @@ checks:
     files: ["src/*.c", "include/*.h"]
     run: [clang-format, --dry-run, --Werror, "{files}"]
     on_fail: block
-  - name: full-gate
-    stage: handoff
-    files: all
-    run: [make, check]
-    on_fail: block
-    timeout: 30m
