@@ -1,0 +1,29 @@
+name: xboing-default
+description: Fast edit feedback and commit formatting, with the full make check gate at handoff.
+checks:
+  - name: clang-format
+    stage: edit
+    files: ["src/*.c", "include/*.h"]
+    run: [clang-format, --dry-run, --Werror, "{file}"]
+    on_fail: advisory
+  - name: shellcheck
+    stage: edit
+    files: ["**/*.sh"]
+    run: [shellcheck, "{file}"]
+    on_fail: advisory
+  - name: markdownlint
+    stage: edit
+    files: ["**/*.md"]
+    run: [markdownlint-cli2, "{file}"]
+    on_fail: advisory
+  - name: clang-format-staged
+    stage: commit
+    files: ["src/*.c", "include/*.h"]
+    run: [clang-format, --dry-run, --Werror, "{files}"]
+    on_fail: block
+  - name: full-gate
+    stage: handoff
+    files: all
+    run: [make, check]
+    on_fail: block
+    timeout: 30m
