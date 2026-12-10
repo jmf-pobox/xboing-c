@@ -66,7 +66,6 @@
     ]
   },
   "inputNeededNotifEnabled": true,
-  "model": "anthropic/claude-opus-4-8[1m]",
   "modelSettings": {
     "claude-fable-5-1": {
       "effortLevel": "medium"
