@@ -14,8 +14,8 @@ on demand, close it when done.
    - **"No global content"**: run `ethos seed` first (below).
    - **"No identity resolved"**: run `ethos setup` (below).
 
-Each command below is idempotent. Re-running upgrades in place; it does not
-overwrite state you have already committed.
+Seed, enable and setup below can be re-run to refresh integration/content.
+Older storage layouts need no step here: ethos upgrades them itself.
 
 ## `ethos seed` — populate global starter content (once per machine)
 
@@ -33,18 +33,21 @@ versions may ship additional starter content.
 
 ## `ethos enable` — turn ethos on in the current repo
 
-Writes the `.punt-labs/ethos` tracking marker, adds
-`@.punt-labs/ethos/CLAUDE.md` to the repo's top-level `CLAUDE.md` (so agent
-sessions in this repo auto-load daily-use ethos guidance), and registers
-the SessionStart / PreCompact / pre-commit hooks in `.claude/settings.json`.
+Deposits the vendored agent guide and its manifest, writes the enabled
+marker, adds `@.punt-labs/ethos/CLAUDE.md` to the repo's top-level
+`CLAUDE.md` (so agent sessions in this repo auto-load daily-use ethos
+guidance), and chains the audit-seal and trailer git hooks.
 
 ```bash
 ethos enable
 ```
 
 After enable, restart Claude Code once so SessionStart fires with the new
-hook configuration. `ethos disable` reverses this; `ethos disable --purge`
-also removes the `.punt-labs/ethos/` subtree.
+hook configuration. `ethos disable` reverses this: it removes the import
+line, deletes the marker, and unchains the git hooks. It is non-destructive:
+the guide, config and audit data stay on disk. It refuses while a sibling
+worktree is still enabled, because the git hooks are shared; `ethos disable
+--force` unchains anyway.
 
 ## `ethos setup` — populate this repo's identities + team
 
@@ -67,15 +70,76 @@ ethos setup --file config.yaml     # non-interactive, from a config file
 | `foundation` (default) | The general sidecar content seeded by `ethos seed` (all roles, all talents, all personalities available globally). No bundle-scoped subset — just uses everything already global. | Most repos. Default. |
 | `gstack` | Small pre-composed starter team: `ceo`, `coo`, `architect`, `product-lead`, `implementer`, `reviewer`, `qa-engineer`, `security-reviewer`. Ships two pipelines: `gstack-plan` (design) and `gstack-ship` (implement). Tagline: "Boil the Lake, Search Before Building, User Sovereignty." | Repos starting greenfield with a small team and want a curated starter roster instead of building one from scratch. |
 
-Everything the wizard writes is git-tracked — commit these so the identity
-graph is shared with the rest of the team.
+The wizard's identity graph and configuration are intended for Git — stage
+and commit them explicitly so they are shared with the rest of the team.
+
+## Storage policy (DES-079)
+
+See the
+[storage and publication contract](https://github.com/punt-labs/ethos/blob/main/docs/storage-layout.md)
+for paths and the test that proves each promise.
+
+Resolve the canonical store root **S** through Git's common directory,
+separately from the invoking checkout **C**. S owns shared source/blame records
+under `S/.punt-labs/ethos/`. All repository-local live logs, retained archives,
+overlays, locks, receipts, scratch and temporary staging belong under
+`S/.punt-labs/local/ethos/`. C owns
+generated agents, guide/marker/import deposits and publication/index effects.
+In a normal checkout S = C; a linked feature checkout usually differs.
+
+```yaml
+# S/.punt-labs/ethos.yaml (alongside the existing identity/team settings)
+record: blame   # default if omitted; full opts in prospectively
+```
+
+- Both modes retain local prompts, full reflections, mission events and
+  session audits at S. Default blame sealing does not query or change the
+  index. Full mode adds eligible published copies into C, including sealed
+  session audits, without relocating the only local copy.
+- Consent is captured per immutable entry. A mode switch neither promotes
+  private older history nor deletes published history. Missing/legacy consent
+  is private. Previously eligible pending copies remain retryable after a
+  switch back to blame; the switch alone publishes nothing.
+- Validate configuration once per request, including each long-lived MCP
+  call. Invalid `record` values fail visibly; no fallback location is allowed.
+- Re-enable maintains the shared local-zone exclusion, never mode-specific
+  ignores inside `.punt-labs/ethos/`. Use ordinary staging for intended
+  publication/export output, never force-add.
+- All repository temporaries, including rollback and symlink-target staging,
+  stay in S's local zone. Cross-filesystem rename/link refuses with the old
+  target intact, without adjacent-temp or copy-over fallback.
+- Removing a linked C distinct from S must retain prompts, reflections,
+  chunks and unsealed tails without SessionEnd. Deleting S or its local data
+  is not covered. Local retained history is not disposable scratch.
+- Worker artifacts, including `MISSION_ARTIFACTS_DIR`, must target local
+  scratch. Ethos never moves, exports or redacts agent-owned files.
+
+### Automatic storage upgrade
+
+Ethos upgrades its own storage. Every CLI command, hook and MCP call first
+checks a stamp (`S/.punt-labs/local/ethos/layout.yaml` and
+`~/.punt-labs/ethos/layout.yaml`); when a stamp is missing, ethos converts
+older layouts into the shared local zone and appends what it did to
+`~/.punt-labs/ethos/logs/ethos.log`. The only output is one line, and only
+when something changed:
+
+`ethos: upgraded storage (N items; see ~/.punt-labs/ethos/logs/ethos.log)`
+
+No command is needed, and none exists. A busy lock defers the upgrade to the
+next run. Losses are logged, never fatal.
+
+Shared identities, contracts, results, corrections, provenance and ADRs,
+private credentials, configuration, global data and agent-owned files are never
+moved or deleted. Ethos performs no Git staging or commit; review tracked
+changes and commit normally. Reconnect long-lived MCP servers after installing
+a new binary so they run it.
 
 ## Verify
 
 ```bash
 ethos doctor       # should report no missing state
 ethos whoami       # resolves your identity (session roster → git config → OS user)
-ethos session      # current session roster (empty until `ethos iam <handle>` is called)
+ethos session      # current session roster (empty until `ethos session iam <handle>` is called)
 ls .claude/agents/ # regenerated agent files, one per team member with kind: agent
 ```
 
@@ -87,7 +151,7 @@ re-run.
 Every session where you want the persona block injected:
 
 ```bash
-ethos iam <handle>          # e.g. ethos iam claude
+ethos session iam <handle>  # e.g. ethos session iam claude
 ```
 
 Then restart Claude Code (or trigger the SessionStart hook manually). The
@@ -106,14 +170,14 @@ DOES add the `@`-import so daily-use guidance auto-injects.
 
 ## Troubleshooting for the agent
 
-- **`ethos doctor` reports "hook missing"** → run `ethos enable` (it
-  registers all hooks in `.claude/settings.json`).
+- **`ethos doctor` reports "hook missing"** → the storage upgrade
+  reinstalls the audit-seal and trailer git hooks on the next ethos run.
 - **`ethos doctor` reports "stale binary version"** → the binary on PATH
   is older than the plugin. Ask the human to run `make install` from a
   shell (agent sessions cannot overwrite their own running binary on
   macOS).
 - **Persona block not appearing** → SessionStart hook only fires at
-  session start. Restart Claude Code. Also verify `ethos iam <handle>`
+  session start. Restart Claude Code. Also verify `ethos session iam <handle>`
   was called for this session.
 - **`.claude/agents/<handle>.md` regenerated with wrong content** → the
   source is `.punt-labs/ethos/identities/<handle>.yaml` +
