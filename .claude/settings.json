@@ -86,7 +86,10 @@
       "mcp__github__*",
       "mcp__GitLab__*",
       "mcp__linear__*",
-      "mcp__rider__*"
+      "mcp__rider__*",
+      "Bash(quarry:*)",
+      "mcp__quarry__*",
+      "Skill(quarry:*)"
     ],
     "ask": [
       "Bash(git branch --force:*)",
@@ -124,7 +127,21 @@
       "Edit(**/.claude/settings.json)",
       "Edit(**/.claude/settings.local.json)",
       "Edit(**/.envrc*)",
-      "Read(**/.envrc*)"
+      "Read(**/.envrc*)",
+      "Bash(quarry login:*)",
+      "Bash(quarry logout:*)",
+      "Bash(quarry remote:*)",
+      "Bash(quarry install:*)",
+      "Bash(quarry uninstall:*)",
+      "Bash(quarry enable:*)",
+      "Bash(quarry disable:*)",
+      "Bash(quarry captures:*)",
+      "Bash(quarry skills:*)",
+      "Bash(quarry mcp:*)",
+      "Bash(quarry delete:*)",
+      "Bash(quarry use:*)",
+      "Bash(quarry prune-mcp-shadow:*)",
+      "mcp__quarry__delete"
     ],
     "defaultMode": "auto",
     "deny": [
