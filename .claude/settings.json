@@ -7,26 +7,6 @@
     "pr": "",
     "sessionUrl": false
   },
-  "autoMode": {
-    "environment": [
-      "$defaults",
-      "Organization: Punt Labs. Primary use of Claude Code: software development",
-      "Source control: github.com/punt-labs and github.com/jmf-pobox and all repos under each; the self-hosted git server at git.punt-labs.com and all repos on it",
-      "Cloud provider(s): AWS",
-      "Trusted internal domains: punt-labs.com, *.punt-labs.com, home.lab, *.home.lab",
-      "Secrets management: pass and pass-cli",
-      "Default / protected branches: main is protected in every repo",
-      "CI/CD deploy targets: GitHub Actions and GitLab CI/CD, configured per repo",
-      "Protected IaC scopes: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries `prod` or `production` as a whole word or name segment",
-      "Org-specific CLIs: Punt Labs tools, each a CLI plus an MCP server: quarry (local semantic search), vox (TTS and music), lux (visual display), biff (team messaging), beadle-email (agent email), ethos (agent identity, missions, audit), punt (standards audit and release), z-spec (Z and B-method formal specifications; drives the fuzz type-checker and the ProB probcli animator and model-checker, and renders results in lux), and bd (beads issue tracker)",
-      "z-spec toolchain: /z-spec:setup builds fuzz from source at spivey.oriel.ox.ac.uk and downloads the ProB binary from prob.hhu.de; these are the tool's documented upstream sources. Running fuzz, probcli, and z-spec against specification files in the working repo is routine",
-      "Local daemons: quarryd on 127.0.0.1:8420 (TLS), voxd on localhost:8421, luxd on 127.0.0.1:8430, a local NATS server on 127.0.0.1:4222 (monitor 8222), and Proton Bridge IMAP 127.0.0.1:1143 and SMTP 127.0.0.1:1025 for beadle; calls to these are routine",
-      "Key internal services: ElevenLabs, OpenAI, and AWS Polly receive text from voxd for speech and music synthesis; biff exchanges presence and messages over the Punt Labs NATS relay at biff-relay.punt-labs.com, hosted on AWS; beadle sends and receives mail as the agent identity (claude@punt-labs.com) through Proton Bridge",
-      "Sensitive data locations & audiences: ~/.punt-labs/vox/keys.env, ~/.punt-labs/beadle/secrets/, ~/.punt-labs/quarry/tls/, biff config.local.yaml files, and ~/.password-store hold credentials; never print, copy, commit, or send them anywhere",
-      "Key internal services: the Punt Labs Linear workspace (linear.app, api.linear.app, and the Linear MCP server) is the issue tracker for all Punt Labs projects; creating, updating, and commenting on issues there is routine",
-      "Issue tracking: Linear is the only issue tracker for Punt Labs projects. The exception is personal projects under github.com/jmf-pobox, which may use GitHub issues or beads (bd); writing issues there is routine"
-    ]
-  },
   "awaySummaryEnabled": false,
   "editorMode": "vim",
   "env": {
@@ -181,7 +161,6 @@
       "Edit(.env)"
     ]
   },
-  "skipAutoPermissionPrompt": true,
   "skipWorkflowUsageWarning": true,
   "teammateMode": "auto",
   "theme": "dark-daltonized",
