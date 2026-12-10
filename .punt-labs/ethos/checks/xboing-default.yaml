@@ -1,0 +1,23 @@
+name: xboing-default
+description: Fast edit feedback and commit-time formatting. Run the full make check gate locally before every PR (docs/WORKFLOW.md Gate 2); CI runs its gates as separate jobs, not through make check.
+checks:
+  - name: clang-format
+    stage: edit
+    files: ["src/*.c", "include/*.h"]
+    run: [clang-format, --dry-run, --Werror, "{file}"]
+    on_fail: advisory
+  - name: shellcheck
+    stage: edit
+    files: ["**/*.sh"]
+    run: [shellcheck, "{file}"]
+    on_fail: advisory
+  - name: markdownlint
+    stage: edit
+    files: ["**/*.md"]
+    run: [markdownlint-cli2, "{file}"]
+    on_fail: advisory
+  - name: clang-format-staged
+    stage: commit
+    files: ["src/*.c", "include/*.h"]
+    run: [clang-format, --dry-run, --Werror, "{files}"]
+    on_fail: block

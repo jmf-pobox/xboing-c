@@ -58,12 +58,16 @@ debian/xboing-dbgsym/
 *.db
 .beads-credential-key
 
-# Plugin tool state — never committed (per-tool subdirs only).
-# Note: `.punt-labs/ethos/` (team source-of-truth) and
-# `.punt-labs/ethos.yaml` (repo config) ARE tracked.
-.punt-labs/quarry/
-.punt-labs/vox/
+# Punt Labs tools. `.punt-labs/local/` is per-machine state and is
+# never committed; everything else under `.punt-labs/ethos/` and
+# `.punt-labs/quarry/`, plus `.punt-labs/ethos.yaml`, is shared and
+# committed. No ignore rules reach inside `.punt-labs/ethos/`.
 .punt-labs/local/
+.punt-labs/vox/
+# Legacy quarry 3.x captures; keep until no machine has files here.
+.punt-labs/quarry/captures/
+# Personal Claude Code guidance (quarry writes it here).
+CLAUDE.local.md
 
 docs/fuzz.sty
 docs/*.mf
@@ -87,7 +91,4 @@ docs/*.bbl
 docs/*.bcf
 docs/*.blg
 docs/*.run.xml
-
-# ethos runtime (never track): mission locks and any nested local zone
-.punt-labs/**/local/**
-.punt-labs/ethos/missions/**/*.lock
+.*.lock
