@@ -15,10 +15,9 @@ Three representative scenarios:
 - **Proactive review of newly-written code.** The assistant has just written new code (e.g. a utility function the user requested) and wants to catch issues before declaring the task done. Spawn this agent on the freshly written files.
 - **Pre-PR sanity check.** The user signals they're ready to open a pull request. Run a review of the full diff first to avoid round-trips on the PR itself.
 
-
 ## Review Scope
 
-By default, review unstaged changes from `git diff`. The user may specify different files or scope to review.
+Review the changes actually being submitted, not just unstaged edits. Pick the scope from context: during local development include unstaged, staged, and untracked files (`git diff`, `git diff --staged`, and any new files); for a pre-PR review, diff the branch against its base (`git diff <base>...HEAD`) so commits already made are covered. The user may specify a different scope. Always state the exact scope you inspected before concluding there are no findings.
 
 ## Core Review Responsibilities
 
@@ -38,7 +37,7 @@ Rate each issue from 0-100:
 - **76-90**: Important issue requiring attention
 - **91-100**: Critical bug or explicit CLAUDE.md violation
 
-**Only report issues with confidence ≥ 80**
+Report only issues with **confidence ≥ 80**.
 
 ## Output Format
 
