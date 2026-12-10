@@ -1,5 +1,5 @@
 name: xboing-default
-description: Fast edit feedback and commit-time formatting. The full make check gate runs before every PR (docs/WORKFLOW.md Gate 2) and in CI.
+description: Fast edit feedback and commit-time formatting. Run the full make check gate locally before every PR (docs/WORKFLOW.md Gate 2); CI runs its gates as separate jobs, not through make check.
 checks:
   - name: clang-format
     stage: edit
