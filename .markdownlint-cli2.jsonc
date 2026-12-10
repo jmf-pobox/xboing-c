@@ -12,6 +12,9 @@
   // gitignored paths — build dirs, .idea, .tmp, the three .punt-labs
   // plugin-state dirs, and node_modules (not in .gitignore, but never
   // committed either).
+  // NOTE: .punt-labs/quarry/CLAUDE.md and .punt-labs/quarry/config.md are
+  // tracked and deliberately NOT ignored; only legacy quarry 3.x captures
+  // under .punt-labs/quarry/captures/ are excluded.
   // NOTE: .punt-labs/ethos/** is tracked and deliberately NOT ignored —
   // it holds 11 real .md files (personalities/talents/writing-styles)
   // that CI lints today.
@@ -25,7 +28,7 @@
     ".beads/**",
     "debian/xboing/**",
     ".idea/**",
-    ".punt-labs/quarry/**",
+    ".punt-labs/quarry/captures/**",
     ".punt-labs/vox/**",
     ".punt-labs/local/**"
   ]
