@@ -24,6 +24,9 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Editor parity STAGE 1 of 12 (design docs/specs/2026-07-11-editor-parity.md
     §2.1, stage list §5.1; committed ffa9e56). Fixes the highest-impact live

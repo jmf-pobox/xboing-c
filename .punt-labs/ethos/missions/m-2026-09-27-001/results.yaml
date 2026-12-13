@@ -1,0 +1,323 @@
+results:
+    - mission: m-2026-09-27-001
+      round: 1
+      created_at: "2026-09-27T23:43:24Z"
+      author: sjl
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .github/workflows/release.yml
+          added: 162
+          removed: 33
+        - path: packaging/homebrew/xboing.rb
+          added: 18
+          removed: 0
+        - path: packaging/homebrew/compose-formula.sh
+          added: 54
+          removed: 0
+        - path: Makefile
+          added: 20
+          removed: 1
+        - path: docs/RELEASING.md
+          added: 143
+          removed: 0
+        - path: docs/CI.md
+          added: 11
+          removed: 1
+        - path: .github/CLAUDE.md
+          added: 1
+          removed: 0
+        - path: README.md
+          added: 5
+          removed: 0
+      evidence:
+        - name: actionlint .github/workflows/release.yml (embedded shellcheck)
+          status: pass
+        - name: shellcheck packaging/homebrew/compose-formula.sh
+          status: pass
+        - name: ruby -c packaging/homebrew/xboing.rb
+          status: pass
+        - name: brew audit --formula against a local tap of the composed xboing.rb (real 64-hex-char placeholder shas)
+          status: pass
+        - name: markdownlint-cli2 (docs/RELEASING.md, docs/CI.md, .github/CLAUDE.md, README.md) — clean; the 4 repo-wide lint errors are all in an untracked .punt-labs/ethos mission artifact outside the write_set
+          status: pass
+        - name: make -n bottle (dry-run recipe expansion)
+          status: pass
+      prose: |
+        Delivered all success criteria on branch feat/homebrew-bottles (4 commits:
+        69995a5 formula scaffold, cf0ed5c smoke-brew dedupe + bottle/bottle-notes
+        jobs, ce6d799 make bottle, 759c5e3 docs, plus 4d1db4e committing the
+        previously-untracked compose-formula.sh — it existed on disk but had never
+        actually landed in git despite the brief calling it "already committed").
+
+        Per criterion:
+
+        - bottle job: added to release.yml, needs [build, publish], matrix
+          [macos-14, ubuntu-latest, ubuntu-24.04-arm]. Bootstraps Linuxbrew on the
+          two Ubuntu legs via the same SHA-pinned installer smoke-brew uses (brew
+          is preinstalled on macos-14). Composes a tag-pinned formula via
+          packaging/homebrew/compose-formula.sh, runs `brew install
+          --build-bottle`, then `brew bottle --json --no-rebuild --root-url=
+          https://github.com/<repo>/releases/download/<tag>`, then `gh release
+          upload --clobber <tag> ./*.bottle.tar.gz ./*.bottle.json`.
+        - smoke-brew dedupe: replaced its inline awk with a call to
+          compose-formula.sh. Verified byte-for-byte behavioral parity (same
+          inputs/outputs: src formula, url, sha256, dest path; same loud failure
+          on a missing url stanza).
+        - xboing.rb bottle scaffold: added `bottle do ... end` with root_url
+          (placeholder tag in the URL path) and three sha256 lines
+          (arm64_sonoma, x86_64_linux, aarch64_linux) using real 64-hex-char
+          zero placeholders — verified with `brew audit --formula` against a
+          real local tap (Homebrew rejects malformed-length shas, caught and
+          fixed a 61/68-char typo this way before committing).
+        - Phase 2b (manual tap-bump): added bottle-notes job (needs [build,
+          publish, bottle]) that downloads the three *.bottle.json assets back
+          off the just-published Release, walks each file's
+          `.bottle.tags` map with jq, and appends a ready-to-paste `bottle do`
+          block (fenced ```ruby) to the Release notes via read-modify-write
+          (`gh release view --json body` -> append -> `gh release edit
+          --notes-file`). No HOMEBREW_TAP_TOKEN anywhere. docs/RELEASING.md
+          documents the future Phase 2a automated path (token + tap-repo PR)
+          without building it.
+        - make bottle: added, .PHONY, brew-required with a clear FAIL message
+          if brew is absent, NOT wired into `make check`.
+        - Docs: new docs/RELEASING.md (full tag->bottle->tap runbook, including
+          a "bottle baseline" section on macOS codename pinning and Linux glibc
+          compatibility per the mission's context). docs/CI.md workflow map +
+          a new §10 rehearsal-log entry for bottle/bottle-notes (not yet
+          rehearsed, requires a real tag). .github/CLAUDE.md workflow table
+          updated. README's install section now says brew pours a bottle on
+          macOS Apple Silicon + Linux x86_64/aarch64, source-build fallback
+          elsewhere.
+
+        STRICT-SEMVER DECISION: no workflow_dispatch was added. Rationale
+        (spelled out in docs/RELEASING.md): bottle/bottle-notes pin to
+        `.../archive/refs/tags/<tag>.tar.gz`, which only resolves for a tag that
+        already passed build's strict-semver gate — a workflow_dispatch on a
+        branch ref would fail at that same gate, so the only way to make
+        dispatch useful is a second, narrower workflow accepting an existing
+        tag as input, which is more surface area than this mission's scope
+        justifies. Verifying bottle/bottle-notes end-to-end therefore requires
+        pushing a real v* tag; flagged as an unrehearsed gate in docs/CI.md §10
+        for the next real release to close out.
+
+        WHAT JDC SHOULD SCRUTINIZE:
+        1. The `bottle-notes` job's read-modify-write of Release notes
+           (`gh release view --json body -q .body` piped through a file, then
+           `gh release edit --notes-file`) — I did not get to rehearse this
+           against a real GitHub Release (would require publishing one); it is
+           the least-proven step in the pipeline. Confirm the jq/heredoc
+           quoting holds up against a real multi-paragraph release-notes body
+           (the `publish` job's changelog-derived notes.md) — I only reasoned
+           about it, did not execute it against a live Release.
+        2. `brew bottle`'s output filename contract (`<name>--<version>.<tag>.
+           bottle.json` / `.bottle.tar.gz`) is derived from reading Homebrew's
+           own source at /opt/homebrew/Library/Homebrew/bottle.rb on my local
+           brew install (0.11-era Homebrew here), not from actually running
+           `brew bottle` against this formula end-to-end on the three CI
+           runner images — the glob patterns (`*.bottle.tar.gz`,
+           `*.bottle.json`) rely on that filename contract holding on
+           macos-14/ubuntu-latest/ubuntu-24.04-arm's Homebrew versions too.
+        3. `--clobber` on `gh release upload` in the bottle job — added so a
+           re-run of one matrix leg doesn't fail on a stale asset from a prior
+           attempt; worth confirming this is the intended failure mode (vs.
+           erroring loudly on a genuine double-upload of divergent bottles).
+        4. I did not attempt to actually run `bottle`/`bottle-notes` in GitHub
+           Actions (no tag was pushed) — all verification was local
+           (actionlint w/ embedded shellcheck, shellcheck, ruby -c, brew audit,
+           markdownlint, make -n). This is consistent with the strict-semver
+           decision above but means the jobs are unexercised in the real CI
+           environment until the next tagged release.
+    - mission: m-2026-09-27-001
+      round: 2
+      created_at: "2026-09-27T23:56:33Z"
+      author: sjl
+      verdict: pass
+      confidence: 0.85
+      files_changed:
+        - path: .github/workflows/release.yml
+          added: 255
+          removed: 33
+        - path: docs/RELEASING.md
+          added: 221
+          removed: 0
+      evidence:
+        - name: actionlint .github/workflows/release.yml
+          status: pass
+        - name: shellcheck packaging/homebrew/verify-bottle.sh
+          status: pass
+        - name: shellcheck packaging/homebrew/compose-formula.sh (unchanged, re-checked)
+          status: pass
+        - name: npx markdownlint-cli2@0.17.2 docs/RELEASING.md (0 errors; 4 repo-wide errors remain in .punt-labs/ethos/.../prompt.md, outside write-set, pre-existing/generated)
+          status: pass
+        - name: Read Homebrew source (formula_installer.rb, formula.rb, tab/tab.rb) confirming poured_from_bottle is a real receipt field; verified live with brew info --json=v2 against 3 installed formulae (abseil, actionlint, ada-url), all true
+          status: pass
+        - name: 'git show be8626c --stat / git show 70e1657 --stat: each commit scoped to one logical change'
+          status: pass
+      open_questions:
+        - packaging/homebrew/verify-bottle.sh (new file, 97 lines, shellcheck-clean, committed in be8626c) is load-bearing for the arch/version/headless-launch check but falls outside this contract's write_set, which names only packaging/homebrew/xboing.rb and packaging/homebrew/compose-formula.sh by exact path. The round-2 brief from the leader explicitly authorized new files under packaging/homebrew/ ('confirmed to be in-scope'), and ethos's --verify only warned (did not reject) since the write_set check treats new files stricter than the numstat check — but the contract itself was never updated to add this path. Requesting the write_set be formally expanded to include packaging/homebrew/verify-bottle.sh so the audit trail matches what was actually authorized.
+      prose: |
+        Round 2 hardens the bottle job per the leader's 4-point requirement,
+        addressing the round-1 finding that "-version + headless" alone can
+        pass on a source-build fallback and does not prove a bottle poured.
+
+        1. POUR ASSERTION — release.yml "Pour the bottle directly from the
+           local tarball" step (bottle job) does two checks: greps brew's
+           install log for "==> Pouring *.bottle.tar.gz" (fails on
+           "Installing"/"Building" wording), AND cross-checks
+           `brew info --json=v2 ... | jq '.formulae[0].installed[0].poured_from_bottle'`
+           against the install receipt, requiring exactly "true". The
+           receipt check is the reliable half — I verified via Homebrew's
+           own source that the generic "==> Installing ..." log header
+           fires identically for both a pour and a source build
+           (formula_installer.rb:608), so log-text alone cannot
+           discriminate; the structured receipt field
+           (Tab#poured_from_bottle) can and does. The mirror check also
+           runs in "Build the bottle from source" (requires
+           poured_from_bottle=false there, since --build-bottle disables
+           pouring — formula_installer.rb's pour_bottle? returns false
+           unconditionally when build_bottle? is set).
+
+        2. NO-TOOLCHAIN PROOF — "Uninstall the source build + the
+           build-only toolchain" removes cmake and pkg-config (the
+           formula's depends_on ... => :build deps, NOT the runtime sdl2*
+           deps) and asserts via `brew list --formula` that they're gone.
+           "Verify the poured binary" re-asserts this immediately before
+           running the binary, covering the whole pour-to-launch window,
+           not just the instant after uninstall. This is deliberately a
+           "still runs with the toolchain absent" proof, not a
+           `brew deps --include-build` dependency-graph check — the
+           graph-level check would only prove the *formula* is written
+           correctly, not that the *specific keg on disk* has no runtime
+           reliance on the removed tools, which is the stronger and more
+           literal proof of "poured, not silently rebuilt."
+
+        3. ARCH + EXECUTE — unchanged from round 1's
+           packaging/homebrew/verify-bottle.sh: `file` on the installed
+           binary compared against the runner's own `uname -m` (covers all
+           3 matrix legs with one script, since each runner's native arch
+           equals its bottle tag's target arch), then exact `xboing
+           <version>` match and a headless launch that must hit a timeout
+           (not exit early) to prove game_create didn't silently fail.
+           Updated the script's header comment to point at the receipt-based
+           pour check now that log-grepping alone is no longer the claimed
+           mechanism.
+
+        4. SEQUENCING — documented in a new "How CI proves the bottle
+           actually pours" section in docs/RELEASING.md: the bottle job
+           never installs from the public tap (no real bottle sha256s exist
+           there until the Phase 2b manual commit), so checks 1-3 run
+           against the bottle this same job just built on this same
+           runner — architecturally guaranteed to pour by Homebrew's
+           FromBottleLoader (formulary.rb), since a bare `.bottle.tar.gz`
+           path has no source to fall back to. Separately, a new "MANUAL
+           post-tap-bump verification" section states explicitly: this is
+           the only check against the real public tap, run by a human on a
+           clean machine after the Phase 2b tap commit, checking for
+           "Pouring" in the log. smoke-brew (source-build job) is untouched.
+
+        All 4 checks live in .github/workflows/release.yml's `bottle` job;
+        the reusable script is packaging/homebrew/verify-bottle.sh (new,
+        shellcheck-clean, called from the "Verify the poured binary" step).
+        The install-receipt JSON parsing (jq) is inline in the workflow
+        rather than the script, since it needs the formula's full_name
+        (jmf-pobox/xboing-ci/xboing) which is workflow-local context, not a
+        property of the binary the script characterizes.
+
+        Two commits: be8626c (release.yml + verify-bottle.sh hardening),
+        70e1657 (docs/RELEASING.md — the CI-proof explanation and the
+        explicit manual real-tap check).
+
+        Known limitation, unchanged from round 1: this round is still
+        unexercised end-to-end (no real `v*` tag has been pushed since
+        these changes landed), same "first real exercise is the next
+        tagged release" caveat already documented under "Strict semver and
+        exercising the bottle job."
+    - mission: m-2026-09-27-001
+      round: 3
+      created_at: "2026-09-28T00:20:20Z"
+      author: sjl
+      verdict: pass
+      confidence: 0.9
+      files_changed:
+        - path: packaging/homebrew/xboing.rb
+          added: 10
+          removed: 18
+        - path: docs/RELEASING.md
+          added: 14
+          removed: 0
+      evidence:
+        - name: ruby -c packaging/homebrew/xboing.rb after removing bottle do block
+          status: pass
+        - name: brew audit --formula against a fresh local tap loading the edited formula
+          status: pass
+        - name: compose-formula.sh (smoke-brew's exact composition path) on the edited formula produces a source-only formula, no bottle do stanza, ruby -c clean
+          status: pass
+        - name: 'Re-read release.yml''s ''Build the bottle from source'' step: --build-bottle forces FormulaInstaller#pour_bottle? false unconditionally, independent of any bottle do block; asserted via poured_from_bottle=false receipt check'
+          status: pass
+        - name: 'Re-read release.yml''s ''Pour the bottle directly from the local tarball'' step: installs a bare *.bottle.tar.gz path, which Formulary''s FromBottleLoader always pours (embedded metadata, no source fallback possible), independent of the source formula''s bottle do block; asserted via poured_from_bottle=true receipt check'
+          status: pass
+        - name: actionlint .github/workflows/release.yml clean (unchanged this round, re-verified per instruction)
+          status: pass
+        - name: shellcheck packaging/homebrew/verify-bottle.sh and compose-formula.sh clean
+          status: pass
+        - name: npx markdownlint-cli2 docs/RELEASING.md clean
+          status: pass
+        - name: git status confirms only packaging/homebrew/xboing.rb and docs/RELEASING.md changed for this round
+          status: pass
+      open_questions:
+        - No further open items from this worker's side for round 3. Ready for jdc's re-evaluation.
+      prose: |
+        Removed the round-1 placeholder `bottle do ... end` block from
+        packaging/homebrew/xboing.rb entirely (commit 518c611). Homebrew's
+        pour_bottle?/formula.bottled? check matches on bottle tag BEFORE
+        ever consulting url/sha256, so the placeholder block (fake
+        sha256/root_url, tags arm64_sonoma/x86_64_linux/aarch64_linux)
+        made any plain `brew install` on a matching platform try to pour
+        the fake bottle and 404, with no source fallback — exactly what
+        smoke-brew runs unflagged on macos-14/ubuntu-latest on every
+        release. jdc reproduced this live in round 2's evaluation.
+
+        Verified the fix three ways:
+        1. `ruby -c` on the edited formula: syntax OK.
+        2. `brew audit --formula` against a fresh local tap loading the
+           edited formula: clean (exit 0).
+        3. Ran packaging/homebrew/compose-formula.sh directly against the
+           edited formula (the exact mechanism smoke-brew's composed
+           formula goes through, and the same mechanism that carried the
+           placeholder block through before) — output is a clean,
+           source-only formula (`head` replaced by `url`+`sha256`), no
+           bottle stanza, `ruby -c` clean.
+
+        Re-read the two `bottle`-job steps the leader flagged, to confirm
+        neither depends on the in-repo bottle do block (jdc findings #2,
+        #7):
+        - "Build the bottle from source" (release.yml ~509-526): calls
+          `brew install --build-bottle`, which forces
+          FormulaInstaller#pour_bottle? to return false unconditionally
+          (formula_installer.rb: `return false if ... build_bottle? ...`)
+          — asserted via the poured_from_bottle=false receipt check
+          already in place. Unaffected by bottle do's presence/absence.
+        - "Pour the bottle directly from the local tarball" (release.yml
+          ~571-597): calls `brew install <path-to-bottle.tar.gz>`, which
+          Formulary's FromBottleLoader always pours — the bottle's own
+          metadata is embedded in the tarball, there is no source formula
+          consulted at all for this install. Unaffected by bottle do's
+          presence/absence. Both steps' existing comments in release.yml
+          already cite these exact mechanisms.
+
+        Updated docs/RELEASING.md: added a paragraph immediately after the
+        "smoke-brew ... stays that way on purpose" sentence explaining the
+        pour_bottle?/bottled? ordering bug, and stating explicitly that the
+        in-repo formula carries no bottle do block, permanently — only the
+        separate tap gets one, and only after a human completes the Phase
+        2b bump with real per-platform sha256s. This makes the existing
+        "smoke-brew is unchanged" claim true again (it was false while the
+        placeholder existed) without implying the in-repo formula carries
+        bottles.
+
+        Only the two write-set paths touched by this round are changed:
+        packaging/homebrew/xboing.rb (formula fix, commit 518c611) and
+        docs/RELEASING.md (doc fix, commit 0bce084). Both are inside the
+        mission's write_set. Cleaned up the temporary local tap used for
+        brew audit verification.

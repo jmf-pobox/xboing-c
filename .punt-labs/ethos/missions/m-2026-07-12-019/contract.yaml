@@ -31,5 +31,8 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Bug xboing-dr1: editor loses the level name on save (writes "Untitled"), because editor_system.level_title is only set by the manual set-name (n) command and is never seeded from the loaded level; and level_system.title is never updated when the user renames, so play-test/HUD (game_modes.c:244 reads level_system_get_title) goes stale after a rename. jck reviewed and requires the FULL single-source fix (not save-only), restoring the original's one-levelTitle invariant (original/level.c:110, editor.c:987). All 80 shipped level names are <= 24 chars, so the editor's 25-char cap never truncates real content.

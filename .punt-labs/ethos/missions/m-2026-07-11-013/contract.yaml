@@ -22,5 +22,8 @@ budget:
     rounds: 1
     reflection_after_each: false
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Sibling of m-2026-07-11-011. Round-1 evaluation (jdc, finding B) showed that docs/GIT.md — the commit-message authority unconditionally @-imported into every session via CLAUDE.md — had no mention of the mandatory mission git trailers that tie a commit to its authorizing mission. An agent following GIT.md alone would never add them. GIT.md was outside m-011's pinned write-set, so this fix is scoped to its own mission rather than edited out-of-contract. Adds a traceability note to GIT.md's Commit Messages section.

@@ -117,5 +117,6 @@ and auto-exports to the git-tracked `.beads/issues.jsonl`, so syncing issues
 means committing and pushing that file with `git` — there is no Dolt remote to
 push to.
 
+@.punt-labs/biff/CLAUDE.md
 @.punt-labs/ethos/CLAUDE.md
 @.punt-labs/quarry/CLAUDE.md

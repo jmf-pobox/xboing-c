@@ -27,6 +27,9 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Build testing scaffolding: a reproducible, HEADLESS, macOS-viable modern
     screen capture so the leader can run its own visual compares against the

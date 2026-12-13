@@ -17,7 +17,7 @@ write_set:
 success_criteria:
     - release.yml build job declares output subjects_b64 wired to steps.provenance-subjects.outputs.subjects_b64
     - release.yml build job has a 'Compute .deb sha256 subject for SLSA provenance' step, id provenance-subjects, placed immediately after 'Build .deb via dpkg-buildpackage' and before 'Stage .deb + release notes for upload'
-    - release.yml declares a provenance job with needs [build, publish], permissions actions:read + id-token:write + contents:write, uses slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml pinned to f7dd8c54c2067bafc12ca7a55595d5ee9b75204a, with base64-subjects from needs.build.outputs.subjects_b64 and upload-assets true
+    - release.yml declares a provenance job with needs [build, publish], permissions actions:read + id-token:[redacted-secret] + contents:write, uses slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml pinned to f7dd8c54c2067bafc12ca7a55595d5ee9b75204a, with base64-subjects from needs.build.outputs.subjects_b64 and upload-assets true
     - The header comment no longer claims SLSA is 'NOT (yet) included' / deferred; it describes provenance as shipped
     - The trailing deferral comment at the end of the file (the 'SLSA L1 provenance attestation ... is a follow-up under xboing-qlw7' block) is deleted
     - 'Job section numbering comments are renumbered consistently: build=1, publish=2, provenance=3, smoke-deb=4, smoke-brew=5'
@@ -53,7 +53,7 @@ context: |
 
     docs/CI.md ALREADY documents this job as if it exists — §9 line 138
     pins the generator SHA, and the permissions paragraph near line 143
-    says "`provenance` gets `id-token: write` for Sigstore OIDC". So the
+    says "`provenance` gets `id-token: [redacted-secret] for Sigstore OIDC". So the
     docs become TRUE again once release.yml is restored. Do not delete
     those lines. Only touch docs/CI.md if you find a statement that is
     still false after your change; report it rather than inventing prose.

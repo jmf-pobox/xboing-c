@@ -24,5 +24,8 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Bug xboing-65h — ammo-belt desync. game_render_ammo_belt (src/game_render.c:672) hides the belt when unlimited (draws 0) and caps at GUN_MAX_AMMO, desyncing from the end-of-level bonus which reads the raw gun ammo (the 21 sentinel from a MAXAMMO block). jck approved the faithful fix: the belt must draw the real ammo count with NO unlimited early-return and NO cap, matching original/level.c:324-334 ReDrawBulletsLeft (which draws GetNumberBullets() unconditionally, no clamp). Formal model docs/bullet_ammo.tex pins the invariant displayed == actual == bonus.

@@ -1,0 +1,44 @@
+mission_id: m-2026-09-27-001
+status: closed
+type: implement
+created_at: "2026-09-27T23:31:27Z"
+updated_at: "2026-09-28T00:23:38Z"
+closed_at: "2026-09-28T00:23:38Z"
+leader: claude
+worker: sjl
+evaluator:
+    handle: jdc
+    pinned_at: "2026-09-27T23:31:27Z"
+    hash: c08223356d3e6d5aed56e28da477a1aa2707509febfef7c5f62c25871a3e841f
+inputs: {}
+write_set:
+    - .github/workflows/release.yml
+    - packaging/homebrew/xboing.rb
+    - packaging/homebrew/compose-formula.sh
+    - Makefile
+    - docs/RELEASING.md
+    - docs/CI.md
+    - .github/CLAUDE.md
+    - README.md
+success_criteria:
+    - release.yml gains a `bottle` job (needs [build, publish]) with matrix [macos-14, ubuntu-latest, ubuntu-24.04-arm] producing bottle tags arm64_<codename>, x86_64_linux, aarch64_linux. Each leg bootstraps brew (reuse the SHA-pinned Linuxbrew installer for the ubuntu legs; preinstalled on macos-14), composes a tag-pinned formula via packaging/homebrew/compose-formula.sh (already committed), runs brew install --build-bottle then brew bottle --json --no-rebuild --root-url pointing at the GitHub Release asset base, and uploads *.bottle.tar.gz + the .json to the Release via gh release upload.
+    - smoke-brew job is refactored to call packaging/homebrew/compose-formula.sh instead of its inline awk (single implementation); behavior otherwise unchanged (install + -version + headless launch).
+    - packaging/homebrew/xboing.rb gains a `bottle do ... end` block scaffold with root_url and placeholder per-platform sha256 lines (arm64 macOS, x86_64_linux, aarch64_linux), documented as filled at release time; the in-repo formula stays valid.
+    - 'Phase 2 ships the MANUAL tap-bump path (2b): the release job emits the complete bottle do block (with real sha256s) into the Release notes for a human to commit to jmf-pobox/homebrew-xboing. Do NOT require HOMEBREW_TAP_TOKEN. Note the 2a automated path in docs as a future upgrade.'
+    - Makefile gains a `make bottle` target wrapping local brew install --build-bottle + brew bottle (documented brew-required); added to .PHONY; NOT wired into make check.
+    - 'docs/RELEASING.md (new): tag->bottle->tap runbook covering manual tap-bump (2b), future token path (2a), and the bottle-baseline note. docs/CI.md workflow map and .github/CLAUDE.md table updated for the new job.'
+    - README.md install section notes brew install now pours a prebuilt bottle on macOS Apple Silicon and Linux (x86_64+aarch64), source build as automatic fallback.
+    - 'STRICT-SEMVER: release.yml build job (~line 55) rejects any tag not matching ^[0-9]+.[0-9]+.[0-9]+$, so v1.0.12-rc1 will NOT work. Make the bottle job reachable via workflow_dispatch OR document that verification needs a real release tag. State which in the result.'
+    - make lint clean; shellcheck clean on all shell; only the write_set files change.
+budget:
+    rounds: 3
+    reflection_after_each: true
+current_round: 3
+context: |-
+    brew install jmf-pobox/xboing/xboing source-builds on every install. Goal:
+    pour prebuilt bottles. Scope locked: BREW ONLY (deb/flatpak/snap/BSD later);
+    macOS ARM64 ONLY (no Intel); Linux x86_64 + aarch64. Reuse the smoke-brew
+    pattern in release.yml:373-469. packaging/homebrew/compose-formula.sh is
+    already committed and shellcheck-clean. The tap is a SEPARATE repo; this
+    mission writes in-repo files + Release-notes emission only. Bead xboing-157.
+    Plan: .claude/plans/figure-out-how-to-velvet-cocke.md.

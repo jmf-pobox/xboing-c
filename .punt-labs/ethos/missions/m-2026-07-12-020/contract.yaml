@@ -24,5 +24,8 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Bug xboing-dr1 fixed (m-2026-07-12-019): the editor no longer writes "Untitled" over the level name. editor_system.level_title is now seeded from level_system_get_title in mode_edit_enter and editor_cb_load_level; rename (finish_set_name) fires on_set_name -> editor_cb_on_set_name -> level_system_set_title so the HUD/play-test title stays in sync. New public APIs: level_system_set_title, editor_system_set_level_title, the on_set_name editor callback. Using the implement archetype for tests (seed `test` archetype has Go-only globs, xboing-dlg). Existing editor integration tests live in tests/test_integration_editor.c (setup_editor fixture, drives the real editor callbacks incl. editor_cb_save_level and editor_system_dialogue_result); editor unit tests in tests/test_editor_system.c.

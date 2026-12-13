@@ -22,6 +22,9 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Housekeeping created by the fix in PR #222, and it must not be left —
     a file violating a budget stated in a sibling rules file is exactly the

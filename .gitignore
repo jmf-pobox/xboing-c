@@ -48,6 +48,7 @@ debian/xboing-dbgsym/
 
 # direnv
 .envrc
+.envrc.local
 .direnv
 
 # Biff
@@ -92,3 +93,5 @@ docs/*.bcf
 docs/*.blg
 docs/*.run.xml
 .*.lock
+.punt-labs/**/*.local.*
+.*.punt-import.lock

@@ -24,5 +24,8 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Bug xboing-lpi (dogfound on the fix/playtest-fidelity branch, pre-PR). During play-test (SDL2ST_GAME + ctx->play_test_active), input goes to game_input.c, not the editor key handler. Two gaps vs the original: (1) 'p' (SDL2I_PAUSE, game_input.c:142) pauses instead of ending play-test — the original toggles play-test OFF with p/P in EDIT_TEST via FinishPlayTest (original/editor.c:994-1001). (2) The Escape exit (game_input.c:320-332, ctx->play_test_active branch) does a bare sdl2_state_transition(SDL2ST_EDIT) that never calls editor_cb_on_playtest_end, so the board snapshot isn't restored, play_test_active isn't cleared, and score isn't zeroed (on_playtest_end is only reachable via editor_system_key_input(EDITOR_KEY_PLAYTEST) in EDITOR_STATE_TEST, editor_system.c:1050-1054, which the live game never calls during SDL2ST_GAME). Part of the play-test batch (xboing-hay/nl4/bsz).

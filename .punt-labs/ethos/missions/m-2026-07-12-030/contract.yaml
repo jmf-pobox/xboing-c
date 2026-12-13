@@ -24,5 +24,8 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Bug xboing-lpi FIXED (m-2026-07-12-029): during play-test, 'p' and Escape now route through editor_system_key_input(EDITOR_KEY_PLAYTEST) -> on_playtest_end (restore board, clear play_test_active, zero score, transition to SDL2ST_EDIT), matching original editor.c:994-1001. The bug existed because the Stage 4 test drove editor_system_key_input DIRECTLY, missing the LIVE game_input.c 'p' path (SDL2I_PAUSE during SDL2ST_GAME). This mission adds the regression test that drives the real game_input path so the gap can't reopen. Using implement archetype for tests (seed `test` archetype has Go-only globs, xboing-dlg).

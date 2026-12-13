@@ -93,14 +93,19 @@ Key targets:
 
 ## Quality Gates
 
-Run `make check` before every PR. It runs all 6 gates in sequence:
+Run `make check` before every PR. It runs all 7 gates in sequence:
 
 1. `format-check` — clang-format dry-run
 2. `cppcheck` — static analysis on src/ and tests/
 3. `lint` — markdownlint on all .md files
-4. `test` — ctest debug build (all unit + integration tests)
-5. `asan-test` — ctest ASan + UBSan build
-6. `deb-lint` — dpkg-buildpackage + lintian
+4. `audio-literals-check` — the `k_known_literals[]` list in tests
+   matches the sound-name call sites in src/
+5. `test` — ctest debug build (all unit + integration tests)
+6. `asan-test` — ctest ASan + UBSan build
+7. `deb-lint` — dpkg-buildpackage + lintian
+
+`deb-lint` needs Debian packaging tools, so on macOS run gates 1-6
+individually and let CI cover `deb-lint`.
 
 Zero warnings, zero errors, all tests green. Never let CI catch
 something you could have caught locally.
