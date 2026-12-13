@@ -48,6 +48,7 @@ debian/xboing-dbgsym/
 
 # direnv
 .envrc
+.envrc.local
 .direnv
 
 # Biff
