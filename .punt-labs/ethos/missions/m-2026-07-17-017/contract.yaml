@@ -21,6 +21,9 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |-
     PR #196 Copilot review on the uwk test (test_dynamite_spawn_silent_no_bomb_sfx). The seed-search brute
     force is slow (~2-3s). Force the spawn attempt via ctx->next_bonus_frame = frame+1 so each seed costs

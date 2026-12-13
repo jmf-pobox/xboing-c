@@ -23,6 +23,9 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |-
     Regression tests for the RANDOM_BLK ("?") morph restoration (mission
     m-2026-07-15-007, jdc/jck-approved). Sibling to the roamer/drop tests

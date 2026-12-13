@@ -24,5 +24,8 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Bug xboing-65h — ammo belt desynced from the bullet bonus under unlimited ammo. Using the implement archetype for a test mission because the seed `test` archetype ships Go-only globs (xboing-dlg). The fix (m-2026-07-12-016, applied) made game_render_ammo_belt draw the raw gun ammo via the new pure seam game_render_ammo_belt_count(ctx) (include/game_render.h): gun_system_get_ammo floored at 0, no unlimited check, no cap. The bonus reads the same raw count (game_modes.c:816 -> env.bullet_count; bonus_system_get_initial_bullet_count, bonus_system.c:560). Model docs/bullet_ammo.tex proves displayed == actual == bonus. Pin it against real code.

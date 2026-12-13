@@ -25,5 +25,8 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Play-test fidelity Stage 1 (of 4), per docs/specs/2026-07-12-playtest-fidelity.md §3.1, §3.5, §4. Introduces the mechanism the other stages depend on: a play-test detection flag and an in-memory board snapshot captured on play-test entry and restored on exit, mirroring the original SetupPlayTest/FinishPlayTest temp-file round-trip (original/editor.c:587-641) and score-zeroing (editor.c:603,629). Uses the existing pure savegame_system_capture/restore functions. Beads: xboing-hay/nl4/bsz. NO game_rules or game_modes changes in this stage.

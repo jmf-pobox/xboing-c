@@ -27,7 +27,7 @@ results:
           $ command -v markdownlint-cli2 ; echo $?
           1                                  # absent — no system binary
           $ command -v npx ; echo $?
-          /home/jfreeman/.nvm/versions/node/v24.11.0/bin/npx
+          ~[redacted-user]/.nvm/versions/node/v24.11.0/bin/npx
           0                                  # present
           $ node --version
           v24.11.0
@@ -115,13 +115,13 @@ results:
 
         make lint actual output on this machine (no system binary):
 
-          $ make -C /home/jfreeman/Coding/xboing-c/xboing/.claude/worktrees/fix-make-lint lint
-          make: Entering directory '/home/jfreeman/Coding/xboing-c/xboing/.claude/worktrees/fix-make-lint'
+          $ make -C ~[redacted-user]/Coding/xboing-c/xboing/.claude/worktrees/fix-make-lint lint
+          make: Entering directory '~[redacted-user]/Coding/xboing-c/xboing/.claude/worktrees/fix-make-lint'
           markdownlint-cli2 v0.23.2 (markdownlint v0.41.1)
           Finding: **/*.{md,markdown} !node_modules/** !build/** !build-*/** !cmake-build-*/** !obj-*/** !.tmp/** !.beads/** !original/** !debian/xboing/** !.idea/** !.punt-labs/quarry/** !.punt-labs/vox/** !.punt-labs/local/**
           Linting: 102 files
           Summary: 0 issues in 0 files
-          make: Leaving directory '/home/jfreeman/Coding/xboing-c/xboing/.claude/worktrees/fix-make-lint'
+          make: Leaving directory '~[redacted-user]/Coding/xboing-c/xboing/.claude/worktrees/fix-make-lint'
           EXIT=0
 
         Exit status: 0. Zero issues across 102 files.
@@ -164,5 +164,5 @@ results:
         - make lint invoked directly passes: PASS (real output pasted above)
 
         Not committed, not pushed, per instructions — leader handles git.
-        Working tree: /home/jfreeman/Coding/xboing-c/xboing/.claude/worktrees/fix-make-lint
+        Working tree: ~[redacted-user]/Coding/xboing-c/xboing/.claude/worktrees/fix-make-lint
         Branch: fix/make-lint-local-parity (base master @ 2160474)

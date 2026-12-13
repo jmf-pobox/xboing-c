@@ -21,6 +21,9 @@ budget:
     rounds: 1
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |-
     PR #192 review. Copilot noted the advance_animations header doc still calls DEATH_BLK a uniform
     5-frame cycle; the mission-010 fix made it asymmetric (hold 800, blink 1-3, period 1100, slide 4

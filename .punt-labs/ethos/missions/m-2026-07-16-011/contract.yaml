@@ -22,6 +22,9 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |-
     Post-1.0.10 fidelity fix. jdc restored the DEATH_BLK asymmetric wink (mission m-2026-07-16-010,
     jck-approved): closed-eye hold 800 ticks then blink slides 1,2,3 at 100 each, period 1100, 5th

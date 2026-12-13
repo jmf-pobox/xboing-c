@@ -23,6 +23,9 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     USER-reported: the editor shows a redundant white "Level 1" text at the top of the play
     area. It's a leftover proto-HUD in game_render_editor_palette (src/game_render.c:936-948):

@@ -24,6 +24,9 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Documentation pass for the editor parity effort (bead xboing-dq5), required before the
     PR (DoD Gate 7). Two files: add the required ADRs to docs/DESIGN.md, and correct the

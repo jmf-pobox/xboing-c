@@ -23,6 +23,9 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |-
     PR #187 review round 2. Copilot found block_system_update_movement processed
     occupied+exploding blocks, so an exploding roamer/random/drop with a due timer got

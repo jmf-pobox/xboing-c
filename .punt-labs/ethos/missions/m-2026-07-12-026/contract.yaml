@@ -24,5 +24,8 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Play-test fidelity Stage 2 (xboing-hay), per docs/specs/2026-07-12-playtest-fidelity.md §3.2. Stage 1 (m-2026-07-12-025, closed) added ctx->play_test_active. Now guard the two real-game terminal transitions in game_rules so play-test never depletes lives, never game-overs, and never drops into the BONUS screen — mirroring the original's mode==MODE_EDIT invariant (DecExtraLife no-op level.c:349-350; CheckGameRules never called in play-test, main.c:1140-1141). Depends on Stage 1's flag; independent of Stage 3 (different file). NO game_modes/game_input changes here.

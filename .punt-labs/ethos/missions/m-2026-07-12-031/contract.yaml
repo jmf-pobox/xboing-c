@@ -26,5 +26,8 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Bug xboing-1ir (dogfound, fix/playtest-fidelity pre-PR). game_main runs game_input_global (once/frame, game_main.c:150) THEN the editor tick (sdl2_loop_update -> mode_edit_update) in the SAME frame. sdl2_input just_pressed stays true the whole frame (cleared only at next sdl2_input_begin_frame). So when 'p'/Escape end play-test in game_input_global (-> on_playtest_end -> SDL2ST_EDIT), the same frame's mode_edit_update re-reads the still-pressed key: 'p' (SDL2I_PAUSE, game_modes.c:1588) restarts play-test (window flashes EDIT then GAME); Escape (SDL2I_QUIT||SDL2I_ABORT, game_modes.c:1563) fires the editor quit -> SDL2ST_INTRO (attract). Original processes each key once (editor.c:994-1001 p->FinishPlayTest). This is gameplay-affecting play-test behavior — jck approves.

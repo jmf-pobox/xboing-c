@@ -24,6 +24,9 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |-
     Sibling of implement mission m-2026-07-13-012 (jdc), which added an injectable
     paths_config_t.install_data_dir read tier to src/paths.c to fix the Apple

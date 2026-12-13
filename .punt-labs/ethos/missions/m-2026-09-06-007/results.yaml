@@ -64,5 +64,5 @@ results:
 
         Not committed, not pushed, per the assignment's explicit instruction.
         The single-file edit sits uncommitted in the worktree at
-        /home/jfreeman/Coding/xboing-c/xboing/.claude/worktrees/fix-make-lint
+        ~[redacted-user]/Coding/xboing-c/xboing/.claude/worktrees/fix-make-lint
         ready for the leader to commit.

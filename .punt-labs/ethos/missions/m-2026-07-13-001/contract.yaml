@@ -23,5 +23,8 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     PR #180 review (Copilot, src/game_input.c:153 and :340): after ending play-test via 'p' or Escape, editor_system_key_input(EDITOR_KEY_PLAYTEST) -> on_playtest_end transitions the state machine to SDL2ST_EDIT and restores the board, but game_input_global keeps executing top-to-bottom with the STALE local `mode` (still SDL2ST_GAME). Any later GAME-gated handler in the same frame would then run against the just-restored editor state. Fix: return from game_input_global right after consuming the action on the two play-test-exit branches. Part of the play-test batch (fix/playtest-fidelity).

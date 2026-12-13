@@ -33,6 +33,9 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Editor parity STAGE 3 (re-scoped) — async dialogue mechanism. The work is
     ALREADY COMPLETE and correct in the working tree from the prior mission

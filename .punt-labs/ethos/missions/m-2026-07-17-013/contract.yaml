@@ -27,6 +27,9 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |-
     Batch of 5 maintainer-confirmed key/SFX parity fixes, all restoring 1996 behavior: c0q (sticky
     multi-launch — once-per-frame via sdl2_input_consume, ADR-053 class), 1xd (E editor attract-only),

@@ -23,6 +23,9 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |-
     Follow-on from m-2026-07-17-008: gjm's tests surfaced that block_system_type_is_required returns 1
     for NONE_BLK/KILL_BLK, contradicting its header contract (should be 0). jdc confirmed. Fix in-PR

@@ -23,5 +23,8 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Bug xboing-zpr + the paddle-re-expand gap (same function), jck-approved targets. game_rules_ball_died (src/game_rules.c:283) must match the original DeadBall (original/level.c:474-505): (a) pre-decrement game-over check so 3 lives = 4 balls (game-over fires on the death that finds lives already 0, not the one that brings it to 0); the lives decrement moves INSIDE the respawn branch. (b) the respawn tail must grow the paddle to max (PADDLE_SIZE_HUGE) every respawn — the original's two ChangePaddleSize(PAD_EXPAND_BLK) calls (original/level.c:496-497, original/paddle.c: 318-357) saturate to HUGE; the modern omits this forgiveness mechanic. Play-test: the respawn tail (ammo, paddle-HUGE, ball reset) runs unconditionally, but the lives decrement + game-over stay gated on !play_test_active (infinite lives in play-test, matching DecExtraLife's mode!=MODE_EDIT no-op, original/level.c:346-357).

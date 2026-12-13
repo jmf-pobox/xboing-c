@@ -26,5 +26,8 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Three fixes just shipped (all jck-approved), each needs test coverage + one stale test updated. Using implement archetype for tests (xboing-dlg). (1) xboing-zpr: game_rules_ball_died now matches DeadBall — 3 lives = 4 balls (pre-decrement game-over), and the paddle grows to PADDLE_SIZE_HUGE on every respawn (src/game_rules.c). (2) xboing-3h3: Q during play-test does nothing now (game_input.c gate has !ctx->play_test_active). (3) xboing-oyt: mode_edit_enter now calls score_system_set_display(ctx->score, 0) so the attract fake-score doesn't leak into the editor. The existing test_ball_died_real_game_lives_lost_game_over (tests/test_game_rules.c:171-184) FAILS because it encodes the OLD 3-ball behavior.

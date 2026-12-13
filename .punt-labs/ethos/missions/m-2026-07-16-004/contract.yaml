@@ -22,6 +22,9 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |-
     Post-1.0.9 polish batch. jdc fixed the BONUS block spin to count down 3->0 (mission
     m-2026-07-16-001, jck-approved) matching original/blocks.c:1188-1218. This mission pins

@@ -28,6 +28,9 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Editor parity STAGE 10 — right-click inspect vs erase (design
     docs/specs/2026-07-11-editor-parity.md §4.1, stage list §5.10; committed ffa9e56;

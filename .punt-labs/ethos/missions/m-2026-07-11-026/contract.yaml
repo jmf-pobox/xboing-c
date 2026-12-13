@@ -24,6 +24,9 @@ budget:
     rounds: 1
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     The level editor (SDL2ST_EDIT) has never been through a parity audit against
     the 1996 original. A visual comparison (modern screenshot vs

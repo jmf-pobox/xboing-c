@@ -25,6 +25,9 @@ budget:
     rounds: 1
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |-
     PR #187 review round 3. Copilot flagged the same "bottom two rows" wording in three
     places (src comment, test comment, ADR). The guard actually blocks the bottom THREE

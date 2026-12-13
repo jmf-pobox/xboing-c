@@ -23,5 +23,8 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |
     Play-test fidelity Stage 4 (tests), per docs/specs/2026-07-12-playtest-fidelity.md §5. Stages 1-3 (closed) added ctx->play_test_active + board snapshot (capture on entry, restore on exit), guarded game_rules (no lives decrement / no game-over / no BONUS in play-test), and split mode_edit_enter's reset so play-test return preserves the board + modified + level_number + cursor. Using implement archetype for tests (seed `test` archetype has Go-only globs, xboing-dlg). Beads xboing-hay/nl4/bsz.

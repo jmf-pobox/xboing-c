@@ -24,6 +24,9 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
+round_decisions:
+    version: 1
+    entries: []
 context: |-
     xboing-47p test-enablement. gjm (m-2026-07-17-014) correctly refused to fake a test for the
     Delete=Backspace alias because it's inline in game_main.c's event loop, unreachable from any test
