@@ -32,7 +32,7 @@ git checkout -b <prefix>/short-description master
 
 **Never `git rebase` or `git push --force` on a branch with an open
 PR.** Force-push rewrites commit SHAs, which orphans every reviewer's
-in-flight comments (Copilot/Cursor anchor reviews to SHAs). Resolve
+in-flight comments (Copilot and Qodo anchor reviews to SHAs). Resolve
 base conflicts via merge — `git merge origin/master` or "Update
 branch" in the PR UI — both preserve SHAs.
 
@@ -146,7 +146,7 @@ function merge_gate_satisfied(state):
         return false
 
     # 2. EVERY reviewer responded on latest_sha
-    for reviewer in [cursor, every_requested_human]:
+    for reviewer in [qodo, every_requested_human]:
         if not has_review_on(reviewer, latest_sha):
             return false
     # Copilot silence-after-fix exception: if Copilot reviewed an
@@ -159,15 +159,6 @@ function merge_gate_satisfied(state):
         copilot_wait = minutes_since_push(latest_sha)
         if not has_any_review(copilot) or copilot_wait < 10:
             return false
-    # Bugbot exception: applies ONLY when bugbot has never reviewed
-    # the PR (treated as "not configured" after 6 minutes from open).
-    # If bugbot reviewed any earlier SHA, it is required on latest_sha
-    # like any other reviewer.
-    if has_any_review(bugbot):
-        if not has_review_on(bugbot, latest_sha):
-            return false
-    elif minutes_since_pr_opened() < 6:
-        return false
 
     # 3. CI green on latest_sha
     if any(c.conclusion != "SUCCESS" for c in state.checks_on(latest_sha)):
@@ -202,16 +193,13 @@ Key invariants:
    approval" shortcut.
 3. Every push restarts the gate — new CI run, fresh reviews
    required on the new SHA, subject only to the explicit timeout
-   exceptions in invariant 4.
-4. Two reviewers have timeout exceptions to invariant 3:
-   - **Bugbot**: 6 min (3 loops) measured from PR open — applies
-     ONLY if bugbot never reviewed the PR at all. Once bugbot
-     reviews any SHA, it is required on the latest SHA.
-   - **Copilot silence-after-fix**: 10 min (5 loops) measured from
-     the push that created the latest SHA — if Copilot reviewed at
-     least one earlier SHA but didn't re-review the latest. Copilot
-     stays silent when it has nothing new to say or when the PR
-     exceeds 20k lines. Does not apply to Copilot's first review.
+   exception in invariant 4.
+4. One reviewer has a timeout exception to invariant 3:
+   **Copilot silence-after-fix**: 10 min (5 loops) measured from
+   the push that created the latest SHA — if Copilot reviewed at
+   least one earlier SHA but didn't re-review the latest. Copilot
+   stays silent when it has nothing new to say or when the PR
+   exceeds 20k lines. Does not apply to Copilot's first review.
 5. A "summary only / no comments" review counts as a clean pass
    on that reviewer for that SHA — but only if it is on the
    **latest** SHA.
@@ -309,16 +297,9 @@ gh api graphql -f query='mutation {
    confirmed as non-issues.
 
 2. **[ ] Waited for a response from EVERY reviewer.** The reviewers
-   are Copilot, Cursor, any human reviewer, and bugbot. Wait for
-   each one across each push.
-   - **Bugbot exception**: applies ONLY when bugbot has never
-     posted a review on the PR (treated as "not configured"). If
-     6 minutes (3 full 2-minute loop iterations) have elapsed
-     **since PR open** with all other reviewers in and CI green,
-     you may treat the absent bugbot as a clean pass. If bugbot
-     reviewed any earlier SHA, it is required on the latest SHA
-     just like Cursor and human reviewers — this exception does
-     not apply.
+   are Copilot, Qodo (`qodo-code-review`, which reviews every push
+   on its own), and any human reviewer. Wait for each one across
+   each push.
    - **Copilot silence-after-fix exception**: after Copilot has
      reviewed at least one earlier SHA on the PR, if Copilot hasn't
      posted a review on the latest SHA within 10 minutes (5 full
@@ -330,7 +311,7 @@ gh api graphql -f query='mutation {
      20k lines. This applies only when Copilot has already reviewed
      the PR at least once (so the silence is "no new feedback",
      not "first review missing").
-   - **No exception for Cursor or humans.** A review summary with
+   - **No exception for Qodo or humans.** A review summary with
      zero comments still counts as a response, but only after the
      reviewer's full review (not just an auto-generated overview)
      is posted.
@@ -347,9 +328,8 @@ gh api graphql -f query='mutation {
    does not auto-re-review. Previous reviews refer to old SHAs.
 
 6. **[ ] Most recent pass from each reviewer produced no actionable
-   findings.** "No high-confidence vulnerabilities" from Cursor,
-   empty review from Copilot, or "looks good" from a human all
-   qualify. Open findings block merge.
+   findings.** A Qodo review with no open findings, an empty review
+   from Copilot, or "looks good" from a human all qualify. Open findings block merge.
 
 When every box is checked: merge with `gh pr merge <N> --squash
 --delete-branch`. Then do post-merge cleanup per the section below.
