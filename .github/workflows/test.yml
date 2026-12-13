@@ -84,8 +84,8 @@ jobs:
             libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev \
             libcmocka-dev
 
-      - name: Build .deb via dpkg-buildpackage
-        run: dpkg-buildpackage -us -uc -b
+      - name: Build .deb and run lintian (make deb-lint, the make check gate)
+        run: make deb-lint
 
       - name: Install produced .deb (with runtime deps resolved)
         run: |
