@@ -21,9 +21,6 @@ budget:
     rounds: 1
     reflection_after_each: true
 current_round: 1
-round_decisions:
-    version: 1
-    entries: []
 context: |-
     PR #195 Copilot review: TC-64's precondition assert_int_equal(block_system_still_active(ctx->block),
     1) depends on level 1 having required blocks. Decouple by explicitly seeding a required block (like

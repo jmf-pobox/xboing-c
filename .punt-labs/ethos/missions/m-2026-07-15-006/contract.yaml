@@ -21,9 +21,6 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
-round_decisions:
-    version: 1
-    entries: []
 context: |-
     Third fix on the fix/audit-findings-batch branch (after BorderGlow and
     roamer/drop). SFX-parity audit finding (docs/audits/2026-07-14-sfx-parity.md,

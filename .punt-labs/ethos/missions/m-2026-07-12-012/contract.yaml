@@ -24,9 +24,6 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
-round_decisions:
-    version: 1
-    entries: []
 context: |
     Editor parity — two render-fidelity gaps the USER spotted running the build on macOS:
     (1) the faint red editor grid lines are missing, and (2) the red bounding box around

@@ -21,9 +21,6 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
-round_decisions:
-    version: 1
-    entries: []
 context: |-
     Maintainer reported: the = cheat clears the blocks but the level does not progress. Root-caused to
     the explosion timer's exact `== frame` at block_system.c:574 vs the cheat arming explosions from

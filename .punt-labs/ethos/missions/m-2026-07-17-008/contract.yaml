@@ -25,9 +25,6 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
-round_decisions:
-    version: 1
-    entries: []
 context: |-
     Coverage for the m-2026-07-17-006 skip-level-cheat refactor: unit tests for the pure predicate
     block_system_type_is_required and the encapsulated sweep block_system_explode_all_required, plus

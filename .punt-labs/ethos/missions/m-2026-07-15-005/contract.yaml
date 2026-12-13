@@ -25,9 +25,6 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
-round_decisions:
-    version: 1
-    entries: []
 context: |-
     Regression tests for the roamer/drop movement restoration (mission
     m-2026-07-15-003, jdc/jck-approved; ADR-070). The original moves roamers to

@@ -29,9 +29,6 @@ budget:
     rounds: 3
     reflection_after_each: true
 current_round: 1
-round_decisions:
-    version: 1
-    entries: []
 context: |-
     RELEASE-BLOCKER shipping in 1.0.4/1.0.5/1.0.6: fresh Apple Silicon Homebrew
     installs (prefix /opt/homebrew) launch, play sound, but load no level —

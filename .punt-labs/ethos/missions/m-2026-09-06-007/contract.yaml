@@ -24,9 +24,6 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
-round_decisions:
-    version: 1
-    entries: []
 context: |
     Copilot found this on PR #217 and is right. It is the fourth false claim
     caught in this file's comment, and the first one that is also a genuine

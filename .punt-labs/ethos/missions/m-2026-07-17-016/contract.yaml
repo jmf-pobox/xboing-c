@@ -22,9 +22,6 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
-round_decisions:
-    version: 1
-    entries: []
 context: |-
     Final piece of the 5-fix parity batch: RED->GREEN test for xboing-47p's Delete=Backspace, now testable
     via the dialogue_key_from_sdl seam jdc extracted (m-015). Also serves as gjm's confirmation that the

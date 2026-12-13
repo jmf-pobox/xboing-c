@@ -28,9 +28,6 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
-round_decisions:
-    version: 1
-    entries: []
 context: |-
     Tests for the 5 maintainer-confirmed parity fixes (m-2026-07-17-013, jck-approved): c0q sticky
     multi-launch (once-per-frame), 1xd E attract-only, 2z1 I iconify-not-fullscreen (+ sdl2_renderer_minimize

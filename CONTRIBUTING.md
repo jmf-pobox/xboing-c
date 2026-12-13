@@ -20,6 +20,17 @@ ctest --test-dir build --output-on-failure
 ./build/xboing
 ```
 
+The quality gates need three more tools:
+
+```bash
+brew install clang-format cppcheck node   # node provides npx for markdownlint
+```
+
+CI pins cppcheck to 2.22.0; confirm `cppcheck --version` matches or
+static-analysis results can differ from CI (see
+[docs/BUILDING.md](docs/BUILDING.md#toolchain)). The `deb-lint` gate
+needs Debian packaging tools, so on macOS CI covers it.
+
 ### Linux (Debian/Ubuntu)
 
 See the `apt install` step in [README.md's Building
@@ -43,8 +54,10 @@ you touch real code:
 3. Make a trivial change — e.g. add a line to a test in `tests/` —
    and confirm `ctest --test-dir build --output-on-failure` reflects
    it after a rebuild.
-4. Run `make check` and confirm all 6 gates pass (format, cppcheck,
-   markdownlint, ctest, ASan/UBSan ctest, deb-lint). See
+4. On Linux, run `make check` and confirm all 7 gates pass (format,
+   cppcheck, markdownlint, audio-literals, ctest, ASan/UBSan ctest,
+   deb-lint). On macOS, run `make format-check cppcheck lint
+   audio-literals-check test asan-test`; CI runs `deb-lint`. See
    [docs/BUILDING.md](docs/BUILDING.md#quality-gates) for what each
    gate checks.
 5. Create a feature branch and open a PR following

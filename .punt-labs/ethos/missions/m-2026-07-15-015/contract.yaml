@@ -22,9 +22,6 @@ budget:
     rounds: 2
     reflection_after_each: true
 current_round: 1
-round_decisions:
-    version: 1
-    entries: []
 context: |-
     PR #187 review round 2. Copilot found two issues in the new block-movement code.
     A is a real explosion/scoring corruption race (exploding blocks not excluded from the

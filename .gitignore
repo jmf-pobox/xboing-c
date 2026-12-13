@@ -93,3 +93,5 @@ docs/*.bcf
 docs/*.blg
 docs/*.run.xml
 .*.lock
+.punt-labs/**/*.local.*
+.*.punt-import.lock
