@@ -34,14 +34,14 @@
  * ========================================================================= */
 
 /*
- * Create a temp tree rooted at a mkdtemp directory.
+ * Keep private trees in CTest's working directory, including XDG overrides.
  * Returns the root path in out_root (must be at least 64 bytes).
  * subdir (e.g. "xboing/levels") is created under the root.
  * Returns 0 on success, -1 on failure.
  */
 static int make_temp_tree(char *out_root, size_t root_size, const char *subdir)
 {
-    char tmpl[] = "/tmp/test_paths_XXXXXX";
+    char tmpl[] = "test_paths_XXXXXX";
     if (mkdtemp(tmpl) == NULL)
         return -1;
     if (strlen(tmpl) + 1 > root_size)
@@ -58,10 +58,23 @@ static int make_temp_tree(char *out_root, size_t root_size, const char *subdir)
     if (slash != NULL)
     {
         *slash = '\0';
-        mkdir(tmp2, 0755);
+        if (mkdir(tmp2, 0700) != 0)
+        {
+            rmdir(out_root);
+            return -1;
+        }
         *slash = '/';
     }
-    mkdir(path, 0755);
+    if (mkdir(path, 0700) != 0)
+    {
+        if (slash != NULL)
+        {
+            *slash = '\0';
+            rmdir(tmp2);
+        }
+        rmdir(out_root);
+        return -1;
+    }
     return 0;
 }
 
@@ -643,7 +656,7 @@ static void test_install_data_dir_not_found(void **state)
     (void)state;
     char root[64];
     /* Create root dir but NOT xboing/levels inside it. */
-    char tmpl[] = "/tmp/test_paths_XXXXXX";
+    char tmpl[] = "test_paths_XXXXXX";
     assert_non_null(mkdtemp(tmpl));
     memcpy(root, tmpl, strlen(tmpl) + 1);
 
@@ -946,13 +959,13 @@ static void test_install_prefix_resolves_level_and_dir(void **state)
     (void)state;
 
     char root[64];
-    char tmpl[] = "/tmp/test_paths_XXXXXX";
+    char tmpl[] = "test_paths_XXXXXX";
     assert_non_null(mkdtemp(tmpl));
     memcpy(root, tmpl, strlen(tmpl) + 1);
 
     char levels_dir[128];
     snprintf(levels_dir, sizeof(levels_dir), "%s/levels", root);
-    assert_int_equal(mkdir(levels_dir, 0755), 0);
+    assert_int_equal(mkdir(levels_dir, 0700), 0);
 
     char level_file[192];
     snprintf(level_file, sizeof(level_file), "%s/install_tier_level.data", levels_dir);
@@ -960,7 +973,7 @@ static void test_install_prefix_resolves_level_and_dir(void **state)
 
     /* Empty XDG_DATA_HOME with no xboing/levels underneath it. */
     char xdg_home[64];
-    char xdg_tmpl[] = "/tmp/test_paths_XXXXXX";
+    char xdg_tmpl[] = "test_paths_XXXXXX";
     assert_non_null(mkdtemp(xdg_tmpl));
     memcpy(xdg_home, xdg_tmpl, strlen(xdg_tmpl) + 1);
 
@@ -999,20 +1012,20 @@ static void test_install_prefix_absent_not_found(void **state)
     (void)state;
 
     char root[64];
-    char tmpl[] = "/tmp/test_paths_XXXXXX";
+    char tmpl[] = "test_paths_XXXXXX";
     assert_non_null(mkdtemp(tmpl));
     memcpy(root, tmpl, strlen(tmpl) + 1);
 
     char levels_dir[128];
     snprintf(levels_dir, sizeof(levels_dir), "%s/levels", root);
-    assert_int_equal(mkdir(levels_dir, 0755), 0);
+    assert_int_equal(mkdir(levels_dir, 0700), 0);
 
     char level_file[192];
     snprintf(level_file, sizeof(level_file), "%s/install_tier_level.data", levels_dir);
     touch_file(level_file);
 
     char xdg_home[64];
-    char xdg_tmpl[] = "/tmp/test_paths_XXXXXX";
+    char xdg_tmpl[] = "test_paths_XXXXXX";
     assert_non_null(mkdtemp(xdg_tmpl));
     memcpy(xdg_home, xdg_tmpl, strlen(xdg_tmpl) + 1);
 
@@ -1044,13 +1057,13 @@ static void test_install_prefix_precedence_xdg_wins(void **state)
 
     /* Install-prefix copy: <root>/levels/install_tier_level.data */
     char root[64];
-    char tmpl[] = "/tmp/test_paths_XXXXXX";
+    char tmpl[] = "test_paths_XXXXXX";
     assert_non_null(mkdtemp(tmpl));
     memcpy(root, tmpl, strlen(tmpl) + 1);
 
     char install_levels_dir[128];
     snprintf(install_levels_dir, sizeof(install_levels_dir), "%s/levels", root);
-    assert_int_equal(mkdir(install_levels_dir, 0755), 0);
+    assert_int_equal(mkdir(install_levels_dir, 0700), 0);
 
     char install_level_file[192];
     snprintf(install_level_file, sizeof(install_level_file), "%s/install_tier_level.data",
@@ -1059,17 +1072,17 @@ static void test_install_prefix_precedence_xdg_wins(void **state)
 
     /* XDG_DATA_HOME copy: <xdg_root>/xboing/levels/install_tier_level.data */
     char xdg_root[64];
-    char xdg_tmpl[] = "/tmp/test_paths_XXXXXX";
+    char xdg_tmpl[] = "test_paths_XXXXXX";
     assert_non_null(mkdtemp(xdg_tmpl));
     memcpy(xdg_root, xdg_tmpl, strlen(xdg_tmpl) + 1);
 
     char xdg_xboing_dir[128];
     snprintf(xdg_xboing_dir, sizeof(xdg_xboing_dir), "%s/xboing", xdg_root);
-    assert_int_equal(mkdir(xdg_xboing_dir, 0755), 0);
+    assert_int_equal(mkdir(xdg_xboing_dir, 0700), 0);
 
     char xdg_levels_dir[160];
     snprintf(xdg_levels_dir, sizeof(xdg_levels_dir), "%s/levels", xdg_xboing_dir);
-    assert_int_equal(mkdir(xdg_levels_dir, 0755), 0);
+    assert_int_equal(mkdir(xdg_levels_dir, 0700), 0);
 
     char xdg_level_file[192];
     snprintf(xdg_level_file, sizeof(xdg_level_file), "%s/install_tier_level.data", xdg_levels_dir);
@@ -1128,7 +1141,7 @@ static void test_install_prefix_truncated_propagates(void **state)
      * XDG_DATA_DIRS entry that misses too — same shape as TC-52/53/54 so
      * the install-prefix tier is the one actually reached. */
     char xdg_home[64];
-    char xdg_tmpl[] = "/tmp/test_paths_XXXXXX";
+    char xdg_tmpl[] = "test_paths_XXXXXX";
     assert_non_null(mkdtemp(xdg_tmpl));
     memcpy(xdg_home, xdg_tmpl, strlen(xdg_tmpl) + 1);
 
