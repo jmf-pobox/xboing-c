@@ -10,6 +10,7 @@
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <cmocka.h>
@@ -340,6 +341,75 @@ static void test_draw_shadow_centred_ok(void **state)
     sdl2_renderer_destroy(rctx);
 }
 
+static void test_reuse_labels(void **state)
+{
+    (void)state;
+    sdl2_renderer_t *renderer = create_renderer();
+    assert_non_null(renderer);
+    sdl2_font_t *font = create_font_ctx(renderer);
+    assert_non_null(font);
+    SDL_Color white = {255, 255, 255, 255};
+    SDL_Color yellow = {255, 255, 50, 255};
+    char timer[32] = "01:59";
+    assert_int_equal(sdl2_font_draw_shadow(font, SDL2F_FONT_TITLE, timer, 0, 0, white), SDL2F_OK);
+    assert_int_equal(sdl2_font_cache_hits(font), 0);
+    timer[4] = '8';
+    assert_int_equal(sdl2_font_draw_shadow(font, SDL2F_FONT_TITLE, timer, 0, 0, white), SDL2F_OK);
+    assert_int_equal(sdl2_font_cache_hits(font), 0);
+    /* The key owns its text. Moving a label can reuse both layers; changing
+     * the foreground can reuse only the black shadow. */
+    assert_int_equal(sdl2_font_draw_shadow(font, SDL2F_FONT_TITLE, "01:59", 7, 5, white), SDL2F_OK);
+    assert_int_equal(sdl2_font_cache_hits(font), 2);
+    assert_int_equal(sdl2_font_draw_shadow(font, SDL2F_FONT_TITLE, timer, 0, 0, yellow), SDL2F_OK);
+    assert_int_equal(sdl2_font_cache_hits(font), 3);
+    assert_int_equal(sdl2_font_draw(font, SDL2F_FONT_TEXT, timer, 0, 0, yellow), SDL2F_OK);
+    yellow.a = 128;
+    assert_int_equal(sdl2_font_draw(font, SDL2F_FONT_TITLE, timer, 0, 0, yellow), SDL2F_OK);
+    assert_int_equal(sdl2_font_cache_hits(font), 3);
+    /* Force replacement and make sure the oldest text is drawn again. */
+    for (int i = 0; i < 100; ++i)
+    {
+        snprintf(timer, sizeof(timer), "%d", i);
+        assert_int_equal(sdl2_font_draw(font, SDL2F_FONT_TEXT, timer, 0, 0, white), SDL2F_OK);
+    }
+    assert_int_equal(sdl2_font_draw(font, SDL2F_FONT_TITLE, "01:59", 0, 0, white), SDL2F_OK);
+    assert_int_equal(sdl2_font_cache_hits(font), 3);
+    sdl2_font_clear_cache(font);
+    assert_int_equal(sdl2_font_draw(font, SDL2F_FONT_TITLE, "01:59", 0, 0, white), SDL2F_OK);
+    assert_int_equal(sdl2_font_cache_hits(font), 3);
+    sdl2_font_destroy(font);
+    sdl2_renderer_destroy(renderer);
+}
+
+static void test_cache_limits(void **state)
+{
+    (void)state;
+    sdl2_renderer_t *renderer = create_renderer();
+    assert_non_null(renderer);
+    sdl2_font_t *font = create_font_ctx(renderer);
+    assert_non_null(font);
+    SDL_Color white = {255, 255, 255, 255};
+    /* Cross one limit at a time: narrow letters exceed the key length,
+     * while a short string of large title glyphs exceeds the pixel budget. */
+    char narrow[128];
+    memset(narrow, 'i', sizeof(narrow) - 1);
+    narrow[sizeof(narrow) - 1] = '\0';
+    const char *wide = "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
+    sdl2_font_metrics_t metrics;
+    assert_int_equal(sdl2_font_measure(font, SDL2F_FONT_COPY, narrow, &metrics), SDL2F_OK);
+    assert_true(metrics.width * metrics.height <= 16384);
+    assert_int_equal(sdl2_font_measure(font, SDL2F_FONT_TITLE, wide, &metrics), SDL2F_OK);
+    assert_true(metrics.width * metrics.height > 16384);
+    for (int i = 0; i < 2; ++i)
+    {
+        assert_int_equal(sdl2_font_draw(font, SDL2F_FONT_COPY, narrow, 0, 0, white), SDL2F_OK);
+        assert_int_equal(sdl2_font_draw(font, SDL2F_FONT_TITLE, wide, 0, 0, white), SDL2F_OK);
+    }
+    assert_int_equal(sdl2_font_cache_hits(font), 0);
+    sdl2_font_destroy(font);
+    sdl2_renderer_destroy(renderer);
+}
+
 /* TC-19: Drawing empty string returns OK (no-op). */
 static void test_draw_empty_string(void **state)
 {
@@ -410,6 +480,8 @@ int main(void)
         cmocka_unit_test(test_draw_shadow_ok),
         cmocka_unit_test(test_draw_shadow_centred_ok),
         cmocka_unit_test(test_draw_empty_string),
+        cmocka_unit_test(test_reuse_labels),
+        cmocka_unit_test(test_cache_limits),
         /* Group 6: Status strings */
         cmocka_unit_test(test_status_strings),
     };

@@ -22,6 +22,7 @@
 #include "game_context.h"
 #include "game_input.h"
 #include "savegame_system.h"
+#include "sdl2_font.h"
 #include "sdl2_input.h"
 #include "sdl2_loop.h"
 #include "sdl2_state.h"
@@ -98,6 +99,10 @@ int main(int argc, char *argv[])
             {
                 case SDL_QUIT:
                     running = false;
+                    break;
+
+                case SDL_RENDER_DEVICE_RESET:
+                    sdl2_font_clear_cache(ctx->font);
                     break;
 
                 case SDL_WINDOWEVENT:

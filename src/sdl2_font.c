@@ -32,11 +32,29 @@ struct sdl2_font_slot
     int line_height;
 };
 
+/* Enough for the HUD, including shadows, and a few changing messages.
+ * Limit retained pixel data to 64 x 16K pixels (4 MiB at 32 bpp). */
+#define LABEL_COUNT 64
+#define LABEL_MAX_PIXELS 16384
+
+struct cached_label
+{
+    TTF_Font *font;
+    SDL_Color color;
+    char text[96];
+    SDL_Texture *texture;
+    int w;
+    int h;
+};
+
 struct sdl2_font
 {
     SDL_Renderer *renderer; /* borrowed, not owned */
     struct sdl2_font_slot slots[SDL2F_FONT_COUNT];
     bool ttf_initialized;
+    Uint64 cache_hits;
+    struct cached_label labels[LABEL_COUNT];
+    unsigned next_label;
 };
 
 /* Font specifications: maps each enum slot to a TTF file and point size. */
@@ -56,17 +74,43 @@ static bool is_valid_font_id(sdl2_font_id_t id)
     return id >= 0 && id < SDL2F_FONT_COUNT;
 }
 
-/*
- * Render text to the renderer at (x, y).
- * Empty/NULL text is a no-op (returns OK).
- * Creates a transient surface → texture → RenderCopy → cleanup.
- */
+static sdl2_font_status_t draw_texture(SDL_Renderer *renderer, SDL_Texture *texture, SDL_Rect dst)
+{
+    if (SDL_RenderCopy(renderer, texture, NULL, &dst) != 0)
+    {
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "sdl2_font: SDL_RenderCopy failed: %s",
+                     SDL_GetError());
+        return SDL2F_ERR_RENDER_FAILED;
+    }
+    return SDL2F_OK;
+}
+
+/* A timer or message often comes from a reused stack buffer. Compare and
+ * retain the actual text; the destination position is independent of it. */
 static sdl2_font_status_t render_text(sdl2_font_t *ctx, TTF_Font *font, const char *text, int x,
                                       int y, SDL_Color color)
 {
     if (text == NULL || text[0] == '\0')
     {
         return SDL2F_OK;
+    }
+
+    size_t len = strlen(text);
+    bool cacheable = len < sizeof(ctx->labels[0].text);
+    if (cacheable)
+    {
+        for (int i = 0; i < LABEL_COUNT; ++i)
+        {
+            const struct cached_label *label = &ctx->labels[i];
+            if (label->texture && label->font == font && label->color.r == color.r &&
+                label->color.g == color.g && label->color.b == color.b &&
+                label->color.a == color.a && strcmp(label->text, text) == 0)
+            {
+                ctx->cache_hits++;
+                return draw_texture(ctx->renderer, label->texture,
+                                    (SDL_Rect){x, y, label->w, label->h});
+            }
+        }
     }
 
     SDL_Surface *surface = TTF_RenderUTF8_Blended(font, text, color);
@@ -89,17 +133,23 @@ static sdl2_font_status_t render_text(sdl2_font_t *ctx, TTF_Font *font, const ch
         return SDL2F_ERR_RENDER_FAILED;
     }
 
-    SDL_Rect dst = {x, y, w, h};
-    int rc = SDL_RenderCopy(ctx->renderer, texture, NULL, &dst);
-    SDL_DestroyTexture(texture);
-
-    if (rc != 0)
+    sdl2_font_status_t status = draw_texture(ctx->renderer, texture, (SDL_Rect){x, y, w, h});
+    if (status != SDL2F_OK || !cacheable || h <= 0 || w > LABEL_MAX_PIXELS / h)
     {
-        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "sdl2_font: SDL_RenderCopy failed: %s",
-                     SDL_GetError());
-        return SDL2F_ERR_RENDER_FAILED;
+        SDL_DestroyTexture(texture);
+        return status;
     }
 
+    struct cached_label *slot = &ctx->labels[ctx->next_label];
+    ctx->next_label = (ctx->next_label + 1) % LABEL_COUNT;
+    if (slot->texture)
+        SDL_DestroyTexture(slot->texture);
+    slot->font = font;
+    slot->color = color;
+    memcpy(slot->text, text, len + 1);
+    slot->texture = texture;
+    slot->w = w;
+    slot->h = h;
     return SDL2F_OK;
 }
 
@@ -209,6 +259,26 @@ sdl2_font_t *sdl2_font_create(const sdl2_font_config_t *config, sdl2_font_status
     return ctx;
 }
 
+Uint64 sdl2_font_cache_hits(const sdl2_font_t *ctx)
+{
+    return ctx ? ctx->cache_hits : 0;
+}
+
+void sdl2_font_clear_cache(sdl2_font_t *ctx)
+{
+    if (!ctx)
+        return;
+    for (int i = 0; i < LABEL_COUNT; ++i)
+    {
+        if (ctx->labels[i].texture)
+        {
+            SDL_DestroyTexture(ctx->labels[i].texture);
+            ctx->labels[i].texture = NULL;
+        }
+    }
+    ctx->next_label = 0;
+}
+
 void sdl2_font_destroy(sdl2_font_t *ctx)
 {
     if (ctx == NULL)
@@ -216,6 +286,7 @@ void sdl2_font_destroy(sdl2_font_t *ctx)
         return;
     }
 
+    sdl2_font_clear_cache(ctx);
     for (int i = 0; i < SDL2F_FONT_COUNT; i++)
     {
         if (ctx->slots[i].font != NULL)

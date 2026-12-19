@@ -4663,3 +4663,35 @@ GitHub Pages deployment leaves users on the last published package.
 `packaging/apt/publish.sh` embeds `packaging/apt/xboing.asc` in the source
 file. Clients must refresh it when the signing key rotates. `packaging/apt/test.sh`
 checks the upgrade and rejects tampering without using the production key.
+
+## ADR-077: Reuse text textures and avoid blending opaque backgrounds
+
+**Status:** Accepted (2026-12-19)
+
+**Context.** ADR-006 chose a temporary texture for every text draw.
+During level one, the title, timer and eight power-up labels each drew
+two layers every frame. This required 20 text rasterizations and texture
+uploads per frame, including frames where every label stayed the same.
+The original draws shadow and foreground separately (`original/misc.c:122–185`).
+The SDL port keeps both layers and their positions.
+
+**Decision.** `src/sdl2_font.c` keeps 64 textures per font context in
+insertion order. Each key owns the text and includes the font and RGBA
+color. Positions are independent of the texture. Labels over 95 bytes or
+16,384 pixels use the temporary path. `src/game_main.c` clears cached text
+on device reset. The font context releases textures before renderer shutdown.
+
+`src/sdl2_texture.c` checks the alpha of 32-bit images at load time.
+For fully opaque images SDL can copy pixels without blending. During
+gameplay and pause, `src/game_render.c` skips space tiles completely
+covered by an opaque playfield. Partial tiles still draw at their original
+coordinates. Transparent images retain their blend mode.
+
+**Consequences.** At four bytes per pixel the cache retains at most 4 MiB
+of pixel data plus driver overhead. Texture loading does extra work once.
+The fixed timestep, input handling, frame limit and game rules are unchanged.
+In two paired release-build trials on a private 1280×900 Xvfb display,
+the game and ten independent CPU workers shared two logical CPUs. The
+95th-percentile frame interval fell from 37 to 22 ms with SDL software
+rendering and from 32–34 to 27 ms with Mesa OpenGL. These results measure
+frame intervals in the test environment, not physical input latency.

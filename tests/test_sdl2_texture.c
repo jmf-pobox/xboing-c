@@ -415,6 +415,13 @@ static void test_full_load_spot_check(void **state)
     assert_int_equal(info.width, 20);
     assert_int_equal(info.height, 19);
 
+    SDL_BlendMode blend;
+    assert_int_equal(SDL_GetTextureBlendMode(info.texture, &blend), 0);
+    assert_int_equal(blend, SDL_BLENDMODE_BLEND);
+    assert_int_equal(sdl2_texture_get(ctx, "bgrnds/space", &info), SDL2T_OK);
+    assert_int_equal(SDL_GetTextureBlendMode(info.texture, &blend), 0);
+    assert_int_equal(blend, SDL_BLENDMODE_NONE);
+
     /* blocks/redblk: 40x20 */
     assert_int_equal(sdl2_texture_get(ctx, "blocks/redblk", &info), SDL2T_OK);
     assert_int_equal(info.width, 40);

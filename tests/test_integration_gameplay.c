@@ -32,8 +32,10 @@
 #include "gun_system.h"
 #include "paddle_system.h"
 #include "score_system.h"
+#include "sdl2_font.h"
 #include "sdl2_input.h"
 #include "sdl2_state.h"
+#include "special_system.h"
 
 /* =========================================================================
  * Writable argv buffer
@@ -100,6 +102,18 @@ static void test_game_mode_initializes_state(void **vstate)
     assert_int_equal(ctx->lives_left, 3);
     assert_true(ctx->game_active);
     assert_int_equal((int)score_system_get(ctx->score), 0);
+}
+
+static void test_gameplay_reuses_hud(void **vstate)
+{
+    const test_fixture_t *f = *vstate;
+    const game_ctx_t *ctx = f->ctx;
+    game_render_frame(ctx);
+    Uint64 before = sdl2_font_cache_hits(ctx->font);
+    /* A second frame with unchanged game state should reuse at least the
+     * eight power-up labels and their shadows, independent of display FPS. */
+    game_render_frame(ctx);
+    assert_true(sdl2_font_cache_hits(ctx->font) - before >= 2 * SPECIAL_COUNT);
 }
 
 static void test_blocks_loaded_from_level(void **vstate)
@@ -207,6 +221,7 @@ int main(void)
 {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test_setup_teardown(test_game_mode_initializes_state, setup_game_mode, teardown),
+        cmocka_unit_test_setup_teardown(test_gameplay_reuses_hud, setup_game_mode, teardown),
         cmocka_unit_test_setup_teardown(test_blocks_loaded_from_level, setup_game_mode, teardown),
         cmocka_unit_test_setup_teardown(test_ball_exists_after_game_start, setup_game_mode, teardown),
         cmocka_unit_test_setup_teardown(test_paddle_centered, setup_game_mode, teardown),
