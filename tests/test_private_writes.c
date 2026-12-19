@@ -51,6 +51,21 @@ static void test_private_writes(void **state)
     assert_int_equal(config_io_write("file/child", &config), CONFIG_IO_ERR_OPEN);
     assert_int_equal(savegame_io_write("file/child", &save), SAVEGAME_IO_ERR_OPEN);
     assert_int_equal(highscore_io_write("file/child", &scores), HIGHSCORE_IO_ERR_OPEN);
+    /* The installer provisions the score file before the first game. */
+    assert_int_equal(highscore_io_write("global", &scores), HIGHSCORE_IO_OK);
+    assert_int_equal(highscore_io_insert_global_atomic("global", 100, 1, 1, 1, 1, "A", NULL),
+                     HIGHSCORE_IO_OK);
+    check_mode("global.lock", 0660);
+    struct stat before, after;
+    assert_int_equal(chmod("global.lock", 0600), 0);
+    assert_int_equal(stat("global.lock", &before), 0);
+    assert_int_equal(highscore_io_insert_global_atomic("global", 200, 2, 2, 2, 2, "B", NULL),
+                     HIGHSCORE_IO_OK);
+    assert_int_equal(stat("global.lock", &after), 0);
+    assert_int_equal(before.st_ino, after.st_ino);
+    check_mode("global.lock", 0600);
+    assert_int_equal(unlink("global.lock"), 0);
+    assert_int_equal(unlink("global"), 0);
     umask(mask);
     assert_int_equal(unlink("file.tmp"), 0);
     assert_int_equal(unlink("file"), 0);

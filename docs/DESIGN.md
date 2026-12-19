@@ -4614,3 +4614,24 @@ design.md` §Testability). Any future caller that needs "explode every
 required block" (there is currently only one — the cheat) gets it from
 `block_system_explode_all_required` rather than writing a fourth copy
 of the grid walk.
+
+## ADR-075: Private atomic writes for personal game files
+
+**Status:** Accepted (2026-12-19)
+
+The original writers open the destination directly (`original/file.c:274`,
+`original/highscore.c:946`). A fixed temporary name can collide with a
+second writer or follow a stale symlink. A permissive umask can expose
+one player's data to other local accounts.
+
+The config, save and personal score writers use `private_file_open`.
+It creates missing directories with mode 0700 and leaves existing
+directories alone. `mkstemp` creates a unique file with mode 0600 next
+to the destination. Each writer closes its file before renaming it.
+The player's chosen parent directories must be trusted. The file formats
+stay unchanged.
+
+The global leaderboard keeps its installed ownership and inode. Debian
+provisions the lock and score files for the games group. Development
+installs that need a new lock request mode 0660, subject to the umask.
+Opening an existing lock preserves its permissions and inode.
