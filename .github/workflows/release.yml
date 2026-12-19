@@ -16,7 +16,8 @@ on:
   push:
     tags: ['v*']
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   # -------------------------------------------------------------------------
@@ -63,7 +64,7 @@ jobs:
           # hashed and quietly published in the Release notes.
           url="https://github.com/${GH_REPO}/archive/refs/tags/${REF_NAME}.tar.gz"
           echo "Fetching $url"
-          curl --fail -sSL -o tarball.tgz "$url"
+          curl --proto '=https' --proto-redir '=https' --fail -sSL -o tarball.tgz "$url"
           sha=$(shasum -a 256 tarball.tgz | awk '{print $1}')
           rm -f tarball.tgz
 
@@ -183,7 +184,7 @@ jobs:
           Debian / Ubuntu:
 
           ```bash
-          curl -L -o xboing.deb __REL_DEB_URL__
+          curl --proto '=https' --proto-redir '=https' -fL -o xboing.deb __REL_DEB_URL__
           sudo dpkg -i xboing.deb
           ```
 
@@ -389,7 +390,7 @@ jobs:
           # a curl failure fail the step immediately — with bash -c "$(curl…)"
           # a failed curl yields an empty script and bash -c "" exits 0.
           set -o pipefail
-          curl -fsSL https://raw.githubusercontent.com/Homebrew/install/7a133dcc74051ee4efc79467ed215dfedf45aea2/install.sh \
+          curl --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercontent.com/Homebrew/install/7a133dcc74051ee4efc79467ed215dfedf45aea2/install.sh \
             | NONINTERACTIVE=1 /bin/bash
           echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
 
@@ -502,7 +503,7 @@ jobs:
         run: |
           # Same SHA-pinned installer as smoke-brew above (docs/CI.md §9).
           set -o pipefail
-          curl -fsSL https://raw.githubusercontent.com/Homebrew/install/7a133dcc74051ee4efc79467ed215dfedf45aea2/install.sh \
+          curl --proto '=https' --proto-redir '=https' -fsSL https://raw.githubusercontent.com/Homebrew/install/7a133dcc74051ee4efc79467ed215dfedf45aea2/install.sh \
             | NONINTERACTIVE=1 /bin/bash
           echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
 
