@@ -23,35 +23,11 @@
 #include <cmocka.h>
 
 #include "config_io.h"
+#include "io_fixture.h"
 
 /* =========================================================================
  * Test helpers
  * ========================================================================= */
-
-static char tmp_path[256];
-
-static int setup_tmpfile(void **state)
-{
-    (void)state;
-    snprintf(tmp_path, sizeof(tmp_path), "xboing_test_cfg_XXXXXX");
-    int fd = mkstemp(tmp_path);
-    if (fd < 0)
-    {
-        return -1;
-    }
-    close(fd);
-    return 0;
-}
-
-static int teardown_tmpfile(void **state)
-{
-    (void)state;
-    (void)remove(tmp_path);
-    char tmp2[260];
-    snprintf(tmp2, sizeof(tmp2), "%s.tmp", tmp_path);
-    (void)remove(tmp2);
-    return 0;
-}
 
 static config_data_t make_test_data(void)
 {
