@@ -30,15 +30,15 @@ require xprop
 [[ -n "${DISPLAY:-}" ]] || die "DISPLAY not set"
 
 case "$VARIANT" in
-    original) BINARY="./xboing" ; EXTRA_ARGS="-usedefcmap" ; RUN_DIR="original" ;;
-    modern)   BINARY="./${BUILD_DIR:-build}/xboing" ; EXTRA_ARGS="" ; RUN_DIR="." ;;
+    original) BINARY="./xboing" ; EXTRA_ARGS=(-usedefcmap) ; RUN_DIR="original" ;;
+    modern)   BINARY="./${BUILD_DIR:-build}/xboing" ; EXTRA_ARGS=() ; RUN_DIR="." ;;
     *)        die "Unknown variant '$VARIANT' — use 'original' or 'modern'" ;;
 esac
 
 # Only the original binary parses -bonus-scenario.  The env var keeps
 # the script CLI surface unchanged for both variants.
 if [[ "$VARIANT" == "original" && -n "${BONUS_SCENARIO:-}" ]]; then
-    EXTRA_ARGS="$EXTRA_ARGS -bonus-scenario $BONUS_SCENARIO"
+    EXTRA_ARGS+=(-bonus-scenario "$BONUS_SCENARIO")
 fi
 
 # Modern bonus capture: load a pre-generated savegame v2 fixture.
@@ -56,13 +56,13 @@ if [[ "$VARIANT" == "modern" && "$MODE" == bonus* ]]; then
     [[ -f "$FIXTURE_ROOT/xboing/save-level.dat" ]] || \
         die "fixture missing: $FIXTURE_ROOT/xboing/save-level.dat (run 'make bonus-fixtures')"
     export XDG_DATA_HOME="$FIXTURE_ROOT"
-    EXTRA_ARGS="$EXTRA_ARGS -load"
+    EXTRA_ARGS+=(-load)
 fi
 
 [[ -x "${RUN_DIR}/${BINARY#./}" ]] || die "${RUN_DIR}/${BINARY#./} not found or not executable"
 
 mkdir -p "$OUT_DIR"
-OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+OUT_DIR="$(cd -P "$OUT_DIR" && pwd -P)"
 
 find_xboing_window() {
     local target_pid="$1"
@@ -93,7 +93,7 @@ trap cleanup EXIT
 
 mkfifo "$FIFO"
 
-(cd "$RUN_DIR" && exec "$BINARY" $EXTRA_ARGS -visual-capture "$MODE") >"$FIFO" 2>/dev/null &
+(cd "$RUN_DIR" && exec "$BINARY" "${EXTRA_ARGS[@]}" -visual-capture "$MODE") >"$FIFO" 2>/dev/null &
 XPID=$!
 
 WIN_ID=""
@@ -103,11 +103,14 @@ while IFS= read -r -t 300 line; do
     case "$line" in
         XBOING_SNAPSHOT\ *)
             name="${line#XBOING_SNAPSHOT }"
+            [[ "$name" =~ ^[[:alnum:]_-]+/[[:alnum:]_-]+/[0-9]+$ ]] || die "Unsafe snapshot name"
 
             # name is mode/substate/seq — create subdir per mode
             mode_dir="${name%%/*}"
             rest="${name#*/}"
             filename="${rest//\//-}.png"
+            destination="$OUT_DIR/$mode_dir/$filename"
+            [[ ! -L "$OUT_DIR/$mode_dir" && ! -L "$destination" ]] || die "Unsafe snapshot link"
             mkdir -p "$OUT_DIR/$mode_dir"
 
             if [[ -z "$WIN_ID" ]]; then
@@ -115,8 +118,18 @@ while IFS= read -r -t 300 line; do
                 [[ -n "$WIN_ID" ]] || die "Could not find XBoing window for PID $XPID"
             fi
 
-            import -window "$WIN_ID" "$OUT_DIR/$mode_dir/$filename"
-            size=$(stat -c%s "$OUT_DIR/$mode_dir/$filename")
+            # Pin the working directory, then publish a fresh file instead
+            # of letting ImageMagick open an existing destination for writing.
+            size=$(
+                cd -P "$OUT_DIR/$mode_dir" || exit 1
+                [[ "$PWD" == "$OUT_DIR/$mode_dir" ]] || die "Unsafe snapshot directory"
+                temporary=$(mktemp .capture.XXXXXX) || exit 1
+                trap 'rm -f "$temporary"' EXIT
+                import -window "$WIN_ID" png:- > "$temporary" || exit 1
+                [[ ! -L "$filename" && ! -d "$filename" ]] || die "Unsafe snapshot destination"
+                mv -f -- "$temporary" "$filename" || exit 1
+                wc -c < "$filename"
+            )
             echo "  captured $name → $mode_dir/$filename ($size bytes)"
             COUNT=$((COUNT + 1))
             ;;

@@ -1,5 +1,7 @@
 """Exercise developer tools without a model call or a display."""
 
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +16,56 @@ with patch.dict(sys.modules, yaml=Mock()):
 
 
 class ScriptPaths(unittest.TestCase):
+    def test_special_files(self):
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            for name in ('manifest.yaml', 'image.png', 'cursor.bdf', 'report.md'):
+                path = Path(directory) / name
+                path.mkdir()
+                with self.assertRaises(ValueError):
+                    visual_check.project_path(path, path.suffix)
+                path.rmdir()
+                os.mkfifo(path)
+                with self.assertRaises(ValueError):
+                    visual_check.project_path(path, path.suffix)
+
+    def test_capture_rejects_nested_links(self):
+        # Simulate a snapshot without opening a window or using a real display.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'build').mkdir()
+            (root / 'outside').mkdir()
+            for name, command in [('build/xboing', 'echo $$ > pid; echo XBOING_SNAPSHOT presents/title/000'),
+                                  ('xwininfo', 'echo 0x123 XBoing'),
+                                  ('xprop', 'echo "_NET_WM_PID = $(cat pid)"'),
+                                  ('import', 'printf image')]:
+                program = root / name
+                program.write_text('#!/bin/sh\n' + command + '\n')
+                program.chmod(0o700)
+            output = root / 'out'
+            output.mkdir()
+            mode = output / 'presents'
+            mode.symlink_to(root / 'outside')
+            shot = mode / 'title-000.png'
+            for path in (mode, shot, None):
+                if path == shot:
+                    mode.unlink()
+                    mode.mkdir()
+                    path.symlink_to(root / 'outside' / 'shot.png')
+                elif path is None:
+                    shot.unlink()
+                result = subprocess.run(
+                    ['bash', str(ROOT / 'scripts/visual_capture.sh'), 'modern', 'presents', str(output)],
+                    cwd=root, capture_output=True, text=True, timeout=5,
+                    env={'PATH': f'{root}:/usr/bin:/bin', 'DISPLAY': ':invalid'},
+                )
+                if path is None:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(shot.read_bytes(), b'image')
+                else:
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('Unsafe snapshot', result.stderr)
+                self.assertEqual(list((root / 'outside').iterdir()), [])
+
     def test_inputs(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as inside, tempfile.TemporaryDirectory() as outside:
             def read_image(path):

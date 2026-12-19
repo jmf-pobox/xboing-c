@@ -11,4 +11,6 @@ def project_path(value, *suffixes):
         raise ValueError(f'Expected a file inside the project: {value}')
     if suffixes and path.suffix.lower() not in suffixes:
         raise ValueError(f'Expected {" or ".join(suffixes)}: {value}')
+    if suffixes and path.exists() and not path.is_file():
+        raise ValueError(f'Expected a regular file: {value}')
     return path
