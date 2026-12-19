@@ -5,6 +5,7 @@
  */
 
 #include "savegame_io.h"
+#include "private_file.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -984,49 +985,13 @@ static int read_level_json(FILE *fp, savegame_level_t *level)
     return 0;
 }
 
-/* =========================================================================
- * Internal: directory creation
- * ========================================================================= */
-
-static void ensure_parent_dir(const char *path)
-{
-    char buf[1024];
-    strncpy(buf, path, sizeof(buf) - 1);
-    buf[sizeof(buf) - 1] = '\0';
-
-    char *sep = strrchr(buf, '/');
-    if (!sep || sep == buf)
-    {
-        return;
-    }
-    *sep = '\0';
-
-    struct stat st;
-    if (stat(buf, &st) == 0)
-    {
-        return;
-    }
-
-    ensure_parent_dir(buf);
-    (void)mkdir(buf, 0755);
-}
-
 /* Generic atomic write helper. */
 typedef int (*write_fn_t)(FILE *, const void *);
 
 static savegame_io_result_t write_file_atomic(const char *path, const void *data, write_fn_t writer)
 {
-    char tmp_path[1024];
-    /* Leave room for ".tmp" suffix (4 chars) plus NUL terminator. */
-    if (strlen(path) + 5 > sizeof(tmp_path))
-    {
-        return SAVEGAME_IO_ERR_OPEN;
-    }
-
-    ensure_parent_dir(path);
-    snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", path);
-
-    FILE *fp = fopen(tmp_path, "w");
+    char tmp_path[1024 + sizeof(".XXXXXX")];
+    FILE *fp = private_file_open(path, tmp_path, sizeof(tmp_path));
     if (!fp)
     {
         return SAVEGAME_IO_ERR_OPEN;

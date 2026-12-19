@@ -5,6 +5,7 @@
  */
 
 #include "highscore_io.h"
+#include "private_file.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -534,37 +535,6 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
 }
 
 /* =========================================================================
- * Internal: directory creation
- * ========================================================================= */
-
-static void ensure_parent_dir(const char *path)
-{
-    char buf[1024];
-    strncpy(buf, path, sizeof(buf) - 1);
-    buf[sizeof(buf) - 1] = '\0';
-
-    /* Find last '/' and null-terminate there. */
-    char *sep = strrchr(buf, '/');
-    if (!sep || sep == buf)
-    {
-        return;
-    }
-    *sep = '\0';
-
-    /* Try to create the directory (and parents). */
-    /* Simple approach: try mkdir, if it fails try parent first. */
-    struct stat st;
-    if (stat(buf, &st) == 0)
-    {
-        return; /* already exists */
-    }
-
-    /* Recursively create parent. */
-    ensure_parent_dir(buf);
-    (void)mkdir(buf, 0755);
-}
-
-/* =========================================================================
  * Public API: I/O
  * ========================================================================= */
 
@@ -607,37 +577,11 @@ highscore_io_result_t highscore_io_write(const char *path, const highscore_table
         return HIGHSCORE_IO_ERR_NULL;
     }
 
-    ensure_parent_dir(path);
-
-    /* Write to a temp file, then rename for atomicity.
-     *
-     * This path is used by the PERSONAL table writer (under
-     * $XDG_DATA_HOME/xboing/, single-user) and by integration tests
-     * that exercise highscore_io_write directly.  The global write
-     * path no longer calls this function — highscore_io_insert_
-     * global_atomic uses write_table_inplace below to preserve the
-     * postinst-set root:games inode on /var/games/xboing/scores.dat.
-     *
-     * Hardening kept as defense-in-depth: O_EXCL refuses any
-     * pre-existing leaf so a race against the temp filename surfaces
-     * as a clear error rather than a silent follow; O_NOFOLLOW refuses
-     * a symlink at the leaf.  Stale .tmp from a crashed prior run is
-     * unlink()'d first (best-effort — same-uid recovers, cross-uid
-     * fails at O_EXCL and surfaces the problem). */
-    char tmp_path[1024];
-    snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", path);
-    (void)unlink(tmp_path);
-
-    int tmp_fd = open(tmp_path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0664);
-    if (tmp_fd < 0)
-    {
-        return HIGHSCORE_IO_ERR_OPEN;
-    }
-    FILE *fp = fdopen(tmp_fd, "w");
+    /* Only personal scores use rename. Global scores retain the root:games inode. */
+    char tmp_path[1024 + sizeof(".XXXXXX")];
+    FILE *fp = private_file_open(path, tmp_path, sizeof(tmp_path));
     if (!fp)
     {
-        close(tmp_fd);
-        (void)unlink(tmp_path);
         return HIGHSCORE_IO_ERR_OPEN;
     }
 
@@ -808,7 +752,7 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
      * if a non-postinst path created the file under an umask of 0022
      * (giving 0644 rather than 0664), a second user could no longer
      * acquire the lock.  Read-only open avoids that umask trap. */
-    int lock_fd = open(lock_path, O_CREAT | O_RDONLY | O_NOFOLLOW, 0664);
+    int lock_fd = open(lock_path, O_CREAT | O_RDONLY | O_NOFOLLOW, 0660);
     if (lock_fd < 0)
     {
         return HIGHSCORE_IO_ERR_OPEN;

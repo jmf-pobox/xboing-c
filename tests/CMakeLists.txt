@@ -439,6 +439,11 @@ target_compile_options(test_config_io PRIVATE ${XBOING_STRICT_WARNINGS} -Werror 
 target_link_libraries(test_config_io PRIVATE config_io ${CMOCKA_LIBRARIES})
 add_test(NAME test_config_io COMMAND test_config_io)
 
+add_executable(test_private_writes test_private_writes.c)
+target_compile_options(test_private_writes PRIVATE ${XBOING_STRICT_WARNINGS} -Werror ${CMOCKA_WARNING_FIXUPS})
+target_link_libraries(test_private_writes PRIVATE config_io savegame_io highscore_io ${CMOCKA_LIBRARIES})
+add_test(NAME test_private_writes COMMAND test_private_writes)
+
 # Editor round-trip tests — save level file → load → verify grid matches.
 # Tests character mapping exhaustively and file I/O round-trip cycle.
 # Links against level_system (for load + char_to_block).

@@ -23,32 +23,7 @@
 
 #include "parse_util.h"
 
-/* =========================================================================
- * Internal: directory creation
- * ========================================================================= */
-
-static void ensure_parent_dir(const char *path)
-{
-    char buf[1024];
-    strncpy(buf, path, sizeof(buf) - 1);
-    buf[sizeof(buf) - 1] = '\0';
-
-    char *sep = strrchr(buf, '/');
-    if (!sep || sep == buf)
-    {
-        return;
-    }
-    *sep = '\0';
-
-    struct stat st;
-    if (stat(buf, &st) == 0)
-    {
-        return;
-    }
-
-    ensure_parent_dir(buf);
-    (void)mkdir(buf, 0755);
-}
+#include "private_file.h"
 
 /* =========================================================================
  * Internal: TOML line parser
@@ -381,12 +356,8 @@ config_io_result_t config_io_write(const char *path, const config_data_t *data)
         return CONFIG_IO_ERR_NULL;
     }
 
-    ensure_parent_dir(path);
-
-    char tmp_path[1024];
-    snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", path);
-
-    FILE *fp = fopen(tmp_path, "w");
+    char tmp_path[1024 + sizeof(".XXXXXX")];
+    FILE *fp = private_file_open(path, tmp_path, sizeof(tmp_path));
     if (!fp)
     {
         return CONFIG_IO_ERR_OPEN;
