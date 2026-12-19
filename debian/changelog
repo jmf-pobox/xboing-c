@@ -1,3 +1,15 @@
+xboing (1.0.13-1) unstable; urgency=medium
+
+  * Restrict new personal save files, preferences and high scores to their
+    owner. Use unique temporary files for atomic updates. Existing saves
+    remain compatible.
+  * Use reentrant lookups for high-score names and dates.
+  * Find SDL2 libraries through their CMake package configurations.
+  * Harden release downloads and verify the exact provenance generator
+    commit before publishing. Use standard Homebrew bottle filenames.
+
+ -- J Freeman <jmf@pobox.com>  Sat, 19 Dec 2026 08:54:37 -0800
+
 xboing (1.0.12-1) unstable; urgency=medium
 
   * Ship prebuilt Homebrew bottles for macOS (Apple Silicon) and Linux
