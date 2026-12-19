@@ -1400,13 +1400,13 @@ void game_render_highscore(const game_ctx_t *ctx)
                 if (table->entries[i].timestamp > 0)
                 {
                     time_t t = (time_t)table->entries[i].timestamp;
-                    const struct tm *tm = localtime(&t);
-                    if (tm)
+                    struct tm date;
+                    if (localtime_r(&t, &date) != NULL)
                     {
                         static const char *months[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
                                                        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-                        snprintf(buf, sizeof(buf), "%02d %s %02d", tm->tm_mday, months[tm->tm_mon],
-                                 tm->tm_year % 100);
+                        snprintf(buf, sizeof(buf), "%02d %s %02d", date.tm_mday,
+                                 months[date.tm_mon], date.tm_year % 100);
                     }
                     else
                     {

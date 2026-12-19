@@ -325,6 +325,21 @@ static void test_blind_completes_immediately(void **state)
     sfx_system_destroy(ctx);
 }
 
+static void test_disabled_synchronous_effects_finish(void **state)
+{
+    (void)state;
+    sfx_system_t *ctx = sfx_system_create(NULL, NULL, NULL);
+    assert_non_null(ctx);
+    sfx_system_set_enabled(ctx, 0);
+    sfx_system_set_mode(ctx, SFX_MODE_BLIND);
+    assert_int_equal(sfx_system_update(ctx, 0), 0);
+    assert_int_equal(sfx_system_get_mode(ctx), SFX_MODE_NONE);
+    sfx_system_set_mode(ctx, SFX_MODE_SHATTER);
+    assert_int_equal(sfx_system_update(ctx, 1), 0);
+    assert_int_equal(sfx_system_get_mode(ctx), SFX_MODE_NONE);
+    sfx_system_destroy(ctx);
+}
+
 static void test_blind_strips_generated(void **state)
 {
     (void)state;
@@ -620,6 +635,7 @@ int main(void)
 
         /* Group 5: Blind and Shatter */
         cmocka_unit_test(test_blind_completes_immediately),
+        cmocka_unit_test(test_disabled_synchronous_effects_finish),
         cmocka_unit_test(test_blind_strips_generated),
         cmocka_unit_test(test_shatter_completes_immediately),
 

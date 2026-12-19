@@ -586,11 +586,7 @@ static void test_editor_save_writes_real_time_bonus(void **vstate)
     assert_non_null(fgets(line2, sizeof(line2), fp));
     fclose(fp);
 
-    line2[strcspn(line2, "\n")] = '\0';
-    int written_bonus = (int)strtol(line2, NULL, 10);
-
-    assert_int_equal(written_bonus, 150);
-    assert_int_not_equal(written_bonus, 120);
+    assert_string_equal(line2, "150\n");
 }
 
 /* =========================================================================
@@ -797,9 +793,7 @@ static void test_editor_save_preserves_real_level_title(void **vstate)
     assert_non_null(fgets(line1, sizeof(line1), fp));
     fclose(fp);
 
-    line1[strcspn(line1, "\n")] = '\0';
-    assert_string_equal(line1, "Genesis II");
-    assert_string_not_equal(line1, "Untitled");
+    assert_string_equal(line1, "Genesis II\n");
 }
 
 /* Rename (EDITOR_KEY_NAME) must propagate into level_system, not just

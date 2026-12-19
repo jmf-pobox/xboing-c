@@ -612,6 +612,8 @@ if(SDL2_FOUND AND SDL2_image_FOUND AND SDL2_mixer_FOUND AND SDL2_ttf_FOUND)
         ${CMAKE_SOURCE_DIR}/include
         ${CMAKE_SOURCE_DIR}/src
     )
+    # Exercise large and missing account records without changing the host's users.
+    target_compile_definitions(test_integration_modes PRIVATE getpwuid_r=test_lookup_player)
     target_compile_options(test_integration_modes PRIVATE ${XBOING_STRICT_WARNINGS} -Werror ${CMOCKA_WARNING_FIXUPS})
     target_link_libraries(test_integration_modes PRIVATE
         sdl2_renderer sdl2_texture sdl2_font sdl2_audio sdl2_input
