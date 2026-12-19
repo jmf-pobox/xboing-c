@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(xboing VERSION 2.5.0 LANGUAGES C)
+project(xboing VERSION 2.5.1 LANGUAGES C)
 include(GNUInstallDirs)
 
 # Release date shown in the man page .TH header.  A fixed ISO date (not a
