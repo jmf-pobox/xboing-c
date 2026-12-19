@@ -7,7 +7,7 @@ Juggle up to five balls at once, chase the high score, and design your
 own levels in the built-in editor.
 
 A faithful SDL2 port of Justin C. Kibell's X11 original, XBoing 2.4
-(released 1996). Current release: **2.5.0**.
+(released 1996). Current release: **2.5.1**.
 
 Home page, screenshots, and downloads (including the original 1996 release): [techrescue.org/xboing](https://www.techrescue.org/xboing/).
 
