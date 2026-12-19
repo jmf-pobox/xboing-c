@@ -10,6 +10,7 @@
 
 #include "game_modes.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -947,42 +948,50 @@ static void mode_bonus_update(sdl2_state_mode_t mode, void *ud)
  * Player name resolution — matches legacy getUsersFullName() in misc.c
  * ========================================================================= */
 
-static const char *get_player_name(const game_ctx_t *ctx)
+static const char *get_player_name(const game_ctx_t *ctx, char *fullname, size_t capacity)
 {
-    static char fullname[80];
-
     /* Prefer configured nickname */
     if (ctx->config.nickname[0] != '\0')
         return ctx->config.nickname;
 
-    /* Try real name from passwd gecos field */
-    const struct passwd *pw = getpwuid(getuid());
-    if (pw != NULL && pw->pw_gecos != NULL && pw->pw_gecos[0] != '\0')
+    /* Match original/misc.c:239. Some directory services return large
+     * records, so retry ERANGE without retaining pointers into the record. */
+    for (size_t size = 1024; size <= 1024 * 1024; size *= 2)
     {
-        /* pw_gecos may contain comma-separated fields; use only the name */
-        strncpy(fullname, pw->pw_gecos, sizeof(fullname) - 1);
-        fullname[sizeof(fullname) - 1] = '\0';
-        char *comma = strchr(fullname, ',');
-        if (comma != NULL)
-            *comma = '\0';
-        if (fullname[0] != '\0')
-            return fullname;
-    }
+        char *buffer = malloc(size);
+        if (buffer == NULL)
+            break;
 
-    /* Fall back to login name (copy — getpwuid returns static buffer) */
-    if (pw != NULL && pw->pw_name != NULL && pw->pw_name[0] != '\0')
-    {
-        strncpy(fullname, pw->pw_name, sizeof(fullname) - 1);
-        fullname[sizeof(fullname) - 1] = '\0';
-        return fullname;
+        struct passwd record;
+        struct passwd *pw = NULL;
+        int rc = getpwuid_r(getuid(), &record, buffer, size, &pw);
+        if (rc == 0 && pw != NULL)
+        {
+            /* Only the first comma-separated GECOS field is the real name. */
+            const char *name = pw->pw_gecos;
+            size_t length = name ? strcspn(name, ",") : 0;
+            if (length == 0)
+            {
+                name = pw->pw_name;
+                length = name ? strlen(name) : 0;
+            }
+            if (length > 0)
+            {
+                snprintf(fullname, capacity, "%.*s", (int)length, name);
+                free(buffer);
+                return fullname;
+            }
+        }
+        free(buffer);
+        if (rc != ERANGE)
+            break;
     }
 
     /* Last resort */
     const char *user = getenv("USER");
     if (user != NULL && user[0] != '\0')
     {
-        strncpy(fullname, user, sizeof(fullname) - 1);
-        fullname[sizeof(fullname) - 1] = '\0';
+        snprintf(fullname, capacity, "%s", user);
         return fullname;
     }
     return "Player";
@@ -1178,7 +1187,8 @@ static void mode_highscore_enter(sdl2_state_mode_t mode, void *ud)
                 game_time = (elapsed > paused) ? elapsed - paused : 0;
             }
 
-            const char *name = get_player_name(ctx);
+            char fullname[HIGHSCORE_NAME_LEN];
+            const char *name = get_player_name(ctx, fullname, sizeof(fullname));
             unsigned long ts = (unsigned long)time(NULL);
 
             /* Boing-master prompt — original gates on global rank

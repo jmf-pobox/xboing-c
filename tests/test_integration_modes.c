@@ -23,6 +23,7 @@
  */
 
 #include <errno.h>
+#include <pwd.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stddef.h>
@@ -38,6 +39,7 @@
 #include "bonus_system.h"
 #include "game_context.h"
 #include "game_init.h"
+#include "game_render_ui.h"
 #include "gun_system.h"
 #include "highscore_io.h"
 #include "highscore_system.h"
@@ -257,6 +259,7 @@ static void test_highscore_attract_falls_back_to_personal(void **vstate)
     /* Unprivileged install: empty global board, populated personal. */
     highscore_io_init_table(&ctx->hs_global);
     seed_personal_top(ctx, 50000);
+    ctx->hs_personal.entries[0].timestamp = 1700000000UL;
     ctx->highscore_request_type = HIGHSCORE_TYPE_GLOBAL; /* startup default */
     ctx->game_active = false;                            /* attract path */
 
@@ -269,6 +272,9 @@ static void test_highscore_attract_falls_back_to_personal(void **vstate)
     const highscore_table_t *shown = highscore_system_get_table(ctx->highscore_display);
     assert_int_not_equal(highscore_io_count(shown), 0);
     assert_int_equal(shown->entries[0].score, 50000);
+    highscore_system_update(ctx->highscore_display, 1);
+    assert_true(highscore_system_get_state(ctx->highscore_display) >= HIGHSCORE_STATE_SHOW);
+    game_render_highscore(ctx);
 }
 
 /* Negative case: when the global board HAS data the attract screen must
@@ -492,11 +498,8 @@ static void test_cheated_session_forfeits_highscore(void **vstate)
 /* Positive control: identical setup with ctx->cheated cleared.  Proves the
  * test above actually discriminates on the cheated flag rather than passing
  * for an unrelated reason (e.g. submit_score never being reached at all). */
-static void test_uncheated_session_records_highscore(void **vstate)
+static void record_uncheated_highscore(game_ctx_t *ctx)
 {
-    cheat_fixture_t *f = (cheat_fixture_t *)*vstate;
-    game_ctx_t *ctx = f->ctx;
-
     seed_personal_top(ctx, CHEAT_TEST_PRIOR_SCORE);
     int prior_count = highscore_io_count(&ctx->hs_personal);
 
@@ -519,6 +522,67 @@ static void test_uncheated_session_records_highscore(void **vstate)
     assert_int_equal(highscore_io_count(&ctx->hs_personal), prior_count + 1);
     assert_int_equal(ctx->hs_personal.entries[0].score, CHEAT_TEST_QUALIFYING_SCORE);
     assert_int_equal(highscore_io_get_ranking(&ctx->hs_personal, CHEAT_TEST_QUALIFYING_SCORE), 1);
+}
+
+/* This executable substitutes this lookup for getpwuid_r. The caller must
+ * copy its chosen name before releasing the lookup buffer. */
+static const char *test_gecos = "Test Player,Room 123";
+static int lookup_calls;
+
+int test_lookup_player(uid_t uid, struct passwd *record, char *buffer, size_t size,
+                       struct passwd **result)
+{
+    (void)uid;
+    ++lookup_calls;
+    *result = NULL;
+    if (size < 2048)
+        return ERANGE;
+    if (!test_gecos)
+        return 0;
+    snprintf(buffer, size, "%s", test_gecos);
+    record->pw_gecos = buffer;
+    record->pw_name = "login";
+    *result = record;
+    return 0;
+}
+
+static void test_uncheated_session_records_highscore(void **vstate)
+{
+    cheat_fixture_t *f = *vstate;
+    test_gecos = "Test Player,Room 123";
+    lookup_calls = 0;
+    f->ctx->config.nickname[0] = '\0';
+    record_uncheated_highscore(f->ctx);
+    assert_true(lookup_calls >= 2);
+    assert_string_equal(f->ctx->hs_personal.entries[0].name, "Test Player");
+}
+
+static void test_highscore_uses_login_for_empty_name(void **vstate)
+{
+    cheat_fixture_t *f = *vstate;
+    test_gecos = ",Room 123";
+    f->ctx->config.nickname[0] = '\0';
+    record_uncheated_highscore(f->ctx);
+    assert_string_equal(f->ctx->hs_personal.entries[0].name, "login");
+}
+
+static void test_highscore_missing_account(void **vstate)
+{
+    cheat_fixture_t *f = *vstate;
+    test_gecos = NULL;
+    f->ctx->config.nickname[0] = '\0';
+    record_uncheated_highscore(f->ctx);
+    assert_true(f->ctx->hs_personal.entries[0].name[0] != '\0');
+}
+
+static void test_highscore_prefers_configured_nickname(void **vstate)
+{
+    cheat_fixture_t *f = *vstate;
+    lookup_calls = 0;
+    snprintf(f->ctx->config.nickname, sizeof(f->ctx->config.nickname), "Pinball Wizard");
+    record_uncheated_highscore(f->ctx);
+    assert_int_equal(lookup_calls, 0);
+    assert_string_equal(f->ctx->hs_personal.entries[0].name, "Pinball Wizard");
 }
 
 /* =========================================================================
@@ -609,8 +673,9 @@ static void test_game_aborts_on_level_load_failure(void **vstate)
     {
         unlink(lvl_path); /* clean up before the assert longjmps out */
         rmdir(dir);
+        fail_msg("game_create failed before the malformed level could be tested");
+        return;
     }
-    assert_non_null(ctx);
 
     ctx->start_level = 1; /* pin to level01.data regardless of on-disk config */
     ctx->level_number = 1;
@@ -740,6 +805,11 @@ int main(void)
                                         teardown),
         cmocka_unit_test_setup_teardown(test_cheated_session_forfeits_highscore, setup_cheat,
                                         teardown_cheat),
+        cmocka_unit_test_setup_teardown(test_highscore_prefers_configured_nickname, setup_cheat,
+                                        teardown_cheat),
+        cmocka_unit_test_setup_teardown(test_highscore_uses_login_for_empty_name, setup_cheat,
+                                        teardown_cheat),
+        cmocka_unit_test_setup_teardown(test_highscore_missing_account, setup_cheat, teardown_cheat),
         cmocka_unit_test_setup_teardown(test_uncheated_session_records_highscore, setup_cheat,
                                         teardown_cheat),
         cmocka_unit_test(test_grab_flag_applied),

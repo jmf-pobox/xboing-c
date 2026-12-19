@@ -605,8 +605,7 @@ static void test_on_finished_fires_exactly_once(void **state)
     int frame = 1;
     bonus_system_skip(ctx, frame);
     /* Pump updates until on_finished has fired at least once. */
-    int max_pumps = 100;
-    while (g_finished == 0 && max_pumps-- > 0)
+    for (int pumps = 0; pumps < 100 && g_finished == 0; ++pumps)
     {
         frame++;
         bonus_system_update(ctx, frame);

@@ -697,7 +697,12 @@ static void test_ready_auto_activates(void **state)
     ball_system_update(ctx, &env);
 
     assert_int_equal(ball_system_get_state(ctx, 0), BALL_ACTIVE);
-    assert_true(log.event_count > 0);
+    if (log.event_count <= 0 || log.event_count > MAX_EVENTS)
+    {
+        ball_system_destroy(ctx);
+        fail_msg("Invalid number of recorded ball events: %d", log.event_count);
+        return;
+    }
     assert_int_equal(log.events[log.event_count - 1], BALL_EVT_ACTIVATED);
 
     ball_system_destroy(ctx);

@@ -270,32 +270,6 @@ static int update_fade(sfx_system_t *ctx)
     return 1;
 }
 
-static int update_blind(sfx_system_t *ctx)
-{
-    if (!ctx->enabled)
-    {
-        reset_effect(ctx);
-        return 0;
-    }
-
-    /* Blind is synchronous — completes in one call */
-    reset_effect(ctx);
-    return 0;
-}
-
-static int update_shatter(sfx_system_t *ctx)
-{
-    if (!ctx->enabled)
-    {
-        reset_effect(ctx);
-        return 0;
-    }
-
-    /* Shatter is synchronous — completes in one call */
-    reset_effect(ctx);
-    return 0;
-}
-
 static int update_static(sfx_system_t *ctx, int frame)
 {
     if (!ctx->static_started)
@@ -335,10 +309,10 @@ int sfx_system_update(sfx_system_t *ctx, int frame)
             return update_fade(ctx);
 
         case SFX_MODE_BLIND:
-            return update_blind(ctx);
-
         case SFX_MODE_SHATTER:
-            return update_shatter(ctx);
+            /* Both effects finish in one call, even when disabled. */
+            reset_effect(ctx);
+            return 0;
 
         case SFX_MODE_STATIC:
             return update_static(ctx, frame);
