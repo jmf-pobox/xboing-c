@@ -224,7 +224,7 @@ static int setup(void **vstate)
     test_fixture_t *f = calloc(1, sizeof(*f));
     assert_non_null(f);
 
-    snprintf(f->tmppath, sizeof(f->tmppath), "/tmp/test_editor_rt_XXXXXX");
+    snprintf(f->tmppath, sizeof(f->tmppath), "test_editor_rt_XXXXXX");
     int fd = mkstemp(f->tmppath);
     assert_true(fd >= 0);
     close(fd);
@@ -542,8 +542,8 @@ static void test_load_nonexistent_file(void **vstate)
 {
     test_fixture_t *f = (test_fixture_t *)*vstate;
 
-    level_system_status_t status =
-        level_system_load_file(f->level, "/tmp/nonexistent_level_file_XXXXXX");
+    assert_int_equal(unlink(f->tmppath), 0);
+    level_system_status_t status = level_system_load_file(f->level, f->tmppath);
     assert_int_not_equal(status, LEVEL_SYS_OK);
     assert_int_equal(f->load.add_count, 0);
 }

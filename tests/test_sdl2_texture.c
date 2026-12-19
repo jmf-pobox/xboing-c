@@ -34,7 +34,7 @@ static sdl2_renderer_t *create_renderer(void)
  * Empty directory path for tests that need a cache with no pre-loaded
  * textures.  Created once at group setup, removed at group teardown.
  */
-static char empty_dir[] = "/tmp/xboing_test_XXXXXX";
+static char empty_dir[] = "xboing_test_XXXXXX";
 static bool empty_dir_created = false;
 
 static int group_setup(void **state)
