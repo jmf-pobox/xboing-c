@@ -16,7 +16,9 @@ static int prepare_fuzz_input(char *path, const uint8_t *data, size_t size, fuzz
     int fd = mkstemp(path);
     if (fd < 0)
     {
+        int saved_errno = errno;
         perror("Cannot create fuzz input; run from a writable directory");
+        errno = saved_errno;
         return -1;
     }
     while (size > 0)

@@ -9,7 +9,8 @@ class SonarScope(unittest.TestCase):
     def test_project_boundaries(self):
         # Keep tests, packaging and workflows in the maintained project.
         for name, key, sources, exclusions in (
-            ("maintained", "jmf-pobox_xboing-c", ".", "original/**"),
+            ("maintained", "jmf-pobox_xboing-c", ".",
+             "original/**,**/*.png,**/*.wav,**/*.au,**/*.gif,**/*.pdf,**/*.ttf"),
             ("original", "jmf-pobox_xboing-c-original", "original", ""),
         ):
             with self.subTest(name=name):
@@ -25,6 +26,12 @@ class SonarScope(unittest.TestCase):
                 }
                 if exclusions:
                     expected["sonar.exclusions"] = exclusions
+                if name == "maintained":
+                    expected.update({
+                        "sonar.python.version": "3.12,3.13,3.14",
+                        "sonar.tests": "tests",
+                        "sonar.test.inclusions": "tests/**/*.py",
+                    })
                 self.assertEqual(dict(config["scan"]), expected)
 
 
