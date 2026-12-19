@@ -8,16 +8,21 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
-with patch.dict(sys.modules, anthropic=Mock(), yaml=Mock()):
+with patch.dict(sys.modules, yaml=Mock()):
     import gen_cursors
-    import llm_compare
     import visual_check
 
 
 class ScriptPaths(unittest.TestCase):
     def test_inputs(self):
         with tempfile.TemporaryDirectory(dir=ROOT) as inside, tempfile.TemporaryDirectory() as outside:
-            for name, reader in [('image.png', llm_compare.encode_image),
+            def read_image(path):
+                pair = dict(name='test', a=path, b=path, expected='equivalent')
+                response = {'parsed': {'verdict': 'equivalent'}}
+                with patch.object(visual_check, 'run_compare', return_value=response):
+                    self.assertEqual(visual_check.evaluate_pair(pair, False)['status'], 'pass')
+
+            for name, reader in [('image.png', read_image),
                                  ('cursor.bdf', gen_cursors.parse_bdf)]:
                 local = Path(inside) / name
                 external = Path(outside) / name
@@ -56,6 +61,31 @@ class ScriptPaths(unittest.TestCase):
             with self.assertRaises(ValueError):
                 visual_check.run_capture({'name': 'test', 'capture': {'script': '/bin/true'}})
             run.assert_not_called()
+
+    def test_capture_arguments(self):
+        capture = dict(script='scripts/visual_capture.sh', args=['modern', 'intro', '.tmp/visual-check/out'])
+        with patch.object(visual_check.subprocess, 'run') as run:
+            visual_check.run_capture(dict(name='intro', capture=capture))
+            run.assert_called_once_with([str(ROOT / 'scripts/visual_capture.sh'), 'modern', 'intro',
+                                         str(ROOT / '.tmp/visual-check/out')], check=True)
+            capture['args'][2] = 'scripts'
+            with self.assertRaises(ValueError):
+                visual_check.run_capture(dict(name='intro', capture=capture))
+            run.assert_called_once()
+
+    def test_manifest_image_escape(self):
+        pair = dict(name='bad', a='../outside.png', b='test.png', expected='equivalent')
+        with patch.object(sys, 'argv', ['visual_check.py']), \
+                patch.object(visual_check, 'PYTHON', Path(sys.executable)), \
+                patch.object(visual_check.yaml, 'safe_load', return_value={'pairs': [pair]}), \
+                patch.object(visual_check, 'run_compare') as compare:
+            self.assertEqual(visual_check.main(), 2)
+            compare.assert_not_called()
+
+    def test_cursor_cli_rejects_wrong_extension(self):
+        with patch.object(sys, 'argv', ['gen_cursors.py', 'README.md']):
+            with self.assertRaisesRegex(SystemExit, 'Expected .bdf'):
+                gen_cursors.main()
 
 
 if __name__ == '__main__':
