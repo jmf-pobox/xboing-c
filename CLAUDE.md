@@ -112,10 +112,9 @@ bd close <id>         # Complete work
 ```
 
 Use `bd` for ALL task tracking. NEVER hand-edit `.beads/issues.jsonl`.
-bd runs an **embedded local Dolt engine** (no Dolt remote — see `bd dolt show`)
-and auto-exports to the git-tracked `.beads/issues.jsonl`, so syncing issues
-means committing and pushing that file with `git` — there is no Dolt remote to
-push to.
+Beads 1.4.0 runs embedded Dolt with no Dolt remote. Auto-export is enabled
+and auto-staging is off. After changing issues, run `bd export -o .beads/issues.jsonl`
+and `git add .beads/issues.jsonl`. Review and commit the export with your work.
 
 @.punt-labs/biff/CLAUDE.md
 @.punt-labs/ethos/CLAUDE.md

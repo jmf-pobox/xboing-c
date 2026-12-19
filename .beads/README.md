@@ -24,19 +24,29 @@ bd show <issue-id>
 
 # Update issue status
 bd update <issue-id> --status in_progress
-bd update <issue-id> --status done
+bd close <issue-id>
 
-# Sync with git remote
-bd sync
+# Export the latest edits and stage the issue snapshot for the feature PR
+bd export -o .beads/issues.jsonl
+git add .beads/issues.jsonl
 ```
 
 ### Working with Issues
 
-Issues in Beads are:
-- **Git-native**: Stored in `.beads/issues.jsonl` and synced like code
-- **AI-friendly**: CLI-first design works perfectly with AI coding agents
-- **Branch-aware**: Issues can follow your branch workflow
-- **Always in sync**: Auto-syncs with your commits
+XBoing uses Beads 1.4.0 with a local embedded Dolt database. There is no
+Dolt remote. Git tracks the issue export. Automatic export is enabled,
+but automatic staging is off. Export explicitly before committing, review
+the staged changes and push them through the normal PR workflow.
+
+For a machine with an older store, back up the entire `.beads/` directory
+before upgrading. Schema migration is one-way. Coordinate the upgrade with
+all users of that store before running `bd migrate schema`. The tracked
+issue export alone cannot restore the database history or private memories.
+
+After regenerating the five hooks, check the Perl timeout fallback. XBoing
+handles the timeout inside Perl so a child exiting 142 still fails the hook.
+The stock Beads 1.4.0 installer can overwrite this local correction.
+Run `python3 -B tests/test_beads_hooks.py` to check all five scripts.
 
 ## Why Beads?
 
@@ -47,11 +57,11 @@ Issues in Beads are:
 
 🚀 **Developer Focused**
 - Issues live in your repo, right next to your code
-- Works offline, syncs when you push
+- Works offline; share the issue export through Git
 - Fast, lightweight, and stays out of your way
 
 🔧 **Git Integration**
-- Automatic sync with git commits
+- Git hooks support exporting issue changes
 - Branch-aware issue tracking
 - Intelligent JSONL merge resolution
 

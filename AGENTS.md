@@ -11,9 +11,9 @@ bd update <id> --status in_progress  # Claim work
 bd close <id>         # Complete work
 ```
 
-bd uses an embedded local Dolt engine (no remote) and auto-exports to the
-git-tracked `.beads/issues.jsonl`, so syncing issues means committing and
-pushing that file with `git` — there is no Dolt remote to push to.
+Beads 1.4.0 uses embedded Dolt with no Dolt remote. Auto-export is enabled
+and auto-staging is off. After changing issues, run `bd export -o .beads/issues.jsonl`
+and `git add .beads/issues.jsonl`. Review and commit the export with your work.
 
 ## Landing the Plane (Session Completion)
 
@@ -28,7 +28,7 @@ pushing that file with `git` — there is no Dolt remote to push to.
 
    ```bash
    git pull --rebase
-   git push   # commits the auto-exported .beads/issues.jsonl too
+   git push
    git status  # MUST show "up to date with origin"
    ```
 

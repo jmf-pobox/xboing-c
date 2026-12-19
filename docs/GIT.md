@@ -392,12 +392,12 @@ Before ending any session, work is **not complete** until
 
 1. File issues for remaining work (`bd create`)
 2. Run quality gates if code changed (`make check`)
-3. Update issue status (`bd close`)
+3. Update issue status (`bd close`). Run `bd export -o .beads/issues.jsonl`,
+   stage the issue export, review it and commit it on the feature branch.
 4. Push to remote (mandatory):
 
    ```bash
    git pull --ff-only origin master
-   bd dolt push
    git push
    ```
 
