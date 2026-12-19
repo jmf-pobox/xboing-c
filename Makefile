@@ -28,7 +28,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
 .PHONY: help all build configure rebuild test run \
         asan asan-build asan-test \
         clean distclean \
-        install uninstall deb deb-lint dogfood bottle \
+        install uninstall deb deb-lint apt-test dogfood bottle \
         lint format format-check docs-gen docs-pdf \
         cppcheck cppcheck-src cppcheck-tests \
         tidy check ci script-paths \
@@ -135,14 +135,17 @@ DEB_PATH := $(if $(DEB_PATH),$(DEB_PATH),/usr/local/bin:/usr/bin:/bin)
 deb: ## Build a Debian package via dpkg-buildpackage (.deb lands in ../).
 	PATH="$(DEB_PATH)" dpkg-buildpackage -us -uc -b
 	echo
-	echo "Built: $$(ls -1 ../xboing_*.deb 2>/dev/null | tail -1)"
+	name=$$(bash packaging/apt/deb-name.sh) && test -f "../$$name" && echo "Built: ../$$name"
 	# Wipe dpkg-buildpackage intermediates now that the .deb is in ../.
 	# Runs only on successful builds — make stops on the first failing
 	# line, so a failed build leaves obj-*/ in place for debugging.
 	rm -rf $(DPKG_INTERMEDIATES)
 
+apt-test: ## Verify the built amd64 package upgrades through APT with a disposable key.
+	name=$$(bash packaging/apt/deb-name.sh) && bash packaging/apt/test.sh "../$$name"
+
 deb-lint: deb ## Build .deb + run lintian on it (Debian Policy compliance).
-	lintian ../xboing_*.deb
+	name=$$(bash packaging/apt/deb-name.sh) && lintian "../$$name"
 	echo "lintian: clean"
 
 # Requires Homebrew (brew.sh) on PATH — macOS or Linuxbrew. `brew bottle`
@@ -207,7 +210,7 @@ bottle: ## Build a Homebrew bottle from the local working tree's HEAD commit, po
 	git archive --format=tar.gz --prefix=xboing-local-bottle/ \
 	    -o "$(CURDIR)/.tmp/xboing-local-bottle.tar.gz" HEAD
 	tarball_sha256="$$(shasum -a 256 "$(CURDIR)/.tmp/xboing-local-bottle.tar.gz" | awk '{print $$1}')"; \
-	version="$$(sed -n 's/^project(xboing VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"; \
+	version="$$(bash packaging/game-version.sh)" || exit 1; \
 	brew tap-new --no-git jmf-pobox/xboing-local-bottle; \
 	brew trust --taps jmf-pobox/xboing-local-bottle; \
 	tap_path="$$(brew --repository jmf-pobox/xboing-local-bottle)"; \
@@ -237,7 +240,7 @@ bottle: ## Build a Homebrew bottle from the local working tree's HEAD commit, po
 	    echo "FAIL: install receipt says poured_from_bottle=$$poured after installing a local bottle tarball" >&2; \
 	    exit 1; \
 	fi
-	version="$$(sed -n 's/^project(xboing VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"; \
+	version="$$(bash packaging/game-version.sh)" || exit 1; \
 	packaging/homebrew/verify-bottle.sh "$$version" xboing
 	rm -f "$(CURDIR)/.tmp/xboing-local-bottle.tar.gz"
 	# Restore the machine to its prior state — this is a verification target,
@@ -313,9 +316,7 @@ modern-bonus-all: build bonus-fixtures ## Capture modern bonus screenshots for a
 dogfood: deb ## Install .deb, launch xboing from .tmp/, verify window opens (requires sudo; skips window check if headless or xwininfo missing).
 	mkdir -p .tmp
 	rm -f .tmp/xboing_*.deb .tmp/dogfood.deb
-	ver="$$(dpkg-parsechangelog -S Version)"; \
-	arch="$$(dpkg --print-architecture)"; \
-	expected="../xboing_$${ver}_$${arch}.deb"; \
+	expected="../$$(bash packaging/apt/deb-name.sh)" || exit 1; \
 	if [ ! -f "$$expected" ]; then \
 	    echo "FAIL: expected package $$expected not found (did make deb succeed?)"; \
 	    exit 1; \
@@ -464,6 +465,7 @@ check: ## Run all local CI checks before pushing.
 	$(MAKE) test
 	$(MAKE) asan-test
 	$(MAKE) deb-lint
+	if test "$$(dpkg --print-architecture)" = amd64; then $(MAKE) apt-test; fi
 	echo
 	echo "All checks passed."
 

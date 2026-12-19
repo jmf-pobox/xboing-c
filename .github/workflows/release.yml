@@ -113,30 +113,7 @@ jobs:
           EXPECT_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           set -euo pipefail
-          # dpkg-parsechangelog Version field is "UPSTREAM-REVISION"
-          # for Debian-non-native packages (e.g. "1.0.11-1", "1.0.11-2").
-          # xboing IS Debian-non-native (single-source origin/, packaged in
-          # debian/) so a Debian revision is REQUIRED — the regex below
-          # rejects native-package versions (no `-`) explicitly rather than
-          # falling into the ${raw%-*}/${raw##*-} both-yield-raw trap that
-          # would silently emit `xboing_1.0.11-1.0.11_amd64.deb`. Arch comes
-          # from the runner — ubuntu-latest is amd64 today but this workflow
-          # would break on an ARM runner if left hardcoded.
-          raw=$(dpkg-parsechangelog -l debian/changelog --show-field Version)
-          if ! printf '%s' "$raw" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$'; then
-            echo "::error::debian/changelog Version ($raw) must be strict UPSTREAM-REVISION with digits only"
-            exit 1
-          fi
-          upstream="${raw%-*}"
-          revision="${raw##*-}"
-          arch=$(dpkg --print-architecture)
-
-          if [ "$upstream" != "$EXPECT_VERSION" ]; then
-            echo "::error::debian/changelog upstream ($upstream) != tag ($EXPECT_VERSION)"
-            exit 1
-          fi
-
-          deb_name="xboing_${upstream}-${revision}_${arch}.deb"
+          deb_name=$(bash packaging/apt/deb-name.sh "$EXPECT_VERSION")
           echo "deb_name=$deb_name" >> "$GITHUB_OUTPUT"
           echo "Derived deb_name=$deb_name"
 

@@ -1,0 +1,175 @@
+name: Publish APT
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xboing-apt
+  cancel-in-progress: false
+
+jobs:
+  package:
+    permissions:
+      actions: read
+      contents: read
+    if: >-
+      github.repository == 'jmf-pobox/xboing-c' && github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    outputs:
+      name: ${{ steps.release.outputs.name }}
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Select the current release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIGGER_TAG: ${{ github.event.workflow_run.head_branch }}
+          TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --json tagName --jq .tagName)
+          [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ $GITHUB_EVENT_NAME == workflow_run && $TRIGGER_TAG != "$tag" ]]; then
+            echo 'Refusing to replace the latest APT package with an older release.' >&2
+            exit 1
+          fi
+          commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
+          git merge-base --is-ancestor "$commit" "$GITHUB_SHA" || {
+            echo 'Release commit is outside the history of master.' >&2
+            exit 1
+          }
+          if [[ $GITHUB_EVENT_NAME == workflow_run && $TRIGGER_SHA != "$commit" ]]; then
+            echo 'Release tag no longer matches the triggering build.' >&2
+            exit 1
+          fi
+          # Release assets appear before the smoke and bottle jobs finish.
+          # Manual dispatch must satisfy the same release gate as workflow_run.
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?event=push&head_sha=$commit&status=success" |
+            jq -e --arg tag "$tag" --arg sha "$commit" 'any(.workflow_runs[];
+              .head_branch == $tag and .head_sha == $sha and .conclusion == "success")'
+          # Only read the version data from the tag. The scripts run from master.
+          mkdir -p "$RUNNER_TEMP/release/debian"
+          git show "$commit:CMakeLists.txt" > "$RUNNER_TEMP/release/CMakeLists.txt"
+          git show "$commit:debian/changelog" > "$RUNNER_TEMP/release/debian/changelog"
+          name=$(bash packaging/apt/deb-name.sh "${tag#v}" "$RUNNER_TEMP/release")
+          {
+            echo "commit=$commit"
+            echo "name=$name"
+            echo "tag=$tag"
+          } >> "$GITHUB_OUTPUT"
+      - name: Fetch and verify the published package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          NAME: ${{ steps.release.outputs.name }}
+          COMMIT: ${{ steps.release.outputs.commit }}
+        run: |
+          set -euo pipefail
+          gh release download "$TAG" --pattern "$NAME" --pattern "$NAME.intoto.jsonl"
+          digest=$(gh release view "$TAG" --json assets | jq -er --arg name "$NAME" \
+            '.assets[] | select(.name == $name) | .digest')
+          [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "${digest#sha256:}  $NAME" | sha256sum -c -
+          verifier="$RUNNER_TEMP/slsa-verifier"
+          gh release download v2.7.1 --repo slsa-framework/slsa-verifier \
+            --pattern slsa-verifier-linux-amd64 --output "$verifier"
+          echo "946dbec729094195e88ef78e1734324a27869f03e2c6bd2f61cbc06bd5350339  $verifier" | sha256sum -c -
+          chmod 700 "$verifier"
+          "$verifier" verify-artifact "$NAME" --provenance-path "$NAME.intoto.jsonl" \
+            --source-uri github.com/jmf-pobox/xboing-c --source-tag "$TAG" --print-provenance |
+            jq -e --arg commit "$COMMIT" '.predicate.invocation.configSource |
+              .digest.sha1 == $commit and .entryPoint == ".github/workflows/release.yml"'
+      - name: Verify the package and test APT upgrades
+        env:
+          NAME: ${{ steps.release.outputs.name }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils gnupg
+          bash packaging/apt/test.sh "$NAME" "$RUNNER_TEMP/release"
+          sudo apt-get install -y "./$NAME"
+          /usr/games/xboing -version | grep -F "xboing ${TAG#v} "
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: apt-package
+          path: ${{ steps.release.outputs.name }}
+          if-no-files-found: error
+
+  sign:
+    needs: package
+    runs-on: ubuntu-24.04
+    environment: apt-signing
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: apt-package
+          path: incoming
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils gnupg
+      - name: Sign and verify the package index
+        env:
+          APT_SIGNING_SUBKEY: ${{ secrets.APT_SIGNING_SUBKEY }}
+          NAME: ${{ needs.package.outputs.name }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/apt-keys"
+          mkdir -m 700 "$GNUPGHOME"
+          trap 'gpgconf --kill all; rm -rf -- "$GNUPGHOME"' EXIT
+          gpg --batch --import <<< "$APT_SIGNING_SUBKEY"
+          unset APT_SIGNING_SUBKEY
+          bash packaging/apt/publish.sh "incoming/$NAME" site packaging/apt/xboing.asc \
+            https://jmf-pobox.github.io/xboing-c/
+      - name: Retain previous downloads for clients with cached indexes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.package.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # Keep older URLs available without adding them to the new index.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '
+            .[] | select(.draft == false and .prerelease == false) |
+            [.tag_name] + (.assets[] | select(.name | endswith("_amd64.deb")) | [.name, .digest]) | @tsv' |
+          while IFS=$'\t' read -r old name digest; do
+            [[ $old =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+            dpkg --compare-versions "${old#v}" ge 2.5.0 || continue
+            dpkg --compare-versions "${old#v}" lt "${TAG#v}" || continue
+            [[ $name =~ ^xboing_([0-9]+\.[0-9]+\.[0-9]+)-[0-9]+_amd64\.deb$ ]]
+            [[ ${BASH_REMATCH[1]} == "${old#v}" ]]
+            [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+            gh release download "$old" --pattern "$name" --dir site/pool/main/x/xboing
+            echo "${digest#sha256:}  site/pool/main/x/xboing/$name" | sha256sum -c -
+          done
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: sign
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

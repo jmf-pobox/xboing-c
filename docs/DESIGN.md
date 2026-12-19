@@ -4635,3 +4635,31 @@ The global leaderboard keeps its installed ownership and inode. Debian
 provisions the lock and score files for the games group. Development
 installs that need a new lock request mode 0660, subject to the umask.
 Opening an existing lock preserves its permissions and inode.
+
+## ADR-076: Shared release numbering and signed APT upgrades
+
+**Status:** Accepted (2026-12-19)
+
+The port's Debian package used version `2.4-2` before the project adopted
+its own release numbering. Debian sorts that version above `1.0.13-1`.
+APT would leave those players on the older game.
+
+Resume the original game's numbering with 2.5.0 across all channels.
+Debian adds its packaging revision (`2.5.0-1`). Both installed versions
+upgrade without a Debian epoch. Validate the upstream version against
+CMake and the release tag before publishing.
+
+Publish one stable amd64 package through GitHub Pages. The repository
+signs package indexes with a dedicated OpenPGP subkey. The deb822 source
+embeds the public key so trust is limited to this repository. CI tests
+upgrades from `2.4-2` and rejection of a modified index with an ephemeral
+test key. Only the protected signing job receives the release signing key.
+
+**Consequences.** `.github/workflows/apt.yml` requires the tag to be in
+the history of `master` and checks the signed build provenance against
+that commit. The package version comes from the tag so later changes on
+`master` cannot change which file is signed. A failed release or unavailable
+GitHub Pages deployment leaves users on the last published package.
+`packaging/apt/publish.sh` embeds `packaging/apt/xboing.asc` in the source
+file. Clients must refresh it when the signing key rotates. `packaging/apt/test.sh`
+checks the upgrade and rejects tampering without using the production key.
