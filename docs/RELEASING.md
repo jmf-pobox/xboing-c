@@ -39,9 +39,10 @@ After `Release` succeeds, `Publish APT` runs on `master`. It checks the
 tag against the history of `master`, reads the tagged changelog, and
 verifies the published amd64 package against its signed provenance.
 It tests a signed upgrade and a tampered index. A separate job
-signs the index. GitHub Pages publishes the latest package at
+signs the index. Older package files stay available for clients with
+cached indexes while the GitHub release assets exist. GitHub Pages publishes the latest package at
 <https://jmf-pobox.github.io/xboing-c/>. Run `Publish APT` manually on
-`master` to retry. The published `.deb` and its signed provenance remain
+`master` to retry after a successful release run. The published `.deb` and its signed provenance remain
 available on the corresponding GitHub release.
 
 The `apt-signing` environment accepts only `master`. Its

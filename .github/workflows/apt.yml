@@ -15,6 +15,9 @@ concurrency:
 
 jobs:
   package:
+    permissions:
+      actions: read
+      contents: read
     if: >-
       github.repository == 'jmf-pobox/xboing-c' && github.ref == 'refs/heads/master' &&
       (github.event_name == 'workflow_dispatch' ||
@@ -24,6 +27,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       name: ${{ steps.release.outputs.name }}
+      tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -52,6 +56,11 @@ jobs:
             echo 'Release tag no longer matches the triggering build.' >&2
             exit 1
           fi
+          # Release assets appear before the smoke and bottle jobs finish.
+          # Manual dispatch must satisfy the same release gate as workflow_run.
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?event=push&head_sha=$commit&status=success" |
+            jq -e --arg tag "$tag" --arg sha "$commit" 'any(.workflow_runs[];
+              .head_branch == $tag and .head_sha == $sha and .conclusion == "success")'
           # Only read the version data from the tag. The scripts run from master.
           mkdir -p "$RUNNER_TEMP/release/debian"
           git show "$commit:CMakeLists.txt" > "$RUNNER_TEMP/release/CMakeLists.txt"
@@ -128,6 +137,26 @@ jobs:
           unset APT_SIGNING_SUBKEY
           bash packaging/apt/publish.sh "incoming/$NAME" site packaging/apt/xboing.asc \
             https://jmf-pobox.github.io/xboing-c/
+      - name: Retain previous downloads for clients with cached indexes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.package.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # Keep older URLs available without adding them to the new index.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '
+            .[] | select(.draft == false and .prerelease == false) |
+            [.tag_name] + (.assets[] | select(.name | endswith("_amd64.deb")) | [.name, .digest]) | @tsv' |
+          while IFS=$'\t' read -r old name digest; do
+            [[ $old =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || continue
+            dpkg --compare-versions "${old#v}" ge 2.5.0 || continue
+            dpkg --compare-versions "${old#v}" lt "${TAG#v}" || continue
+            [[ $name =~ ^xboing_([0-9]+\.[0-9]+\.[0-9]+)-[0-9]+_amd64\.deb$ ]]
+            [[ ${BASH_REMATCH[1]} == "${old#v}" ]]
+            [[ $digest =~ ^sha256:[a-f0-9]{64}$ ]]
+            gh release download "$old" --pattern "$name" --dir site/pool/main/x/xboing
+            echo "${digest#sha256:}  site/pool/main/x/xboing/$name" | sha256sum -c -
+          done
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site
