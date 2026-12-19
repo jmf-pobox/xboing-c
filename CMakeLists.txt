@@ -491,7 +491,11 @@ target_compile_options(message_system PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
 # tables as JSON files, with sorting, insertion, and atomic writes.
 # Replaces the legacy binary format with htonl/ntohl byte ordering.
 
+add_library(private_file STATIC src/private_file.c)
+target_compile_options(private_file PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
+
 add_library(highscore_io STATIC src/highscore_io.c)
+target_link_libraries(highscore_io PRIVATE private_file)
 target_include_directories(highscore_io PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
@@ -504,6 +508,7 @@ target_compile_options(highscore_io PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
 # saveGameStruct format.
 
 add_library(savegame_io STATIC src/savegame_io.c)
+target_link_libraries(savegame_io PRIVATE private_file)
 target_include_directories(savegame_io PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
@@ -560,7 +565,7 @@ target_include_directories(config_io PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 target_compile_options(config_io PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
-target_link_libraries(config_io PRIVATE parse_util)
+target_link_libraries(config_io PRIVATE parse_util private_file)
 
 # --- XDG paths library -------------------------------------------------------
 #
