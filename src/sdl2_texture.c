@@ -113,6 +113,30 @@ static const struct sdl2_texture_entry *find_entry(const struct sdl2_texture_ent
  * File loading
  * ========================================================================= */
 
+/* The background tiles are RGBA PNGs even though every pixel is opaque.
+ * Check once while loading so SDL can copy them without blending every
+ * frame. Leave other formats, color keys and transparent sprites alone. */
+static bool opaque_rgba(SDL_Surface *surface)
+{
+    Uint32 mask = surface->format->Amask;
+    if (!mask || surface->format->BytesPerPixel != 4 || SDL_MUSTLOCK(surface) ||
+        SDL_HasColorKey(surface))
+        return false;
+
+    for (int y = 0; y < surface->h; ++y)
+    {
+        const Uint8 *row = (const Uint8 *)surface->pixels + (size_t)y * (size_t)surface->pitch;
+        for (int x = 0; x < surface->w; ++x)
+        {
+            Uint32 pixel;
+            memcpy(&pixel, row + (size_t)x * sizeof(pixel), sizeof(pixel));
+            if ((pixel & mask) != mask)
+                return false;
+        }
+    }
+    return true;
+}
+
 /*
  * Load a single PNG and insert/replace into the hash map.
  * Internal helper used by both create() and load_file().
@@ -134,6 +158,8 @@ static sdl2_texture_status_t insert_texture(sdl2_texture_t *ctx, const char *key
     }
 
     SDL_Texture *texture = SDL_CreateTextureFromSurface(ctx->renderer, surface);
+    if (texture && opaque_rgba(surface))
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
     int w = surface->w;
     int h = surface->h;
     SDL_FreeSurface(surface);

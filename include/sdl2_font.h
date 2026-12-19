@@ -86,11 +86,17 @@ sdl2_font_config_t sdl2_font_config_defaults(void);
 sdl2_font_t *sdl2_font_create(const sdl2_font_config_t *config, sdl2_font_status_t *status);
 
 /*
- * Destroy the font context: closes all TTF_Font handles, shuts down
+ * Destroy before its renderer. Releases cached labels, closes fonts and shuts down
  * SDL2_ttf if this context initialized it, and frees memory.
  * Safe to call with NULL.
  */
 void sdl2_font_destroy(sdl2_font_t *ctx);
+
+/* Number of draws served by an existing text texture for this renderer. */
+Uint64 sdl2_font_cache_hits(const sdl2_font_t *ctx);
+
+/* Discard uploaded text after SDL reports a rendering device reset. */
+void sdl2_font_clear_cache(sdl2_font_t *ctx);
 
 /*
  * Draw text at (x, y) in the given color.

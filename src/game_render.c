@@ -770,8 +770,20 @@ void game_render_score(const game_ctx_t *ctx)
  * Full frame rendering
  * ========================================================================= */
 
-/* Tile the space background across the entire window */
-static void render_main_background(const game_ctx_t *ctx)
+/* Skip only space tiles fully covered by an opaque level background. */
+static bool level_covers_playfield(const game_ctx_t *ctx, sdl2_state_mode_t mode)
+{
+    if (mode != SDL2ST_GAME && mode != SDL2ST_PAUSE)
+        return false;
+
+    const char *key = sprite_background_key(level_system_get_background(ctx->level));
+    sdl2_texture_info_t tile;
+    SDL_BlendMode blend;
+    return sdl2_texture_get(ctx->texture, key, &tile) == SDL2T_OK &&
+           SDL_GetTextureBlendMode(tile.texture, &blend) == 0 && blend == SDL_BLENDMODE_NONE;
+}
+
+static void render_main_background(const game_ctx_t *ctx, sdl2_state_mode_t mode)
 {
     sdl2_texture_info_t tex;
     if (sdl2_texture_get(ctx->texture, SPR_BGRND_SPACE, &tex) != SDL2T_OK)
@@ -793,11 +805,16 @@ static void render_main_background(const game_ctx_t *ctx)
     int logical_w = 0;
     int logical_h = 0;
     sdl2_renderer_get_logical_size(ctx->renderer, &logical_w, &logical_h);
+    bool covered = level_covers_playfield(ctx, mode);
 
     for (int ty = 0; ty < logical_h; ty += th)
     {
         for (int tx = 0; tx < logical_w; tx += tw)
         {
+            if (covered && tx >= PLAY_AREA_X && tx + tw <= PLAY_AREA_X + PLAY_AREA_W &&
+                ty >= PLAY_AREA_Y && ty + th <= PLAY_AREA_Y + PLAY_AREA_H)
+                continue;
+
             int dw = tw;
             int dh = th;
             if (tx + dw > logical_w)
@@ -1338,10 +1355,8 @@ void game_render_frame(const game_ctx_t *ctx)
 {
     sdl2_renderer_clear(ctx->renderer);
 
-    /* Main window background (dark texture tiles across entire window) */
-    render_main_background(ctx);
-
     sdl2_state_mode_t mode = sdl2_state_current(ctx->state);
+    render_main_background(ctx, mode);
 
     switch (mode)
     {
