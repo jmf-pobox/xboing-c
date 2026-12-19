@@ -25,6 +25,12 @@ class SonarScope(unittest.TestCase):
                 }
                 if exclusions:
                     expected["sonar.exclusions"] = exclusions
+                if name == "maintained":
+                    expected.update({
+                        "sonar.python.version": "3.12,3.13,3.14",
+                        "sonar.tests": "tests",
+                        "sonar.test.inclusions": "tests/**/*.py",
+                    })
                 self.assertEqual(dict(config["scan"]), expected)
 
 

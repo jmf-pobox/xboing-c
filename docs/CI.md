@@ -22,6 +22,10 @@ PRs. The maintained project covers the repository except `original/`.
 The archive project covers only `original/`. Each matrix job copies its
 own settings to `sonar-project.properties` in a fresh checkout.
 
+The maintained scan targets Python 3.12, 3.13 and 3.14. SonarPython
+classifies Python files under `tests/` as tests. C tests and fuzz harnesses
+remain in the source analysis so security rules cover their file operations.
+
 To activate [CI analysis for both projects](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/monorepo-support):
 
 1. In the US region, keep `jmf-pobox_xboing-c` and add
