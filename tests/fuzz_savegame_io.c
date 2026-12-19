@@ -15,24 +15,13 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "fuzz_input.h"
 #include "savegame_io.h"
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     char path[] = "fuzz_savegame_XXXXXX";
-    int fd = mkstemp(path);
-    if (fd < 0)
-        return 0;
-
-    size_t written = 0;
-    while (written < size)
-    {
-        ssize_t n = write(fd, data + written, size - written);
-        if (n <= 0)
-            break;
-        written += (size_t)n;
-    }
-    close(fd);
+    write_fuzz_input(path, data, size);
 
     savegame_data_t data_out;
     savegame_io_init(&data_out);

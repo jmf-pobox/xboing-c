@@ -450,6 +450,21 @@ target_compile_options(test_editor_roundtrip PRIVATE ${XBOING_STRICT_WARNINGS} -
 target_link_libraries(test_editor_roundtrip PRIVATE level_system ${CMOCKA_LIBRARIES})
 add_test(NAME test_editor_roundtrip COMMAND test_editor_roundtrip)
 
+# Exercise the same parser entry points on a bounded corpus in regular builds.
+function(xboing_fuzz_smoke NAME LIBRARY)
+    add_executable(test_${NAME} test_fuzz_driver.c ${NAME}.c)
+    target_compile_options(test_${NAME} PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
+    target_link_libraries(test_${NAME} PRIVATE ${LIBRARY})
+    add_test(NAME test_${NAME} COMMAND test_${NAME})
+endfunction()
+xboing_fuzz_smoke(fuzz_config_io config_io)
+xboing_fuzz_smoke(fuzz_highscore_io highscore_io)
+xboing_fuzz_smoke(fuzz_savegame_io savegame_io)
+xboing_fuzz_smoke(fuzz_level_parse level_system)
+
+add_test(NAME test_bonus_fixture_files COMMAND gen_bonus_fixtures
+    "${CMAKE_CURRENT_BINARY_DIR}/generated-bonus")
+
 # Level parser fuzz test (clang only — requires libFuzzer).
 # NOT registered as ctest — run manually: ./build/tests/fuzz_level_parse -max_total_time=30
 if(CMAKE_C_COMPILER_ID STREQUAL "Clang")
