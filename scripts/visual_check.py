@@ -33,7 +33,7 @@ from pathlib import Path
 
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+from project_paths import REPO_ROOT, project_path
 LLM_COMPARE = REPO_ROOT / "scripts" / "llm_compare.py"
 PYTHON = REPO_ROOT / ".tmp" / "venv" / "bin" / "python"
 DEFAULT_MANIFEST = REPO_ROOT / "tests" / "visual-check-manifest.yaml"
@@ -49,7 +49,13 @@ def run_capture(pair: dict) -> None:
     args = cap.get("args", [])
     if not script:
         raise ValueError(f"pair {pair['name']}: capture has no 'script'")
-    cmd = [str(REPO_ROOT / script)] + [str(a) for a in args]
+    capture = REPO_ROOT / 'scripts' / 'visual_capture.sh'
+    if project_path(script) != capture or not isinstance(args, list) or len(args) != 3:
+        raise ValueError('Expected scripts/visual_capture.sh with variant, mode and output directory')
+    output = project_path(args[2])
+    if not output.is_relative_to(REPO_ROOT / '.tmp' / 'visual-check'):
+        raise ValueError('Capture output must be under .tmp/visual-check')
+    cmd = [str(capture), str(args[0]), str(args[1]), str(output)]
     print(f"  capturing: {' '.join(cmd)}")
     subprocess.run(cmd, check=True)
 
@@ -85,8 +91,8 @@ def evaluate_pair(pair: dict, refresh_modern: bool) -> dict:
     """Run one pair and return a result dict for the report."""
     name = pair["name"]
     expected = pair["expected"]
-    a_path = REPO_ROOT / pair["a"]
-    b_path = REPO_ROOT / pair["b"]
+    a_path = project_path(pair["a"], '.png')
+    b_path = project_path(pair["b"], '.png')
 
     if not a_path.exists():
         return {
@@ -154,6 +160,7 @@ def evaluate_pair(pair: dict, refresh_modern: bool) -> dict:
 
 
 def write_report(results: list[dict], report_path: Path, manifest_path: Path) -> None:
+    report_path = project_path(report_path, '.md')
     report_path.parent.mkdir(parents=True, exist_ok=True)
     fail_count = sum(1 for r in results if r["status"] == "fail")
     err_count = sum(1 for r in results if r["status"] == "error")
@@ -220,6 +227,13 @@ def main() -> int:
     p.add_argument("--report", default=str(DEFAULT_REPORT), type=Path)
     args = p.parse_args()
 
+    try:
+        args.manifest = project_path(args.manifest, '.yaml', '.yml')
+        args.report = project_path(args.report, '.md')
+    except ValueError as error:
+        print(f'ERROR: {error}', file=sys.stderr)
+        return 2
+
     if not args.manifest.exists():
         print(f"ERROR: manifest not found: {args.manifest}", file=sys.stderr)
         return 2
@@ -244,7 +258,11 @@ def main() -> int:
     for i, pair in enumerate(pairs, 1):
         print(f"[{i}/{len(pairs)}] {pair.get('name')} "
               f"(expected={pair.get('expected')})")
-        result = evaluate_pair(pair, args.refresh_modern)
+        try:
+            result = evaluate_pair(pair, args.refresh_modern)
+        except ValueError as error:
+            print(f'ERROR: {error}', file=sys.stderr)
+            return 2
         marker = {"pass": "✓", "fail": "✗", "error": "!"}.get(result["status"], "?")
         verdict_part = f"verdict={result.get('verdict')}" if result.get("verdict") else ""
         print(f"  {marker} {result['status']} {verdict_part} "

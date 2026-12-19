@@ -32,6 +32,8 @@ from pathlib import Path
 
 import anthropic
 
+from project_paths import project_path
+
 
 def resolve_api_key() -> str | None:
     """Resolve the Anthropic API key from environment or gnome-keyring.
@@ -105,7 +107,7 @@ If verdict is "equivalent", findings should be an empty list.
 
 def encode_image(path: Path) -> dict:
     """Read a PNG and return an Anthropic image content block."""
-    with path.open("rb") as f:
+    with project_path(path, '.png').open("rb") as f:
         data = f.read()
     return {
         "type": "image",
@@ -125,6 +127,12 @@ def main() -> int:
     p.add_argument("--temperature", type=float, default=0.0)
     p.add_argument("--run-label", default="unlabeled")
     args = p.parse_args()
+
+    try:
+        args.original = project_path(args.original, '.png')
+        args.modern = project_path(args.modern, '.png')
+    except ValueError as error:
+        p.error(str(error))
 
     api_key = resolve_api_key()
     if not api_key:

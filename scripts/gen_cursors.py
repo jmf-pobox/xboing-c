@@ -22,12 +22,14 @@ Pass --ascii to also print a preview of each cursor to stderr.
 """
 import sys
 
+from project_paths import project_path
+
 
 def parse_bdf(path):
     glyphs = {}
     enc = bbx = rows = None
     inbmp = False
-    with open(path) as f:
+    with project_path(path, '.bdf').open(encoding='latin-1') as f:
         for line in f:
             line = line.rstrip("\n")
             if line.startswith("ENCODING"):
@@ -123,7 +125,10 @@ def main():
     args = [a for a in argv if a != "--ascii"]
     if not args:
         sys.exit("usage: gen_cursors.py path/to/cursor.bdf [--ascii] > out.h")
-    glyphs = parse_bdf(args[0])
+    try:
+        glyphs = parse_bdf(args[0])
+    except (OSError, ValueError) as error:
+        sys.exit(str(error))
     missing = [e for e in (88, 89, 90, 91) if e not in glyphs]
     if missing:
         sys.exit(f"error: {args[0]} is missing cursor glyph(s) {missing} "
