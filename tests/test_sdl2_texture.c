@@ -4,7 +4,7 @@
  * Bead xboing-oaa.2: SDL2 texture loading and caching.
  *
  * Uses SDL_VIDEODRIVER=dummy (set in CMakeLists.txt test properties)
- * and real PNGs from assets/images/ (WORKING_DIRECTORY = source root).
+ * and real PNGs from assets/images/ linked into the build directory.
  */
 
 #include <setjmp.h>
