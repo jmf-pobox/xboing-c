@@ -33,7 +33,7 @@ static void on_add_block(int row, int col, int block_type, int counter_slide, vo
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     /* Write fuzz input to a temp file */
-    char path[] = "/tmp/fuzz_level_XXXXXX";
+    char path[] = "fuzz_level_XXXXXX";
     int fd = mkstemp(path);
     if (fd < 0)
         return 0;

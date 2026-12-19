@@ -19,7 +19,7 @@
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
-    char path[] = "/tmp/fuzz_savegame_XXXXXX";
+    char path[] = "fuzz_savegame_XXXXXX";
     int fd = mkstemp(path);
     if (fd < 0)
         return 0;
