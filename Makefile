@@ -31,7 +31,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
         install uninstall deb deb-lint dogfood bottle \
         lint format format-check docs-gen docs-pdf \
         cppcheck cppcheck-src cppcheck-tests \
-        tidy check ci \
+        tidy check ci script-paths \
         audio-literals audio-literals-check \
         golden-screen golden-all golden-bonus golden-bonus-all \
         modern-screen modern-bonus modern-bonus-all bonus-fixtures \
@@ -429,6 +429,9 @@ tidy: build ## Run clang-tidy across src/ (uses build/compile_commands.json).
 audio-literals: ## Print sorted unique sound names passed to sdl2_audio_play() in src/.
 	scripts/audio-literals.sh
 
+script-paths: ## Verify developer tools reject paths outside the repository.
+	python3 -B tests/test_script_paths.py
+
 audio-literals-check: ## Verify k_known_literals[] in tests matches source call sites.
 	scripts/audio-literals-check.sh
 
@@ -437,6 +440,7 @@ check: ## Run every CI gate locally (format + cppcheck + lint + debug build/test
 	$(MAKE) cppcheck
 	$(MAKE) lint
 	$(MAKE) audio-literals-check
+	$(MAKE) script-paths
 	$(MAKE) test
 	$(MAKE) asan-test
 	$(MAKE) deb-lint
