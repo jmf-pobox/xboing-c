@@ -17,7 +17,7 @@ repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 src="${repo_root}/docs/DESIGN.md"
 out="${repo_root}/docs/adr_table.tex"
 
-[ -f "$src" ] || { echo "error: $src not found" >&2; exit 1; }
+[[ -f "$src" ]] || { echo "error: $src not found" >&2; exit 1; }
 
 latex_escape() {
     # Escape the LaTeX specials that appear in ADR titles.

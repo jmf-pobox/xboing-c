@@ -24,7 +24,7 @@
 # here rather than as a confusing "no source" error at `brew install`.
 set -euo pipefail
 
-if [ "$#" -ne 4 ] && [ "$#" -ne 5 ]; then
+if [[ $# -ne 4 && $# -ne 5 ]]; then
   echo "usage: $(basename "$0") <src_formula> <url> <sha256> <out_formula> [version]" >&2
   exit 2
 fi
@@ -70,12 +70,12 @@ if ! printf '%s' "$sha256" | grep -qE '^[A-Fa-f0-9]{64}$'; then
   echo "::error::compose-formula.sh: sha256 is not a 64-char hex digest: $sha256" >&2
   exit 1
 fi
-if [ -n "$version" ] && ! printf '%s' "$version" | grep -qE '^[A-Za-z0-9._+~-]+$'; then
+if [[ -n "$version" ]] && ! printf '%s' "$version" | grep -qE '^[A-Za-z0-9._+~-]+$'; then
   echo "::error::compose-formula.sh: version has characters unsafe for formula Ruby: $version" >&2
   exit 1
 fi
 
-[ -f "$src" ] || { echo "error: source formula not found: $src" >&2; exit 1; }
+[[ -f "$src" ]] || { echo "error: source formula not found: $src" >&2; exit 1; }
 
 # Replace the `head "..."` stanza with `url` + `sha256` (+ `version` when
 # given), preserving the leading indentation so the composed formula stays

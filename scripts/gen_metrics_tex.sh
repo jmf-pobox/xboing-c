@@ -14,7 +14,7 @@ src="${repo_root}/docs/metrics.json"
 out="${repo_root}/docs/metrics.tex"
 
 command -v jq >/dev/null || { echo "error: jq required" >&2; exit 1; }
-[ -f "$src" ] || { echo "error: $src not found" >&2; exit 1; }
+[[ -f "$src" ]] || { echo "error: $src not found" >&2; exit 1; }
 
 # Format an integer with a LaTeX thin-space thousands separator (1{,}337).
 group() { printf '%s' "$1" | awk '{n=$0; out=""; while(length(n)>3){out="{,}" substr(n,length(n)-2) out; n=substr(n,1,length(n)-3)} print n out}'; }

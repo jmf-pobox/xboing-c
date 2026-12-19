@@ -19,7 +19,7 @@
 # Usage: verify-bottle.sh <expected_version> <binary_path>
 set -euo pipefail
 
-if [ "$#" -ne 2 ]; then
+if [[ $# -ne 2 ]]; then
   echo "usage: $(basename "$0") <expected_version> <binary_path>" >&2
   exit 2
 fi
@@ -28,8 +28,8 @@ expected_version="$1"
 binary="$2"
 
 resolved="$(command -v "$binary" 2>/dev/null || true)"
-if [ -z "$resolved" ]; then
-  if [ -x "$binary" ]; then
+if [[ -z "$resolved" ]]; then
+  if [[ -x "$binary" ]]; then
     resolved="$binary"
   else
     echo "::error::binary not found or not executable: $binary" >&2
@@ -74,7 +74,7 @@ fi
 out="$("$resolved" -version)"
 echo "$out"
 got_version="$(printf '%s\n' "$out" | sed -n 's/^xboing \([^[:space:]][^[:space:]]*\).*/\1/p' | head -1)"
-if [ "$got_version" != "$expected_version" ]; then
+if [[ "$got_version" != "$expected_version" ]]; then
   echo "::error::version mismatch: expected xboing ${expected_version}, got: $out" >&2
   exit 1
 fi
@@ -97,7 +97,7 @@ set -e
 echo "xboing headless exit code: $rc"
 # 124 = GNU timeout hit (Linux); 142 = 128 + SIGALRM(14), perl fallback
 # (macOS, which ships neither timeout nor gtimeout by default).
-if [ "$rc" -ne 124 ] && [ "$rc" -ne 142 ]; then
+if [[ $rc -ne 124 && $rc -ne 142 ]]; then
   echo "::error::headless smoke launch did not hit the timeout (rc=$rc) — binary exited on its own, which means game_create silently failed" >&2
   exit 1
 fi
