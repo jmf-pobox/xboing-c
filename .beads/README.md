@@ -43,6 +43,10 @@ before upgrading. Schema migration is one-way. Coordinate the upgrade with
 all users of that store before running `bd migrate schema`. The tracked
 issue export alone cannot restore the database history or private memories.
 
+After regenerating the five hooks, check the Perl timeout fallback. XBoing
+handles the timeout inside Perl so a child exiting 142 still fails the hook.
+The stock Beads 1.4.0 installer can overwrite this local correction.
+
 ## Why Beads?
 
 ✨ **AI-Native Design**
