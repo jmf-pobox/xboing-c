@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Reject a package whose game version differs from CMake or the release tag.
 set -euo pipefail
-version=$(dpkg-parsechangelog -S Version)
+source_dir=${2:-.}
+version=$(dpkg-parsechangelog -l "$source_dir/debian/changelog" -S Version)
 if [[ ! $version =~ ^([0-9]+\.[0-9]+\.[0-9]+)-[0-9]+$ ]]; then
     echo "Expected MAJOR.MINOR.PATCH-REVISION, got $version" >&2
     exit 1
 fi
 upstream=${BASH_REMATCH[1]}
-game=$(bash packaging/game-version.sh)
+game=$(bash packaging/game-version.sh "$source_dir")
 if [[ $upstream != "$game" ]]; then
     echo "Debian upstream $upstream differs from game version $game" >&2
     exit 1

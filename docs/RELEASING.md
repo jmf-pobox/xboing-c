@@ -36,8 +36,9 @@ Use the same game version everywhere. Tag `v2.5.0` uses Debian version
 amd64 before tagging.
 
 After `Release` succeeds, `Publish APT` runs on `master`. It checks the
-latest release against the changelog, downloads the published amd64
-package, and tests a signed upgrade and a tampered index. A separate job
+tag against the history of `master`, reads the tagged changelog, and
+verifies the published amd64 package against its signed provenance.
+It tests a signed upgrade and a tampered index. A separate job
 signs the index. GitHub Pages publishes the latest package at
 <https://jmf-pobox.github.io/xboing-c/>. Run `Publish APT` manually on
 `master` to retry. The published `.deb` and its signed provenance remain

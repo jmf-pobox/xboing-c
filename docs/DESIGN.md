@@ -4654,3 +4654,12 @@ signs package indexes with a dedicated OpenPGP subkey. The deb822 source
 embeds the public key so trust is limited to this repository. CI tests
 upgrades from `2.4-2` and rejection of a modified index with an ephemeral
 test key. Only the protected signing job receives the release signing key.
+
+**Consequences.** `.github/workflows/apt.yml` requires the tag to be in
+the history of `master` and checks the signed build provenance against
+that commit. The package version comes from the tag so later changes on
+`master` cannot change which file is signed. A failed release or unavailable
+GitHub Pages deployment leaves users on the last published package.
+`packaging/apt/publish.sh` embeds `packaging/apt/xboing.asc` in the source
+file. Clients must refresh it when the signing key rotates. `packaging/apt/test.sh`
+checks the upgrade and rejects tampering without using the production key.

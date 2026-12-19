@@ -3,7 +3,7 @@
 set -euo pipefail
 deb=$(realpath -e "$1")
 version=$(dpkg-deb -f "$deb" Version)
-[[ $version == "$(dpkg-parsechangelog -S Version)" ]]
+[[ $version == "$(dpkg-parsechangelog -l "${2:-.}/debian/changelog" -S Version)" ]]
 dpkg --compare-versions "$version" gt 1.0.13-1
 mkdir -p .tmp
 work=$(mktemp -d "$PWD/.tmp/apt.XXXXXXXX")
