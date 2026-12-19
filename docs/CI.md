@@ -18,7 +18,8 @@ the why.
 ## SonarQube security ratings
 
 `make sonar-scope` checks both configurations offline, including on fork
-PRs. The maintained project covers the repository except `original/`.
+PRs. The maintained project covers source outside `original/` and skips
+binary images, sounds, fonts and compiled PDF reports.
 The archive project covers only `original/`. Each matrix job copies its
 own settings to `sonar-project.properties` in a fresh checkout.
 
