@@ -577,7 +577,7 @@ static void test_game_aborts_on_level_load_failure(void **vstate)
 
     /* EEXIST is the only tolerable mkdir failure; capture the verdict now
      * (errno is only valid immediately after the call) and assert at the end. */
-    bool tmp_ok = (mkdir(".tmp", 0755) == 0 || errno == EEXIST);
+    bool tmp_ok = (mkdir(".tmp", 0700) == 0 || errno == EEXIST);
     char dir[] = ".tmp/xboing_badlevel_XXXXXX";
     assert_non_null(mkdtemp(dir));
 

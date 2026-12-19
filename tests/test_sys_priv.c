@@ -48,7 +48,7 @@ static void test_global_board_inactive_without_override(void **state)
 static void test_global_board_active_with_override(void **state)
 {
     (void)state;
-    assert_true(sys_priv_global_board_active("/tmp/xboing-test-scores.dat"));
+    assert_true(sys_priv_global_board_active("xboing-test-scores.dat"));
 }
 
 int main(void)

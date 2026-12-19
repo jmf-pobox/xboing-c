@@ -18,6 +18,7 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "fuzz_input.h"
 #include "level_system.h"
 
 /* No-op callback — we just care that the parser doesn't crash */
@@ -33,21 +34,8 @@ static void on_add_block(int row, int col, int block_type, int counter_slide, vo
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     /* Write fuzz input to a temp file */
-    char path[] = "/tmp/fuzz_level_XXXXXX";
-    int fd = mkstemp(path);
-    if (fd < 0)
-        return 0;
-
-    /* Write in chunks to handle large inputs */
-    size_t written = 0;
-    while (written < size)
-    {
-        ssize_t n = write(fd, data + written, size - written);
-        if (n <= 0)
-            break;
-        written += (size_t)n;
-    }
-    close(fd);
+    char path[] = "fuzz_level_XXXXXX";
+    write_fuzz_input(path, data, size);
 
     /* Create a fresh level system for each fuzz input */
     level_system_callbacks_t cb = {.on_add_block = on_add_block};

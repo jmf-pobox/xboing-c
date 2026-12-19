@@ -133,7 +133,7 @@ static int group_setup(void **vstate)
     char *argv[] = {arg0, arg1, NULL};
     g_ctx = game_create(2, argv);
     assert_non_null(g_ctx);
-    mkdir(".tmp", 0755);
+    mkdir(".tmp", 0700);
     sdl2_state_transition(g_ctx->state, SDL2ST_PRESENTS);
     *vstate = g_ctx;
     return 0;

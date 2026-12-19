@@ -15,24 +15,13 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "fuzz_input.h"
 #include "highscore_io.h"
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
-    char path[] = "/tmp/fuzz_highscore_XXXXXX";
-    int fd = mkstemp(path);
-    if (fd < 0)
-        return 0;
-
-    size_t written = 0;
-    while (written < size)
-    {
-        ssize_t n = write(fd, data + written, size - written);
-        if (n <= 0)
-            break;
-        written += (size_t)n;
-    }
-    close(fd);
+    char path[] = "fuzz_highscore_XXXXXX";
+    write_fuzz_input(path, data, size);
 
     highscore_table_t table;
     highscore_io_init_table(&table);
