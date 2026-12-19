@@ -13,6 +13,33 @@ the why.
 | `.github/workflows/test.yml` | Push to master, PRs, nightly | Build matrix + install-deb + install-brew matrix |
 | `.github/workflows/docs.yml` | `**/*.md` on master + PRs | markdownlint |
 | `.github/workflows/release.yml` | `v*` tag push | Build .deb, publish Release, SLSA provenance, smoke-install both artifacts, build + upload Homebrew bottles, emit tap bump notes |
+| `.github/workflows/sonar.yml` | Push to master, PRs, manual | Check scan scope and analyze maintained and archived code separately |
+
+## SonarQube security ratings
+
+`make sonar-scope` checks both configurations offline, including on fork
+PRs. The maintained project covers the repository except `original/`.
+The archive project covers only `original/`. Each matrix job copies its
+own settings to `sonar-project.properties` in a fresh checkout.
+
+To activate [CI analysis for both projects](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/monorepo-support):
+
+1. In the US region, keep `jmf-pobox_xboing-c` and add
+   `jmf-pobox_xboing-c-original` under `jmf-pobox`. Bind both to
+   `jmf-pobox/xboing-c` as a monorepo. Use `master` for both.
+2. Set the GitHub Actions secret `SONAR_TOKEN` with Execute Analysis
+   permission on both projects. Fork and Dependabot PRs run only the
+   offline check.
+3. Once the workflow is on `master`, turn off automatic analysis for both
+   projects. Set the Actions variable `SONAR_SPLIT_ENABLED` to `true`.
+4. Run **Actions → SonarQube → Run workflow** on `master`. Verify both
+   dashboards show that commit. Check that `src/config_io.c` appears only
+   in the maintained project and `original/audio/LINUXaudio.c` only in
+   the archive. Earlier ratings include both trees.
+
+To roll back, disable the variable, let running scans finish and restore
+automatic analysis for the maintained project after undoing the monorepo
+binding.
 
 ## §1 — Per-OS floor
 

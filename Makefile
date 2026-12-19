@@ -32,7 +32,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
         lint format format-check docs-gen docs-pdf \
         cppcheck cppcheck-src cppcheck-tests \
         tidy check ci \
-        audio-literals audio-literals-check \
+        audio-literals audio-literals-check sonar-scope \
         golden-screen golden-all golden-bonus golden-bonus-all \
         modern-screen modern-bonus modern-bonus-all bonus-fixtures \
         original-build capture-original visual-check visual-check-setup
@@ -432,7 +432,11 @@ audio-literals: ## Print sorted unique sound names passed to sdl2_audio_play() i
 audio-literals-check: ## Verify k_known_literals[] in tests matches source call sites.
 	scripts/audio-literals-check.sh
 
-check: ## Run every CI gate locally (format + cppcheck + lint + debug build/test + asan build/test + .deb lintian).  Use before pushing.
+sonar-scope: ## Check the maintained and archived SonarQube scan boundaries offline.
+	python3 tests/test_sonar_scope.py
+
+check: ## Run all local CI checks before pushing.
+	$(MAKE) sonar-scope
 	$(MAKE) format-check
 	$(MAKE) cppcheck
 	$(MAKE) lint
