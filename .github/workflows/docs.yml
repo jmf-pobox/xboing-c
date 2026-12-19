@@ -7,7 +7,8 @@ on:
   pull_request:
     paths: ['**/*.md']
 
-permissions: read-all
+permissions:
+  contents: read
 
 jobs:
   markdownlint:
