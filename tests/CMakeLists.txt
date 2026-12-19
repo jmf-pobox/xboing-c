@@ -462,6 +462,11 @@ xboing_fuzz_smoke(fuzz_highscore_io highscore_io)
 xboing_fuzz_smoke(fuzz_savegame_io savegame_io)
 xboing_fuzz_smoke(fuzz_level_parse level_system)
 
+add_executable(test_fuzz_input test_fuzz_input.c)
+target_compile_options(test_fuzz_input PRIVATE ${XBOING_STRICT_WARNINGS} -Werror ${CMOCKA_WARNING_FIXUPS})
+target_link_libraries(test_fuzz_input PRIVATE ${CMOCKA_LIBRARIES})
+add_test(NAME test_fuzz_input COMMAND test_fuzz_input)
+
 add_test(NAME test_bonus_fixture_files COMMAND gen_bonus_fixtures
     "${CMAKE_CURRENT_BINARY_DIR}/generated-bonus")
 

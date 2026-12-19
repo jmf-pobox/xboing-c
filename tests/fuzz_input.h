@@ -8,17 +8,20 @@
 #include <stdlib.h>
 #include <unistd.h>
 
-static void write_fuzz_input(char *path, const uint8_t *data, size_t size)
+/* Separate the write loop so tests can reproduce interrupted and short writes. */
+typedef ssize_t (*fuzz_write_fn)(int, const void *, size_t);
+
+static int prepare_fuzz_input(char *path, const uint8_t *data, size_t size, fuzz_write_fn writer)
 {
     int fd = mkstemp(path);
     if (fd < 0)
     {
         perror("Cannot create fuzz input; run from a writable directory");
-        exit(EXIT_FAILURE);
+        return -1;
     }
     while (size > 0)
     {
-        ssize_t n = write(fd, data, size);
+        ssize_t n = writer(fd, data, size);
         if (n < 0 && errno == EINTR)
             continue;
         if (n <= 0)
@@ -26,7 +29,7 @@ static void write_fuzz_input(char *path, const uint8_t *data, size_t size)
             fputs("Cannot write fuzz input\n", stderr);
             close(fd);
             unlink(path);
-            exit(EXIT_FAILURE);
+            return -1;
         }
         size -= (size_t)n;
         data += n;
@@ -35,8 +38,15 @@ static void write_fuzz_input(char *path, const uint8_t *data, size_t size)
     {
         perror("Cannot close fuzz input");
         unlink(path);
-        exit(EXIT_FAILURE);
+        return -1;
     }
+    return 0;
+}
+
+static inline void write_fuzz_input(char *path, const uint8_t *data, size_t size)
+{
+    if (prepare_fuzz_input(path, data, size, write) != 0)
+        exit(EXIT_FAILURE);
 }
 
 #endif
