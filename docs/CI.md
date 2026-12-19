@@ -24,7 +24,10 @@ The archive project covers only `original/`. Each matrix job copies its
 own settings to `sonar-project.properties` in a fresh checkout.
 
 The maintained scan targets Python 3.12, 3.13 and 3.14. SonarPython
-classifies Python files under `tests/` as tests. C tests and fuzz harnesses
+classifies Python files under `tests/` as tests. Ruby tests are classified
+the same way. On macOS, `make formula-coverage` uses Homebrew's Ruby
+runtime to check the formula dependencies and measure the lines executed
+when loading it. This separate job requires Homebrew. C tests and fuzz harnesses
 remain in the source analysis so security rules cover their file operations.
 
 To activate [CI analysis for both projects](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/monorepo-support):

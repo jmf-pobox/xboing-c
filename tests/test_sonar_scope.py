@@ -30,7 +30,7 @@ class SonarScope(unittest.TestCase):
                     expected.update({
                         "sonar.python.version": "3.12,3.13,3.14",
                         "sonar.tests": "tests",
-                        "sonar.test.inclusions": "tests/**/*.py",
+                        "sonar.test.inclusions": "tests/**/*.py,tests/**/*.rb",
                     })
                 self.assertEqual(dict(config["scan"]), expected)
 
