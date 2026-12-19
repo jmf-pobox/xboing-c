@@ -230,6 +230,12 @@ from the ref being immutable — a tag can move, in principle, so this
 is not equivalent to a SHA pin, only the generator's documented
 substitute for one.
 
+The release build checks the exact workflow commit GitHub recorded in
+`referenced_workflows` for that run. A missing entry or mismatched SHA
+stops the build before publication. When upgrading the generator, review
+the commit, then update the tag and expected SHA together. The build job
+needs `actions: read` to fetch that record.
+
 Workflows default to `contents: read`. Individual
 jobs escalate only what they need (e.g. `publish` gets `contents: write`;
 `provenance` gets `id-token: write` for Sigstore OIDC).
