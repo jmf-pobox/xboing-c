@@ -23,39 +23,14 @@
 #include <cmocka.h>
 
 #include "highscore_io.h"
+#include "io_fixture.h"
 
 /* =========================================================================
  * Test helpers
  * ========================================================================= */
 
-static char tmp_path[256];
-
 /* Forward decl — defined alongside the atomic-insert test group below. */
 static void cleanup_atomic_artifacts(void);
-
-static int setup_tmpfile(void **state)
-{
-    (void)state;
-    snprintf(tmp_path, sizeof(tmp_path), "/tmp/xboing_test_hs_XXXXXX");
-    int fd = mkstemp(tmp_path);
-    if (fd < 0)
-    {
-        return -1;
-    }
-    close(fd);
-    return 0;
-}
-
-static int teardown_tmpfile(void **state)
-{
-    (void)state;
-    (void)remove(tmp_path);
-    /* Also remove temp file used by atomic write. */
-    char tmp2[260];
-    snprintf(tmp2, sizeof(tmp2), "%s.tmp", tmp_path);
-    (void)remove(tmp2);
-    return 0;
-}
 
 static highscore_table_t make_populated_table(void)
 {
@@ -444,7 +419,8 @@ static void test_read_nonexistent(void **state)
 {
     (void)state;
     highscore_table_t t;
-    highscore_io_result_t r = highscore_io_read("/tmp/xboing_no_such_file_XXXXXX.json", &t);
+    assert_int_equal(unlink(tmp_path), 0);
+    highscore_io_result_t r = highscore_io_read(tmp_path, &t);
     assert_int_equal(r, HIGHSCORE_IO_ERR_OPEN);
     /* Table should still be initialized to defaults. */
     assert_string_equal(t.master_text, "Anyone play this game?");
@@ -802,7 +778,7 @@ int main(void)
                                         teardown_tmpfile),
         cmocka_unit_test(test_insert_updates_master),
         /* Group 6: Error handling */
-        cmocka_unit_test(test_read_nonexistent),
+        cmocka_unit_test_setup_teardown(test_read_nonexistent, setup_tmpfile, teardown_tmpfile),
         cmocka_unit_test_setup_teardown(test_read_corrupt_file, setup_tmpfile, teardown_tmpfile),
         /* Group 7: Null safety */
         cmocka_unit_test(test_null_safety),

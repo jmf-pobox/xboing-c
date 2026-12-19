@@ -23,35 +23,11 @@
 #include <cmocka.h>
 
 #include "config_io.h"
+#include "io_fixture.h"
 
 /* =========================================================================
  * Test helpers
  * ========================================================================= */
-
-static char tmp_path[256];
-
-static int setup_tmpfile(void **state)
-{
-    (void)state;
-    snprintf(tmp_path, sizeof(tmp_path), "/tmp/xboing_test_cfg_XXXXXX");
-    int fd = mkstemp(tmp_path);
-    if (fd < 0)
-    {
-        return -1;
-    }
-    close(fd);
-    return 0;
-}
-
-static int teardown_tmpfile(void **state)
-{
-    (void)state;
-    (void)remove(tmp_path);
-    char tmp2[260];
-    snprintf(tmp2, sizeof(tmp2), "%s.tmp", tmp_path);
-    (void)remove(tmp2);
-    return 0;
-}
 
 static config_data_t make_test_data(void)
 {
@@ -239,7 +215,8 @@ static void test_exists_after_write(void **state)
 static void test_not_exists(void **state)
 {
     (void)state;
-    assert_int_equal(config_io_exists("/tmp/xboing_no_such_config_XXXXXX"), 0);
+    assert_int_equal(unlink(tmp_path), 0);
+    assert_int_equal(config_io_exists(tmp_path), 0);
 }
 
 /* =========================================================================
@@ -250,7 +227,8 @@ static void test_read_nonexistent(void **state)
 {
     (void)state;
     config_data_t d;
-    config_io_result_t r = config_io_read("/tmp/xboing_no_such_config_XXXXXX.toml", &d);
+    assert_int_equal(unlink(tmp_path), 0);
+    config_io_result_t r = config_io_read(tmp_path, &d);
     assert_int_equal(r, CONFIG_IO_ERR_OPEN);
     /* Data should be initialized to defaults. */
     assert_int_equal(d.speed, 5);
@@ -363,9 +341,9 @@ int main(void)
                                         teardown_tmpfile),
         /* Group 4: File operations */
         cmocka_unit_test_setup_teardown(test_exists_after_write, setup_tmpfile, teardown_tmpfile),
-        cmocka_unit_test(test_not_exists),
+        cmocka_unit_test_setup_teardown(test_not_exists, setup_tmpfile, teardown_tmpfile),
         /* Group 5: Error handling */
-        cmocka_unit_test(test_read_nonexistent),
+        cmocka_unit_test_setup_teardown(test_read_nonexistent, setup_tmpfile, teardown_tmpfile),
         cmocka_unit_test_setup_teardown(test_read_empty_file, setup_tmpfile, teardown_tmpfile),
         /* Group 6: Edge cases */
         cmocka_unit_test_setup_teardown(test_overwrite_existing, setup_tmpfile, teardown_tmpfile),

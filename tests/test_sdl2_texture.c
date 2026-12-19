@@ -4,7 +4,7 @@
  * Bead xboing-oaa.2: SDL2 texture loading and caching.
  *
  * Uses SDL_VIDEODRIVER=dummy (set in CMakeLists.txt test properties)
- * and real PNGs from assets/images/ (WORKING_DIRECTORY = source root).
+ * and real PNGs from assets/images/ linked into the build directory.
  */
 
 #include <setjmp.h>
@@ -34,7 +34,7 @@ static sdl2_renderer_t *create_renderer(void)
  * Empty directory path for tests that need a cache with no pre-loaded
  * textures.  Created once at group setup, removed at group teardown.
  */
-static char empty_dir[] = "/tmp/xboing_test_XXXXXX";
+static char empty_dir[] = "xboing_test_XXXXXX";
 static bool empty_dir_created = false;
 
 static int group_setup(void **state)

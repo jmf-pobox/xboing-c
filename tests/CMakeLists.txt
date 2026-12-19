@@ -156,9 +156,14 @@ if(SDL2_FOUND AND SDL2_image_FOUND)
     target_link_libraries(test_sdl2_texture PRIVATE
         sdl2_texture sdl2_renderer ${CMOCKA_LIBRARIES})
     add_test(NAME test_sdl2_texture COMMAND test_sdl2_texture)
+    # Keep the empty-directory fixture in the build tree. A link lets the
+    # texture count test see asset additions and deletions immediately.
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/texture-fixtures")
+    file(CREATE_LINK "${CMAKE_SOURCE_DIR}/assets"
+        "${CMAKE_CURRENT_BINARY_DIR}/texture-fixtures/assets" SYMBOLIC)
     set_tests_properties(test_sdl2_texture PROPERTIES
         ENVIRONMENT "SDL_VIDEODRIVER=dummy"
-        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/texture-fixtures")
 endif()
 
 # SDL2 font rendering tests (bead xboing-oaa.3)
