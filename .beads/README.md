@@ -46,6 +46,7 @@ issue export alone cannot restore the database history or private memories.
 After regenerating the five hooks, check the Perl timeout fallback. XBoing
 handles the timeout inside Perl so a child exiting 142 still fails the hook.
 The stock Beads 1.4.0 installer can overwrite this local correction.
+Run `python3 -B tests/test_beads_hooks.py` to check all five scripts.
 
 ## Why Beads?
 
