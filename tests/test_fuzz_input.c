@@ -49,8 +49,16 @@ static void test_exact_input(void **state)
 static void test_failed_input(void **state)
 {
     (void)state;
-    char invalid[] = "invalid-template";
+    /* macOS accepts a template without trailing Xs. A regular file cannot
+     * be used as a parent directory on either supported platform. */
+    char parent[] = "parent-XXXXXX";
+    int fd = mkstemp(parent);
+    assert_true(fd >= 0);
+    assert_int_equal(close(fd), 0);
+    char invalid[sizeof(parent) + sizeof("/child-XXXXXX")];
+    snprintf(invalid, sizeof(invalid), "%s/child-XXXXXX", parent);
     assert_int_equal(prepare_fuzz_input(invalid, bytes, sizeof(bytes), write), -1);
+    assert_int_equal(unlink(parent), 0);
     char path[] = "failed-write-XXXXXX";
     assert_int_equal(prepare_fuzz_input(path, bytes, sizeof(bytes), fail_write), -1);
     assert_int_equal(access(path, F_OK), -1);
