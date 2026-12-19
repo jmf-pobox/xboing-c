@@ -52,7 +52,9 @@ add_test(NAME test_score COMMAND test_score)
 
 # XDG path resolution tests (bead xboing-ifb.2)
 # Links paths.c directly — no X11, no game binary.
-# Tests run from the source root so CWD fallback can find ./levels/ and ./sounds/.
+# Keep failed test fixtures in the build tree while exercising CWD fallback.
+set(PATH_TEST_DIR "${CMAKE_CURRENT_BINARY_DIR}/path-fixtures")
+file(COPY "${CMAKE_SOURCE_DIR}/levels" "${CMAKE_SOURCE_DIR}/sounds" DESTINATION "${PATH_TEST_DIR}")
 add_executable(test_paths test_paths.c ${CMAKE_SOURCE_DIR}/src/paths.c)
 target_include_directories(test_paths PRIVATE
     ${CMAKE_SOURCE_DIR}/include
@@ -113,7 +115,7 @@ target_compile_options(test_game_render_geometry PRIVATE ${XBOING_STRICT_WARNING
 target_link_libraries(test_game_render_geometry PRIVATE ${CMOCKA_LIBRARIES})
 add_test(NAME test_game_render_geometry COMMAND test_game_render_geometry)
 add_test(NAME test_paths COMMAND test_paths)
-set_tests_properties(test_paths PROPERTIES WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+set_tests_properties(test_paths PROPERTIES WORKING_DIRECTORY "${PATH_TEST_DIR}")
 add_test(NAME test_sys_priv COMMAND test_sys_priv)
 
 # Regression guard for the -scores fix: on a non-setgid build (no shared

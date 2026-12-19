@@ -9,9 +9,7 @@
  *
  * All tests use paths_init_explicit() with injected env values —
  * no real environment manipulation needed.  Tests that check file
- * existence use the real ./levels/ and ./sounds/ directories in the
- * repo (ctest runs from the build dir, but we set the working dir
- * to the source root).
+ * existence use copies of ./levels/ and ./sounds/ in the build tree.
  *
  * Tests are organized by API function group.
  */
@@ -42,9 +40,7 @@
 static int make_temp_tree(char *out_root, size_t root_size, const char *subdir)
 {
     char tmpl[] = "test_paths_XXXXXX";
-    if (mkdtemp(tmpl) == NULL)
-        return -1;
-    if (strlen(tmpl) + 1 > root_size)
+    if (sizeof(tmpl) > root_size || mkdtemp(tmpl) == NULL)
         return -1;
     memcpy(out_root, tmpl, strlen(tmpl) + 1);
 
@@ -63,13 +59,11 @@ static int make_temp_tree(char *out_root, size_t root_size, const char *subdir)
             rmdir(out_root);
             return -1;
         }
-        *slash = '/';
     }
     if (mkdir(path, 0700) != 0)
     {
         if (slash != NULL)
         {
-            *slash = '\0';
             rmdir(tmp2);
         }
         rmdir(out_root);
