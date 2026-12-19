@@ -54,9 +54,9 @@ you touch real code:
 3. Make a trivial change — e.g. add a line to a test in `tests/` —
    and confirm `ctest --test-dir build --output-on-failure` reflects
    it after a rebuild.
-4. On Linux, run `make check` and confirm all 7 gates pass (format,
+4. On Linux, run `make check` and confirm all gates pass (format,
    cppcheck, markdownlint, audio-literals, ctest, ASan/UBSan ctest,
-   deb-lint). On macOS, run `make format-check cppcheck lint
+   deb-lint and signed APT upgrade on amd64). On macOS, run `make format-check cppcheck lint
    audio-literals-check test asan-test`; CI runs `deb-lint`. See
    [docs/BUILDING.md](docs/BUILDING.md#quality-gates) for what each
    gate checks.

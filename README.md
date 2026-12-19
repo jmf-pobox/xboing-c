@@ -7,7 +7,7 @@ Juggle up to five balls at once, chase the high score, and design your
 own levels in the built-in editor.
 
 A faithful SDL2 port of Justin C. Kibell's X11 original, XBoing 2.4
-(released 1996). Current release: **1.0.13**.
+(released 1996). Current release: **2.5.0**.
 
 Home page, screenshots, and downloads (including the original 1996 release): [techrescue.org/xboing](https://www.techrescue.org/xboing/).
 
@@ -26,7 +26,16 @@ prebuilt bottle — no compiler needed. Every other platform (e.g.
 macOS Intel) falls back to Homebrew's normal source build
 automatically.
 
-Prefer a Debian package or a source build? See [Building](#building).
+**Debian 13 or Ubuntu 24.04 and newer (amd64):**
+
+```bash
+curl -fsS https://jmf-pobox.github.io/xboing-c/xboing.sources -o xboing.sources
+sudo install -m 644 xboing.sources /etc/apt/sources.list.d/
+sudo apt update
+sudo apt install xboing
+```
+
+Future updates arrive through `apt upgrade`. To build from source, see [Building](#building).
 
 ## How to play
 
@@ -72,7 +81,7 @@ This is an incremental modernization, not a rewrite. The 1996 Xlib sources stay 
 | Paths | compile-time `#define`s | XDG Base Directory spec |
 | Fonts | XLFD bitmap fonts | bundled TTF via SDL2_ttf |
 
-**Status**: release 1.0.13. All six phases of the [integration roadmap](docs/INTEGRATION_ROADMAP.md) are done; remaining work is tracked in [beads](https://github.com/steveyegge/beads).
+**Status**: All six phases of the [integration roadmap](docs/INTEGRATION_ROADMAP.md) are done; remaining work is tracked in [beads](https://github.com/steveyegge/beads).
 
 For deeper detail:
 
@@ -115,7 +124,7 @@ On Debian or Ubuntu, build and install a native `.deb`:
 sudo apt install build-essential devscripts debhelper cmake pkg-config \
     libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libcmocka-dev
 dpkg-buildpackage -us -uc -b
-sudo dpkg -i ../xboing_*.deb
+sudo apt install "../$(bash packaging/apt/deb-name.sh)"
 ```
 
 The package installs setgid `games`, which enables a shared, system-wide high-score table under `/var/games/xboing` (see [ADR-047](docs/DESIGN.md)) — something the Homebrew build does not provide.

@@ -81,12 +81,15 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential devscripts debhelper cmake pkg-config lintian \
+            build-essential devscripts debhelper cmake pkg-config lintian apt-utils gnupg \
             libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev \
             libcmocka-dev
 
       - name: Build .deb and run lintian (make deb-lint, the make check gate)
         run: make deb-lint
+
+      - name: Verify signed APT upgrades and reject tampering
+        run: make apt-test
 
       - name: Install produced .deb (with runtime deps resolved)
         run: |

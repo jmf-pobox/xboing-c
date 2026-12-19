@@ -29,11 +29,39 @@ Steps 1–4 exist before this document; steps 5–6 are what makes
 `brew install jmf-pobox/xboing/xboing` pour a prebuilt bottle instead
 of compiling from source (bead xboing-157).
 
+## Signed APT repository
+
+Use the same game version everywhere. Tag `v2.5.0` uses Debian version
+`2.5.0-1` and filename `xboing_2.5.0-1_amd64.deb`. Run `make check` on
+amd64 before tagging.
+
+After `Release` succeeds, `Publish APT` runs on `master`. It checks the
+latest release against the changelog, downloads the published amd64
+package, and tests a signed upgrade and a tampered index. A separate job
+signs the index. GitHub Pages publishes the latest package at
+<https://jmf-pobox.github.io/xboing-c/>. Run `Publish APT` manually on
+`master` to retry. The published `.deb` and its signed provenance remain
+available on the corresponding GitHub release.
+
+The `apt-signing` environment accepts only `master`. Its
+`APT_SIGNING_SUBKEY` secret contains an ASCII-armored signing subkey.
+Keep the certification key offline. The public key in
+`packaging/apt/xboing.asc` has fingerprint
+`AE59 F6CF B894 A034 CBE7 9605 8687 1DA1 F194 9892`.
+The signing subkey expires on 2029-12-18. Before rotation, distribute the
+updated public key to existing clients, refresh the embedded key in
+`xboing.sources`, and then switch the signing secret. Existing clients
+must reinstall the source file to pick up a new subkey.
+
+After publication, use the README instructions and check `apt-cache
+policy xboing` for the expected candidate. Confirm `apt download xboing`
+works and that `/usr/games/xboing -version` matches after installation.
+
 ## Cutting a release
 
 ```bash
-git tag v1.0.12
-git push origin v1.0.12
+git tag -a v2.5.0 -m 'XBoing 2.5.0'
+git push origin v2.5.0
 ```
 
 Watch the `Release` workflow run to completion, then open the

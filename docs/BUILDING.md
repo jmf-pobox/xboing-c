@@ -23,10 +23,10 @@ ctest --test-dir build-asan --output-on-failure
 ### Debian Package
 
 ```bash
-sudo apt install build-essential devscripts debhelper cmake lintian \
+sudo apt install build-essential devscripts debhelper cmake lintian apt-utils gnupg \
     libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libcmocka-dev
 dpkg-buildpackage -us -uc -b
-sudo dpkg -i ../xboing_*.deb        # installs /usr/games/xboing
+sudo apt install "../$(bash packaging/apt/deb-name.sh)"  # installs /usr/games/xboing
 ```
 
 ### Dependencies (Source Build)
@@ -68,6 +68,7 @@ Key targets:
 | `make lint` | Markdown lint |
 | `make deb` | Build a Debian package |
 | `make deb-lint` | Build .deb + run lintian |
+| `make apt-test` | Test signed upgrades and reject tampered metadata using the built amd64 package |
 | `make dogfood` | Install .deb, launch, verify window opens |
 | `make golden-screen` | Capture original goldens (see docs/TESTING.md) |
 | `make golden-all` | Capture all attract screen goldens |
@@ -93,7 +94,8 @@ Key targets:
 
 ## Quality Gates
 
-Run `make check` before every PR. It runs all 7 gates in sequence:
+Run `make check` before every PR. It runs the scanner scope check, the
+Homebrew formula check when available, the script path tests and these gates:
 
 1. `format-check` — clang-format dry-run
 2. `cppcheck` — static analysis on src/ and tests/
@@ -103,9 +105,10 @@ Run `make check` before every PR. It runs all 7 gates in sequence:
 5. `test` — ctest debug build (all unit + integration tests)
 6. `asan-test` — ctest ASan + UBSan build
 7. `deb-lint` — dpkg-buildpackage + lintian
+8. `apt-test` — isolated signed repository and upgrade test on amd64
 
 `deb-lint` needs Debian packaging tools, so on macOS run gates 1-6
-individually and let CI cover `deb-lint`.
+individually and let CI cover `deb-lint` and `apt-test`.
 
 Zero warnings, zero errors, all tests green. Never let CI catch
 something you could have caught locally.

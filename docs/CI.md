@@ -14,6 +14,7 @@ the why.
 | `.github/workflows/docs.yml` | `**/*.md` on master + PRs | markdownlint |
 | `.github/workflows/release.yml` | `v*` tag push | Build .deb, publish Release, SLSA provenance, smoke-install both artifacts, build + upload Homebrew bottles, emit tap bump notes |
 | `.github/workflows/sonar.yml` | Push to master, PRs, manual | Check scan scope and analyze maintained and archived code separately |
+| `.github/workflows/apt.yml` | Successful Release, manual | Test, sign and publish the amd64 APT repository on GitHub Pages |
 
 ## SonarQube security ratings
 

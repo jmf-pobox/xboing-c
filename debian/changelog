@@ -1,3 +1,12 @@
+xboing (2.5.0-1) unstable; urgency=medium
+
+  * Resume the original XBoing 2.4 version sequence across Debian,
+    Homebrew and GitHub. Both 2.4-2 and the SDL2 port's 1.x packages
+    upgrade directly to 2.5.0. Gameplay and save formats are unchanged.
+  * Publish signed APT updates for amd64. See the README for setup.
+
+ -- J Freeman <jmf@pobox.com>  Sat, 19 Dec 2026 10:48:41 -0800
+
 xboing (1.0.13-1) unstable; urgency=medium
 
   * Restrict new personal save files, preferences and high scores to their
