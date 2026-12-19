@@ -16,6 +16,20 @@ the why.
 | `.github/workflows/sonar.yml` | Push to master, PRs, manual | Check scan scope and analyze maintained and archived code separately |
 | `.github/workflows/apt.yml` | Successful Release, manual | Test, sign and publish the amd64 APT repository on GitHub Pages |
 
+## Signed APT publication
+
+The [2.5.0 release](https://github.com/jmf-pobox/xboing-c/actions/runs/50528558928)
+triggered [APT publication](https://github.com/jmf-pobox/xboing-c/actions/runs/50529928898).
+On Ubuntu 24.04 amd64, APT authenticated the public index with the embedded
+key. Using the installed package database and isolated source and cache
+directories, `apt-get -s install xboing` selected `2.5.0-1` over `2.4-2`
+with no other package changes. The downloaded `.deb` matched the artifact
+verified by `slsa-verifier` against tag `v2.5.0` byte for byte.
+
+`make apt-test` checks the same upgrade locally with a temporary signing
+key and verifies that APT rejects a modified index. See
+[Releasing XBoing](RELEASING.md#signed-apt-repository) for the live checks.
+
 ## SonarQube security ratings
 
 `make sonar-scope` checks both configurations offline, including on fork
