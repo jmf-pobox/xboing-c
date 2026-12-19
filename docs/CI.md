@@ -24,7 +24,12 @@ The archive project covers only `original/`. Each matrix job copies its
 own settings to `sonar-project.properties` in a fresh checkout.
 
 The maintained scan targets Python 3.12, 3.13 and 3.14. SonarPython
-classifies Python files under `tests/` as tests. C tests and fuzz harnesses
+classifies Python files under `tests/` as tests. Ruby tests are classified
+the same way. `make formula-coverage` uses Homebrew's Ruby
+runtime to check the formula dependencies and measure the lines executed
+when loading it. `make check` runs it whenever `brew` is on the path.
+The macOS job runs only after the Linux coverage job succeeds.
+C tests and fuzz harnesses
 remain in the source analysis so security rules cover their file operations.
 
 To activate [CI analysis for both projects](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/monorepo-support):
@@ -155,12 +160,16 @@ could not have exercised it.
 - **Formula rewrite post-condition** (smoke-brew) — grep check that the
   awk rewrite produced a `url` line. Untested; would require an
   indent-drift in `packaging/homebrew/xboing.rb` to observe.
-- **SLSA provenance** (`provenance` job) — not formally rehearsed. The
+- **SLSA provenance** (`provenance` job) — verified on
+  [v1.0.13](https://github.com/jmf-pobox/xboing-c/releases/tag/v1.0.13).
+  `slsa-verifier` 2.7.1 verified the published Debian package against
+  its signed `.intoto.jsonl` attestation, source repository and tag.
+  The verified source commit was `272f3256c87c7dd8b1a41d4c954e67cfa7017a72`. The
   job only runs on a `v*` tag push, and the generator's upload step is
   gated on `inputs.upload-assets && startsWith(github.ref, 'refs/tags/')`,
   so there is no dry-run path — rehearsing it end-to-end would mean
   publishing a throwaway GitHub Release to attach a real attestation to.
-  Static verification in lieu of a rehearsal: the caller's three
+  The caller's three
   permissions (`actions: read`, `id-token: write`, `contents: write`)
   were confirmed to be exactly the union required by the reusable
   workflow's inner jobs. A commit-SHA pin on the `uses:` line was tried
@@ -168,8 +177,8 @@ could not have exercised it.
   tag reference required by the generator (see §9's documented
   exception); a SHA pin here builds successfully but silently produces
   no attestation, so this is not a cosmetic preference, it is the
-  difference between the job working and appearing to work. Check on
-  the next real release: confirm a `.intoto.jsonl` asset
+  difference between the job working and appearing to work. On each
+  release, confirm a `.intoto.jsonl` asset
   attaches to the Release alongside the `.deb`, and that the sha256
   subject inside the attestation matches the sha256 of the shipped
   `.deb`. **Ordering caveat** (Copilot + Cursor, PR #215): `publish`
@@ -187,14 +196,12 @@ could not have exercised it.
   attestation, then publish.
 
 - **`bottle` / `bottle-notes` jobs** (Homebrew bottling, bead xboing-157) —
-  not yet rehearsed; both require a real `v*` tag to exercise (see
-  `docs/RELEASING.md`, "Strict semver and exercising the bottle job" —
-  no `workflow_dispatch` dry-run path exists by design). Add a rehearsal
-  record here after the first tagged release these ship on: confirm the
-  three `*.bottle.tar.gz` + `*.bottle.json` assets land on the Release
-  and that `bottle-notes` appended a correct `bottle do` block (real
-  per-platform sha256s, not the formula's placeholder zeros) to the
-  Release notes.
+  [release run 50515149293](https://github.com/jmf-pobox/xboing-c/actions/runs/50515149293)
+  built, installed and launched the macOS Tahoe ARM64, Linux ARM64 and
+  Linux x86-64 bottles. Each downloaded archive matched the SHA-256 in
+  its JSON metadata and the generated formula block. The public tap
+  upgraded 1.0.12 to 1.0.13 on Linux x86-64. The receipt confirmed
+  `poured_from_bottle: true` and the headless launch reached the timeout.
 
 Add a rehearsal record here whenever a new gate ships in a release-time
 workflow.
