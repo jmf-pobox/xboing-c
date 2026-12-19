@@ -25,6 +25,9 @@ jobs:
   # -------------------------------------------------------------------------
   build:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     outputs:
       version: ${{ steps.meta.outputs.version }}
       deb_name: ${{ steps.debmeta.outputs.deb_name }}
@@ -33,6 +36,19 @@ jobs:
       # the SLSA provenance generator reusable workflow.
       subjects_b64: ${{ steps.provenance-subjects.outputs.subjects_b64 }}
     steps:
+      - name: Verify the SLSA workflow commit selected for this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Check GitHub's snapshot for this run. Looking up the live tag
+          # could return a different commit from the workflow about to run.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" |
+            jq -e '
+              [.referenced_workflows[] | select(.path == "slsa-framework/slsa-github-generator/.github/workflows/generator_generic_slsa3.yml@v2.1.0")]
+              | length == 1 and .[0].ref == "refs/tags/v2.1.0"
+                and .[0].sha == "f7dd8c54c2067bafc12ca7a55595d5ee9b75204a"
+            '
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
       - name: Resolve and validate release metadata
@@ -285,7 +301,7 @@ jobs:
   # but produces NO .intoto.jsonl attestation — a silent loss of the
   # provenance this whole job exists to generate (see docs/CI.md §9/§10).
   #
-  # Compensating control: this is not a bare downgrade from SHA-pinning.
+  # The build job checks the resolved workflow SHA before publication.
   # builder-fetch.sh downloads the builder binary named by this tag and
   # verifies ITS SLSA provenance with slsa-verifier, cross-checking the
   # tag's resolved commit against the provenance material — so integrity
