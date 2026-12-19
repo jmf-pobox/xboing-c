@@ -26,8 +26,9 @@ directories, `apt-get -s install xboing` selected `2.5.0-1` over `2.4-2`
 with no other package changes. The downloaded `.deb` matched the artifact
 verified by `slsa-verifier` against tag `v2.5.0` byte for byte.
 
-`make apt-test` checks the same upgrade locally with a temporary signing
-key and verifies that APT rejects a modified index. See
+`make apt-test` uses a temporary signing key and a test database containing
+only XBoing 2.4-2. It checks candidate selection, compares the downloaded
+package with the local build and verifies that APT rejects a modified index. See
 [Releasing XBoing](RELEASING.md#signed-apt-repository) for the live checks.
 
 ## SonarQube security ratings
