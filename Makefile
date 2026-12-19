@@ -32,7 +32,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
         lint format format-check docs-gen docs-pdf \
         cppcheck cppcheck-src cppcheck-tests \
         tidy check ci script-paths \
-        audio-literals audio-literals-check \
+        audio-literals audio-literals-check sonar-scope sonar-coverage \
         golden-screen golden-all golden-bonus golden-bonus-all \
         modern-screen modern-bonus modern-bonus-all bonus-fixtures \
         original-build capture-original visual-check visual-check-setup
@@ -435,7 +435,19 @@ script-paths: ## Verify developer tools reject paths outside the repository.
 audio-literals-check: ## Verify k_known_literals[] in tests matches source call sites.
 	scripts/audio-literals-check.sh
 
-check: ## Run every CI gate locally (format + cppcheck + lint + debug build/test + asan build/test + .deb lintian).  Use before pushing.
+sonar-coverage: ## Build coverage reports for the maintained SonarQube project.
+	cmake -B build-coverage -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="--coverage -O0 -g" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+	cmake --build build-coverage -j$(JOBS)
+	ctest --test-dir build-coverage --output-on-failure
+	gcovr --root . --sonarqube build-coverage/sonar-c.xml build-coverage
+	python3 -B -m coverage run --branch --data-file=build-coverage/.coverage -m unittest discover -s tests -p 'test_*.py'
+	python3 -m coverage xml --data-file=build-coverage/.coverage -o build-coverage/sonar-python.xml
+
+sonar-scope: ## Check the maintained and archived SonarQube scan boundaries offline.
+	python3 tests/test_sonar_scope.py
+
+check: ## Run all local CI checks before pushing.
+	$(MAKE) sonar-scope
 	$(MAKE) format-check
 	$(MAKE) cppcheck
 	$(MAKE) lint

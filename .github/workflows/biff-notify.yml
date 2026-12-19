@@ -24,6 +24,7 @@ jobs:
     if: >-
       github.event.workflow_run.conclusion == 'failure'
       && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -42,7 +43,18 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
         with:
-          enable-cache: true
+          enable-cache: false
+      - name: Install Biff before exposing the relay token
+        working-directory: ${{ runner.temp }}
+        run: |
+          # nkeys publishes only a source archive. Verify it before building
+          # its wheel, then require wheels throughout the Biff install.
+          curl --proto '=https' --proto-redir '=https' -fsSL -o nkeys-0.2.1.tar.gz \
+            https://files.pythonhosted.org/packages/e1/8d/d17254baea57fe4a7dd1ba89827d3cf0a21106988ec8971a46bfc5239b15/nkeys-0.2.1.tar.gz
+          echo '3a201dcd203d8bb05ba2884d441b2c92918b2a537a10d324e73738887dde9da3  nkeys-0.2.1.tar.gz' | sha256sum -c -
+          uv build --wheel nkeys-0.2.1.tar.gz --out-dir wheels
+          uv tool install --no-build --find-links wheels punt-biff==1.28.1
+          uv tool dir --bin >> "$GITHUB_PATH"
       - env:
           WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
           # head_branch is null for tag-triggered push events (e.g. a Release
@@ -54,6 +66,6 @@ jobs:
           BIFF_RELAY_TOKEN: ${{ secrets.BIFF_RELAY_TOKEN }}
           BIFF_RELAY_TLS_HANDSHAKE_FIRST: ${{ vars.BIFF_RELAY_TLS_HANDSHAKE_FIRST }}
         run: >-
-          uvx --from punt-biff biff --user github-actions wall
+          biff --user github-actions wall
           "CI failed: ${WORKFLOW_NAME} on ${BRANCH} — ${RUN_URL}"
           --duration 2h
