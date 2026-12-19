@@ -230,7 +230,7 @@ from the ref being immutable — a tag can move, in principle, so this
 is not equivalent to a SHA pin, only the generator's documented
 substitute for one.
 
-Workflow-level `permissions: read-all` on all four workflows. Individual
+Workflows default to `contents: read`. Individual
 jobs escalate only what they need (e.g. `publish` gets `contents: write`;
 `provenance` gets `id-token: write` for Sigstore OIDC).
 
