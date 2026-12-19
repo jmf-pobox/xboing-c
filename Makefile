@@ -451,6 +451,11 @@ sonar-scope: ## Check the maintained and archived SonarQube scan boundaries offl
 
 check: ## Run all local CI checks before pushing.
 	$(MAKE) sonar-scope
+	if command -v brew >/dev/null 2>&1; then \
+		HOMEBREW_NO_AUTO_UPDATE=1 $(MAKE) formula-coverage; \
+	else \
+		echo "Homebrew unavailable: macOS CI will check the formula."; \
+	fi
 	$(MAKE) format-check
 	$(MAKE) cppcheck
 	$(MAKE) lint
