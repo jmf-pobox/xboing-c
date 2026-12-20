@@ -112,6 +112,10 @@ static void test_flag_produces_sound(void **state)
     assert_non_null(snd.name);
     assert_string_equal(snd.name, "intro");
     assert_int_equal(snd.volume, 40);
+    assert_string_equal(presents_system_get_sound(ctx).name, "intro");
+    presents_system_update(ctx, 1);
+    assert_null(presents_system_get_sound(ctx).name);
+    assert_int_equal(presents_system_get_sound(ctx).volume, 0);
     presents_system_destroy(ctx);
 }
 
@@ -397,6 +401,11 @@ static void test_full_sequence_completes(void **state)
     assert_int_equal(presents_system_is_finished(ctx), 1);
     assert_int_equal(g_finished, 1);
     assert_true(f < 100000);
+    assert_null(presents_system_get_sound(ctx).name);
+    presents_system_update(ctx, f + 1);
+    assert_null(presents_system_get_sound(ctx).name);
+    assert_int_equal(presents_system_get_sound(ctx).volume, 0);
+    assert_int_equal(g_finished, 1);
     presents_system_destroy(ctx);
 }
 
