@@ -219,6 +219,12 @@ window. `XGetImage` reads the play window synchronously at the indicated
 ticks and ImageMagick converts the RGB data to PNG. Both renderers use
 the same solid background to expose holes and leftover pixels.
 
+`make golden-gameplay` owns the lossless PPM-to-PNG conversion for these
+crops. `make modern-screen` and `make modern-bonus` use `import` to read
+whole windows directly into PNGs. Neither accepts a PPM or captures the
+original game between collision ticks. Verify regeneration with
+`git diff --exit-code -- tests/golden/original/gameplay`.
+
 | Reference | What the test compares |
 |---|---|
 | `slow`, `fast` | Speeds 1 and 9. Sample movement before and after sprite changes, Killer at tick 65 and normal movement again at 75 and 80 (`original/ball.c:390-422`). |

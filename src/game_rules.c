@@ -243,6 +243,8 @@ static void try_spawn_bonus(game_ctx_t *ctx, int frame)
                 }
             }
         }
+        /* ADR-079: original/blocks.c:1001 marks dynamite for a later hit.
+         * SDL clears immediately, so shake only when that clear has an effect. */
         if (cleared > 0)
             sfx_system_start_shake(ctx->sfx, frame, SFX_SHAKE_DURATION);
         /* SetExplodeAllType (original/blocks.c:1001-1113) is silent at
