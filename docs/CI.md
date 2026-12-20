@@ -106,8 +106,12 @@ The master ruleset (id 13438261) requires:
 - `build (ubuntu-latest, debug, build)`
 - `build (ubuntu-latest, asan, build-asan)`
 - `build (macos-latest, debug, build)`
+- `build (macos-15, debug, build)`
+- `build (xcode-27, debug, build)`
 - `install-deb`
 - `install-brew (macos-latest)`
+- `install-brew (macos-15)`
+- `install-brew (xcode-27)`
 - `install-brew (ubuntu-latest)`
 - `clang-format`
 - `cppcheck`

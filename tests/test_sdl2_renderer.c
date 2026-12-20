@@ -244,6 +244,8 @@ static void test_mouse_grab_set_and_release(void **state)
 
     sdl2_renderer_set_mouse_grab(ctx, false);
     assert_false(sdl2_renderer_is_mouse_grabbed(ctx));
+    /* A queued focus event must not restore a released grab. */
+    assert_false(wait_for_mouse_grab(ctx));
 
     sdl2_renderer_destroy(ctx);
 }

@@ -13,3 +13,4 @@ RUN DEB_BUILD_OPTIONS=parallel=4 dpkg-buildpackage -us -uc -b && \
 
 FROM scratch
 COPY --from=build /out/ /
+USER 65534:65534
