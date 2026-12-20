@@ -136,15 +136,27 @@ endif()
 # Legacy characterization tests (test_save_load, test_state_machine) moved to
 # original/ — they include X11 headers for legacy struct definitions.
 
+# Jammy's SDL dummy driver cannot create custom cursors or grab the mouse.
+# Keep the virtual display running between SDL shutdown and reinitialization.
+function(xboing_window_test name)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND SDL2_VERSION VERSION_LESS "2.24")
+        add_test(NAME ${name} COMMAND xvfb-run -a -s "-screen 0 1280x1024x24 -noreset"
+            $<TARGET_FILE:${name}>)
+        set_tests_properties(${name} PROPERTIES RUN_SERIAL TRUE
+            ENVIRONMENT "SDL_VIDEODRIVER=x11;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy")
+    else()
+        add_test(NAME ${name} COMMAND ${name})
+        set_tests_properties(${name} PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
+    endif()
+endfunction()
+
 # SDL2 renderer lifecycle tests (bead xboing-oaa.1)
 # Links against the sdl2_renderer static library.
-# Uses SDL_VIDEODRIVER=dummy for headless CI testing.
 if(SDL2_FOUND)
     add_executable(test_sdl2_renderer test_sdl2_renderer.c)
     target_compile_options(test_sdl2_renderer PRIVATE ${XBOING_STRICT_WARNINGS} -Werror ${CMOCKA_WARNING_FIXUPS})
     target_link_libraries(test_sdl2_renderer PRIVATE sdl2_renderer ${CMOCKA_LIBRARIES})
-    add_test(NAME test_sdl2_renderer COMMAND test_sdl2_renderer)
-    set_tests_properties(test_sdl2_renderer PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+    xboing_window_test(test_sdl2_renderer)
 endif()
 
 # SDL2 texture cache tests (bead xboing-oaa.2)
@@ -190,15 +202,13 @@ if(SDL2_FOUND)
 endif()
 
 # SDL2 cursor management tests (bead xboing-oaa.5)
-# Uses SDL_VIDEODRIVER=dummy for headless CI testing.
 if(SDL2_FOUND)
     add_executable(test_sdl2_cursor test_sdl2_cursor.c)
     target_compile_options(test_sdl2_cursor PRIVATE ${XBOING_STRICT_WARNINGS} -Werror ${CMOCKA_WARNING_FIXUPS})
     # src/ for the generated sdl2_cursor_bitmaps.h asset-validity test.
     target_include_directories(test_sdl2_cursor PRIVATE ${CMAKE_SOURCE_DIR}/src)
     target_link_libraries(test_sdl2_cursor PRIVATE sdl2_cursor ${CMOCKA_LIBRARIES})
-    add_test(NAME test_sdl2_cursor COMMAND test_sdl2_cursor)
-    set_tests_properties(test_sdl2_cursor PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy")
+    xboing_window_test(test_sdl2_cursor)
 endif()
 
 # SDL2 render regions tests (bead xboing-oaa.6)
@@ -627,9 +637,8 @@ if(SDL2_FOUND AND SDL2_image_FOUND AND SDL2_mixer_FOUND AND SDL2_ttf_FOUND)
         dialogue_system highscore_system
         ${CMOCKA_LIBRARIES}
     )
-    add_test(NAME test_integration_modes COMMAND test_integration_modes)
+    xboing_window_test(test_integration_modes)
     set_tests_properties(test_integration_modes PROPERTIES
-        ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy"
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 
     # Helper: add an integration test that links the full game stack.

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(xboing VERSION 2.5.1 LANGUAGES C)
+project(xboing VERSION 2.5.2 LANGUAGES C)
 include(GNUInstallDirs)
 
 # Release date shown in the man page .TH header.  A fixed ISO date (not a
@@ -13,15 +13,20 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # --- Dependencies -----------------------------------------------------------
 
 # SDL2 libraries — required for the modernized game binary.
-# >=2.0.16 for SDL_SetWindowMouseGrab (used by the -grab option).
-# Use the CMake package configs shipped by SDL (Homebrew and Debian/Ubuntu
-# both install them).  Their imported targets carry correct include and link
+# SDL_GetTicks64 requires 2.0.18. Prefer SDL's CMake package configs.
+# Their imported targets carry correct include and link
 # paths, so we don't depend on pkg-config resolving every transitive
 # Requires.private (Homebrew fluid-synth -> keg-only readline broke that).
-find_package(SDL2 2.0.16 REQUIRED CONFIG)
-find_package(SDL2_image  REQUIRED CONFIG)
-find_package(SDL2_mixer  REQUIRED CONFIG)
-find_package(SDL2_ttf    REQUIRED CONFIG)
+find_package(SDL2 2.0.18 REQUIRED CONFIG)
+foreach(component IN ITEMS SDL2_image SDL2_mixer SDL2_ttf)
+    find_package(${component} QUIET CONFIG)
+    if(NOT TARGET ${component}::${component})
+        # Ubuntu 22.04 ships only .pc files for the companion libraries.
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(${component} REQUIRED IMPORTED_TARGET GLOBAL ${component})
+        add_library(${component}::${component} ALIAS PkgConfig::${component})
+    endif()
+endforeach()
 
 # --- Compiler warning policy ------------------------------------------------
 

@@ -1,7 +1,7 @@
 /*
  * test_sdl2_cursor.c — CMocka tests for SDL2 cursor management.
  *
- * Uses SDL_VIDEODRIVER=dummy for headless CI testing.
+ * CTest selects a dummy or virtual display for headless testing.
  * Tests cursor creation, setting, name/status strings, and error handling.
  */
 
