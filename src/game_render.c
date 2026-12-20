@@ -272,11 +272,14 @@ void game_render_balls(const game_ctx_t *ctx)
             }
 
             case BALL_ACTIVE:
-            case BALL_READY:
             case BALL_DIE:
-            case BALL_WAIT:
                 /* MoveBall keeps cycling the normal slide under Killer (original/ball.c:405). */
                 key = killer ? SPR_BALL_KILLER : sprite_ball_key(info.slide);
+                break;
+
+            case BALL_READY:
+            case BALL_WAIT:
+                key = info.killer ? SPR_BALL_KILLER : sprite_ball_key(info.slide);
                 break;
 
             case BALL_POP:

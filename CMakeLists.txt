@@ -686,6 +686,16 @@ add_executable(gen_bonus_fixtures tools/gen_bonus_fixtures.c)
 target_compile_options(gen_bonus_fixtures PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
 target_link_libraries(gen_bonus_fixtures PRIVATE savegame_io)
 
+# Only the optional Linux reference generator needs the archived X11 objects.
+# Keep its configuration isolated from regular builds and distribution packages.
+if(XBOING_REFERENCE_DIR)
+    file(GLOB reference_objects "${XBOING_REFERENCE_DIR}/*.o")
+    add_executable(capture_gameplay EXCLUDE_FROM_ALL tools/capture_gameplay.c ${reference_objects})
+    target_compile_options(capture_gameplay PRIVATE ${XBOING_STRICT_WARNINGS} -Werror -UNDEBUG)
+    target_include_directories(capture_gameplay PRIVATE "${XBOING_REFERENCE_DIR}/include")
+    target_link_libraries(capture_gameplay PRIVATE Xpm X11 m)
+endif()
+
 # --- Tests ------------------------------------------------------------------
 
 option(BUILD_TESTING "Build unit tests" ON)

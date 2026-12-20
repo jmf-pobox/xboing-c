@@ -687,10 +687,19 @@ if(SDL2_FOUND AND SDL2_image_FOUND AND SDL2_mixer_FOUND AND SDL2_ttf_FOUND)
     # Keep the test independent of installed releases and user preferences.
     target_compile_definitions(test_gameplay_pixels PRIVATE
         XBOING_DATA_DIR="${CMAKE_SOURCE_DIR}/assets")
-    set_property(TEST test_gameplay_pixels APPEND PROPERTY ENVIRONMENT
+    set(gameplay_environment
         "SDL_RENDER_DRIVER=software" "XDG_DATA_DIRS=${CMAKE_CURRENT_BINARY_DIR}/pixel-data"
         "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/pixel-config"
+        "XDG_DATA_HOME=${CMAKE_CURRENT_BINARY_DIR}/pixel-home" "XBOING_SCORE_FILE="
         "XBOING_LEVELS_DIR=${CMAKE_SOURCE_DIR}/levels" "XBOING_SOUND_DIR=${CMAKE_SOURCE_DIR}/sounds")
+    set_property(TEST test_gameplay_pixels APPEND PROPERTY ENVIRONMENT ${gameplay_environment})
+    add_custom_target(gameplay-pixels
+        COMMAND ${CMAKE_COMMAND} -E env ${gameplay_environment}
+            SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy XBOING_CAPTURE_GAMEPLAY=1
+            xvfb-run -a $<TARGET_FILE:test_gameplay_pixels>
+        DEPENDS test_gameplay_pixels
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+        VERBATIM)
 
     # Game rules regression tests (xboing-c-qnk)
     # Verifies reverse clears at level advance and ball death.

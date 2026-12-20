@@ -139,6 +139,7 @@ typedef struct
     int from_y;            /* Ball center y before last movement */
     int ticks_since_move;  /* Ticks elapsed since last position change */
     int slide;             /* Animation frame index */
+    int killer;            /* Killer sprite at the last movement */
     enum BallStates state; /* Current ball state */
 } ball_system_render_info_t;
 

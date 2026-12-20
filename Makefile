@@ -265,13 +265,20 @@ capture-original: original-build ## Capture visual-fidelity reference PNGs from 
 	scripts/capture_original.sh tests/golden/original/
 
 golden-gameplay: ## Regenerate gameplay reference PNGs from the archived X11 game on Linux.
-	bash scripts/capture_gameplay.sh
+	mkdir -p .tmp
+	set -eu; work=$$(mktemp -d "$(CURDIR)/.tmp/gameplay.XXXXXXXX"); \
+	trap 'rm -rf -- "$$work"' EXIT; \
+	bash scripts/capture_gameplay.sh "$$work"; \
+	cmake -S . -B "$$work/build" -DBUILD_TESTING=OFF -DXBOING_REFERENCE_DIR="$$work/original"; \
+	cmake --build "$$work/build" --target capture_gameplay; \
+	cd "$$work/original"; \
+	HOME="$$work" xvfb-run -a -s '-screen 0 1280x1024x24' "$$work/build/capture_gameplay"; \
+	out="$(CURDIR)/tests/golden/original/gameplay"; mkdir -p "$$out"; \
+	for f in *.ppm; do convert "$$f" -strip "PNG24:$$out/$${f%.ppm}.png"; done
 
 gameplay-pixels: configure ## Compare SDL gameplay under Xvfb against the original pixel captures.
-	cmake --build $(BUILD_DIR) --target test_gameplay_pixels -j$(JOBS)
-	mkdir -p .tmp/visual-check/gameplay
-	SDL_RENDER_DRIVER=software SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy \
-	    XBOING_CAPTURE_GAMEPLAY=1 xvfb-run -a $(BUILD_DIR)/tests/test_gameplay_pixels
+	cmake -S . -B $(BUILD_DIR)
+	cmake --build $(BUILD_DIR) --target gameplay-pixels -j$(JOBS)
 
 visual-check-setup: ## Set up the managed venv and Python deps for `make visual-check`.
 	@if [ ! -x ~/.local/bin/uv ]; then \

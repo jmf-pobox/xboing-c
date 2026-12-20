@@ -1,12 +1,14 @@
 /* Compare production draw calls at 1:1 scale with live X11 captures from
  * tools/capture_gameplay.c. No display size, timing or font assumptions. */
 #include <SDL2/SDL_image.h>
+#include <errno.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include <cmocka.h>
 
@@ -93,6 +95,9 @@ static void compare(const game_ctx_t *ctx, const char *name, int tick, int x, in
     print_message("%s: %d differing pixels\n", path, different);
     if (getenv("XBOING_CAPTURE_GAMEPLAY"))
     {
+        assert_true(mkdir(".tmp", 0700) == 0 || errno == EEXIST);
+        assert_true(mkdir(".tmp/visual-check", 0700) == 0 || errno == EEXIST);
+        assert_true(mkdir(".tmp/visual-check/gameplay", 0700) == 0 || errno == EEXIST);
         snprintf(path, sizeof(path), ".tmp/visual-check/gameplay/%s-%d.png", name, tick);
         assert_int_equal(IMG_SavePNG(actual, path), 0);
     }
@@ -130,6 +135,45 @@ static void test_ball(void **state)
 {
     movement(*state, 1);
     movement(*state, 9);
+}
+
+static void read_ball(const game_ctx_t *ctx, int x, int y, Uint32 *pixels)
+{
+    SDL_Rect rect = {SFX_WINDOW_X + x - BALL_WC, SFX_WINDOW_Y + y - BALL_HC,
+                     BALL_WIDTH, BALL_HEIGHT};
+    clear(ctx);
+    game_render_balls(ctx);
+    assert_int_equal(SDL_RenderReadPixels(sdl2_renderer_get(ctx->renderer), &rect,
+                                          SDL_PIXELFORMAT_ARGB8888, pixels, BALL_WIDTH * 4), 0);
+}
+
+static void test_stationary_ball(void **state)
+{
+    game_ctx_t *ctx = *state;
+    ball_system_env_t env = game_callbacks_ball_env(ctx);
+    ctx->render_alpha = 1.0;
+    int y = env.play_height - DIST_BALL_OF_PADDLE;
+    ball_system_restore(ctx->ball, 0, 0, 1, BALL_READY, env.paddle_pos, y, 0, 0, BALL_NONE);
+    Uint32 normal[BALL_WIDTH * BALL_HEIGHT];
+    Uint32 red[BALL_WIDTH * BALL_HEIGHT];
+    Uint32 held[BALL_WIDTH * BALL_HEIGHT];
+    read_ball(ctx, env.paddle_pos, y, normal);
+    special_system_set(ctx->special, SPECIAL_KILLER, 1);
+    env.killer = 1;
+    env.frame = 1;
+    ball_system_update(ctx->ball, &env);
+    read_ball(ctx, env.paddle_pos, y, held);
+    assert_memory_equal(normal, held, sizeof(normal));
+    env.paddle_pos++;
+    env.frame++;
+    ball_system_update(ctx->ball, &env);
+    read_ball(ctx, env.paddle_pos, y, red);
+    assert_true(memcmp(normal, red, sizeof(normal)) != 0);
+    special_system_set(ctx->special, SPECIAL_KILLER, 0);
+    env.killer = 0;
+    ball_system_change_mode(ctx->ball, &env, 0, BALL_WAIT);
+    read_ball(ctx, env.paddle_pos, y, held);
+    assert_memory_equal(red, held, sizeof(red));
 }
 
 static void test_explosions(void **state)
@@ -368,6 +412,7 @@ int main(void)
 {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test_setup_teardown(test_ball, setup, teardown),
+        cmocka_unit_test_setup_teardown(test_stationary_ball, setup, teardown),
         cmocka_unit_test_setup_teardown(test_explosions, setup, teardown),
         cmocka_unit_test_setup_teardown(test_paddle, setup, teardown),
         cmocka_unit_test_setup_teardown(test_tink, setup, teardown),

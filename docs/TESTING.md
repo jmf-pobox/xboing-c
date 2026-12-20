@@ -199,7 +199,7 @@ sprite changes, font changes, layout adjustments, dialogue overlays.
 
 #### Gameplay: compare original X11 and SDL rendering
 
-`ctest --test-dir build -R test_gameplay_pixels -V` runs nine cases,
+`ctest --test-dir build -R test_gameplay_pixels -V` runs ten cases,
 including 33 exact RGB comparisons. It uses a software texture at logical
 resolution, independent of window scaling. `make check` runs it with the
 debug, sanitizer and Debian packaging suites.
@@ -212,7 +212,8 @@ Review changes under `tests/golden/original/gameplay/` before committing.
 
 The gameplay fixtures need precise events between screen transitions.
 `scripts/capture_gameplay.sh` builds `HEAD:original` in a temporary
-directory, renames its entry point and links `tools/capture_gameplay.c`.
+directory and renames its entry point. `make golden-gameplay` links
+`tools/capture_gameplay.c` via CMake and runs it under Xvfb.
 The driver runs the original update and draw routines on a mapped X11
 window. `XGetImage` reads the play window synchronously at the indicated
 ticks and ImageMagick converts the RGB data to PNG. Both renderers use
