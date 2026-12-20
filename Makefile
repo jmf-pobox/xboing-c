@@ -28,7 +28,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
 .PHONY: help all build configure rebuild test run \
         asan asan-build asan-test \
         clean distclean \
-        install uninstall deb deb-lint apt-test dogfood bottle \
+        install uninstall deb deb-lint apt-test lts-deb lts-check dogfood bottle \
         lint format format-check docs-gen docs-pdf \
         cppcheck cppcheck-src cppcheck-tests \
         tidy check ci script-paths \
@@ -140,6 +140,13 @@ deb: ## Build a Debian package via dpkg-buildpackage (.deb lands in ../).
 	# Runs only on successful builds — make stops on the first failing
 	# line, so a failed build leaves obj-*/ in place for debugging.
 	rm -rf $(DPKG_INTERMEDIATES)
+
+lts-deb: ## Build the release .deb against Ubuntu 22.04 in Docker.
+	docker buildx build --platform linux/amd64 --file packaging/apt/Dockerfile \
+	    --output type=local,dest=.tmp/lts .
+
+lts-check: lts-deb ## Verify one release package on all supported APT platforms.
+	name=$$(bash packaging/apt/deb-name.sh) && bash packaging/apt/test-platforms.sh ".tmp/lts/$$name"
 
 apt-test: ## Verify the built amd64 package upgrades through APT with a disposable key.
 	name=$$(bash packaging/apt/deb-name.sh) && bash packaging/apt/test.sh "../$$name"
@@ -465,7 +472,7 @@ check: ## Run all local CI checks before pushing.
 	$(MAKE) test
 	$(MAKE) asan-test
 	$(MAKE) deb-lint
-	if test "$$(dpkg --print-architecture)" = amd64; then $(MAKE) apt-test; fi
+	if test "$$(dpkg --print-architecture)" = amd64; then $(MAKE) apt-test lts-check; fi
 	echo
 	echo "All checks passed."
 

@@ -48,6 +48,7 @@
 #include "sdl2_input.h"
 #include "sdl2_renderer.h"
 #include "sdl2_state.h"
+#include "test_mouse_grab.h"
 
 /* =========================================================================
  * Writable argv buffer
@@ -600,7 +601,7 @@ static void test_grab_flag_applied(void **vstate)
     assert_non_null(ctx);
     /* Capture, destroy, then assert — so a failing assert still frees the
      * context (cmocka longjmps out of the test on failure). */
-    bool grabbed = sdl2_renderer_is_mouse_grabbed(ctx->renderer);
+    bool grabbed = wait_for_mouse_grab(ctx->renderer);
     game_destroy(ctx);
     assert_true(grabbed);
 }

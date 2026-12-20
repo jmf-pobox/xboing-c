@@ -3,8 +3,7 @@
  *
  * Bead xboing-oaa.1: SDL2 window and renderer creation.
  *
- * Uses SDL_VIDEODRIVER=dummy (set in CMakeLists.txt test properties)
- * so tests run in CI without a real display.
+ * CTest selects a dummy or virtual display for headless testing.
  */
 
 #include <setjmp.h>
@@ -15,6 +14,7 @@
 #include <cmocka.h>
 
 #include "sdl2_renderer.h"
+#include "test_mouse_grab.h"
 
 /* =========================================================================
  * Group 1: Configuration defaults
@@ -229,8 +229,7 @@ static void test_minimize_no_crash_no_fullscreen_change(void **state)
  * Group 5b: Mouse grab (-grab)
  * ========================================================================= */
 
-/* Not grabbed by default; set true confines, set false releases.
- * SDL's dummy video driver tracks the grab flag, so this runs headless. */
+/* Not grabbed by default; set true confines, set false releases. */
 static void test_mouse_grab_set_and_release(void **state)
 {
     (void)state;
@@ -241,7 +240,7 @@ static void test_mouse_grab_set_and_release(void **state)
     assert_false(sdl2_renderer_is_mouse_grabbed(ctx));
 
     sdl2_renderer_set_mouse_grab(ctx, true);
-    assert_true(sdl2_renderer_is_mouse_grabbed(ctx));
+    assert_true(wait_for_mouse_grab(ctx));
 
     sdl2_renderer_set_mouse_grab(ctx, false);
     assert_false(sdl2_renderer_is_mouse_grabbed(ctx));

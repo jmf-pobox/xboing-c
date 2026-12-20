@@ -1,3 +1,11 @@
+xboing (2.5.2-1) unstable; urgency=medium
+
+  * Support Ubuntu 22.04, 24.04 and 26.04 LTS and Debian 13 with one
+    amd64 package built against Ubuntu 22.04 libraries.
+  * Build Homebrew bottles for Apple Silicon macOS 15, 26 and 27.
+
+ -- J Freeman <jmf@pobox.com>  Sat, 19 Dec 2026 18:25:57 -0800
+
 xboing (2.5.1-1) unstable; urgency=medium
 
   * Reduce frame delays when other applications are using the CPU.
