@@ -22,6 +22,7 @@
 /* CMocka must come after setjmp.h */
 #include <cmocka.h>
 
+#include "io_fixture.h"
 #include "level_system.h"
 
 /* =========================================================================
@@ -546,6 +547,27 @@ static void test_background_many_cycles(void **state)
  * Group 6: Error handling
  * ========================================================================= */
 
+static void test_long_title(void **state)
+{
+    (void)state;
+    FILE *fp = fopen(tmp_path, "w");
+    assert_non_null(fp);
+    for (int i = 0; i < LEVEL_TITLE_MAX + 10; ++i)
+        fputc('A', fp);
+    fputs("\n120\n", fp);
+    for (int i = 0; i < LEVEL_GRID_ROWS; ++i)
+        fputs("         \n", fp);
+    assert_int_equal(fclose(fp), 0);
+
+    stub_state_t s;
+    level_system_t *ctx = create_test_ctx(&s);
+    assert_int_equal(level_system_load_file(ctx, tmp_path), LEVEL_SYS_OK);
+    assert_int_equal(strlen(level_system_get_title(ctx)), LEVEL_TITLE_MAX - 1);
+    assert_int_equal(level_system_get_title(ctx)[LEVEL_TITLE_MAX - 2], 'A');
+    assert_int_equal(level_system_get_time_bonus(ctx), 120);
+    level_system_destroy(ctx);
+}
+
 static void test_load_missing_file(void **state)
 {
     (void)state;
@@ -614,6 +636,7 @@ int main(void)
         cmocka_unit_test(test_load_level03_mixed),
         cmocka_unit_test(test_load_level80_boundary),
         cmocka_unit_test(test_load_no_callback_safe),
+        cmocka_unit_test_setup_teardown(test_long_title, setup_tmpfile, teardown_tmpfile),
 
         /* Group 5: Background cycling */
         cmocka_unit_test(test_background_initial),

@@ -1,0 +1,3 @@
+# Copy to .envrc or add these lines to an existing private .envrc.
+watch_file flake.lock
+use flake

@@ -11,6 +11,8 @@
 
 BUILD_DIR      ?= build
 ASAN_BUILD_DIR ?= build-asan
+COVERAGE_DIR   ?= build-coverage
+COVERAGE_OPT   ?= -O0
 JOBS           ?= $(shell nproc 2>/dev/null || echo 4)
 PREFIX         ?= /usr/local
 
@@ -31,7 +33,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
         install uninstall deb deb-lint apt-test lts-deb lts-check dogfood bottle \
         lint format format-check docs-gen docs-pdf \
         cppcheck cppcheck-src cppcheck-tests \
-        tidy check ci script-paths \
+        tidy quality dev-check check ci script-paths coverage-test nix-check \
         audio-literals audio-literals-check sonar-scope sonar-coverage formula-coverage \
         golden-screen golden-all golden-bonus golden-bonus-all \
         modern-screen modern-bonus modern-bonus-all bonus-fixtures \
@@ -80,19 +82,18 @@ run: build ## Build and run the game.
 run-original: ## Run the preserved 1996 Xlib binary (./original/xboing) with -usedefcmap so it works against a TrueColor X / XWayland server (the 1996 build crashes with BadMatch otherwise).
 	./original/xboing -usedefcmap
 
-coverage: ## Build with --coverage, run ctest, print line/function/branch summary via gcovr.
-	cmake -B build-coverage -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="--coverage -O0 -g" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
-	cmake --build build-coverage -j$(JOBS)
-	ctest --test-dir build-coverage --output-on-failure
-	gcovr --root . --filter 'src/' --filter 'include/' --exclude 'tests/' --print-summary
+coverage-test:
+	cmake -B $(COVERAGE_DIR) -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="--coverage $(COVERAGE_OPT) -g" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+	cmake --build $(COVERAGE_DIR) -j$(JOBS)
+	ctest --test-dir $(COVERAGE_DIR) --output-on-failure
 
-coverage-html: ## coverage + browseable HTML report under build-coverage/html/.
-	cmake -B build-coverage -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="--coverage -O0 -g" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
-	cmake --build build-coverage -j$(JOBS)
-	ctest --test-dir build-coverage --output-on-failure
-	mkdir -p build-coverage/html
-	gcovr --root . --filter 'src/' --filter 'include/' --exclude 'tests/' --html-details build-coverage/html/index.html
-	@echo "Open build-coverage/html/index.html"
+coverage: coverage-test ## Print line/function/branch summary via gcovr.
+	gcovr --root . --filter 'src/' --filter 'include/' --exclude 'tests/' --print-summary $(COVERAGE_DIR)
+
+coverage-html: coverage-test ## Generate a browsable HTML coverage report.
+	mkdir -p $(COVERAGE_DIR)/html
+	gcovr --root . --filter 'src/' --filter 'include/' --exclude 'tests/' --html-details $(COVERAGE_DIR)/html/index.html $(COVERAGE_DIR)
+	@echo "Open $(COVERAGE_DIR)/html/index.html"
 
 # --- Sanitizer build (ASan + UBSan) ----------------------------------------
 
@@ -106,6 +107,7 @@ asan-build: $(ASAN_BUILD_DIR)/CMakeCache.txt
 	cmake --build $(ASAN_BUILD_DIR) -j$(JOBS)
 
 asan-test: asan-build ## Run ctest under ASan + UBSan.
+	if test -n "$$XBOING_SDL3_LIB"; then export LD_LIBRARY_PATH="$$XBOING_SDL3_LIB"; fi; \
 	ctest --test-dir $(ASAN_BUILD_DIR) --output-on-failure
 
 # --- Install / packaging ---------------------------------------------------
@@ -133,6 +135,7 @@ DEB_PATH := $(shell printf '%s' "$$PATH" | tr ':' '\n' \
 DEB_PATH := $(if $(DEB_PATH),$(DEB_PATH),/usr/local/bin:/usr/bin:/bin)
 
 deb: ## Build a Debian package via dpkg-buildpackage (.deb lands in ../).
+	@test -z "$$XBOING_NIX_SHELL" || { echo 'Build Debian packages outside the XBoing Nix shell or use make lts-deb.' >&2; exit 1; }
 	PATH="$(DEB_PATH)" dpkg-buildpackage -us -uc -b
 	echo
 	name=$$(bash packaging/apt/deb-name.sh) && test -f "../$$name" && echo "Built: ../$$name"
@@ -386,7 +389,7 @@ clean: ## Remove the debug build dir.
 	rm -rf $(BUILD_DIR)
 
 distclean: ## Remove all build artifacts (debug, asan, debian, in-source pollution).
-	rm -rf $(BUILD_DIR) $(ASAN_BUILD_DIR) build-install build-coverage
+	rm -rf $(BUILD_DIR) $(ASAN_BUILD_DIR) build-install $(COVERAGE_DIR)
 	rm -rf $(DPKG_INTERMEDIATES)
 	rm -rf CMakeCache.txt CMakeFiles cmake_install.cmake
 
@@ -462,31 +465,38 @@ audio-literals-check: ## Verify k_known_literals[] in tests matches source call 
 formula-coverage: ## Verify runtime dependencies using Homebrew's Ruby interpreter (requires brew).
 	brew ruby tests/test_formula.rb
 
-sonar-coverage: ## Build coverage reports for the maintained SonarQube project.
-	cmake -B build-coverage -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="--coverage -O0 -g" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
-	cmake --build build-coverage -j$(JOBS)
-	ctest --test-dir build-coverage --output-on-failure
-	gcovr --root . --sonarqube build-coverage/sonar-c.xml build-coverage
-	python3 -B -m coverage run --branch --data-file=build-coverage/.coverage -m unittest discover -s tests -p 'test_*.py'
-	python3 -m coverage xml --data-file=build-coverage/.coverage -o build-coverage/sonar-python.xml
+sonar-coverage: coverage-test ## Build coverage reports for the maintained SonarQube project.
+	gcovr --root . --sonarqube $(COVERAGE_DIR)/sonar-c.xml $(COVERAGE_DIR)
+	python3 -B -m coverage run --branch --data-file=$(COVERAGE_DIR)/.coverage -m unittest discover -s tests -p 'test_*.py'
+	python3 -m coverage xml --data-file=$(COVERAGE_DIR)/.coverage -o $(COVERAGE_DIR)/sonar-python.xml
 
 sonar-scope: ## Check the maintained and archived SonarQube scan boundaries offline.
 	python3 tests/test_sonar_scope.py
 
-check: ## Run all local CI checks before pushing.
+quality: ## Run formatting, static analysis, lint and developer tool checks.
 	$(MAKE) sonar-scope
-	if command -v brew >/dev/null 2>&1; then \
-		HOMEBREW_NO_AUTO_UPDATE=1 $(MAKE) formula-coverage; \
-	else \
-		echo "Homebrew unavailable: macOS CI will check the formula."; \
-	fi
 	$(MAKE) format-check
 	$(MAKE) cppcheck
 	$(MAKE) lint
 	$(MAKE) audio-literals-check
 	$(MAKE) script-paths
+
+dev-check: quality ## Check source quality, debug tests and sanitizers.
 	$(MAKE) test
 	$(MAKE) asan-test
+
+nix-check: ## Evaluate all platforms, run sandboxed tests and exercise the development shell.
+	nix flake check --no-write-lock-file --no-build --all-systems
+	nix flake check --no-write-lock-file -L --cores 4
+	nix run .\#verify
+
+check: dev-check ## Run all local CI checks before pushing outside the development shell.
+	if command -v brew >/dev/null 2>&1; then \
+		HOMEBREW_NO_AUTO_UPDATE=1 $(MAKE) formula-coverage; \
+	else \
+		echo "Homebrew unavailable: macOS CI will check the formula."; \
+	fi
+	$(MAKE) nix-check
 	$(MAKE) deb-lint
 	if test "$$(dpkg --print-architecture)" = amd64; then $(MAKE) apt-test lts-check; fi
 	echo
