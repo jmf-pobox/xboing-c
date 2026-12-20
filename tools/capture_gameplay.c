@@ -22,7 +22,9 @@ static Display *display;
 
 static void capture(const char *name, int index, int x, int y, int w, int h)
 {
-    XImage *image = XGetImage(display, playWindow, x, y, w, h, AllPlanes, ZPixmap);
+    assert(w > 0 && h > 0);
+    XImage *image = XGetImage(display, playWindow, x, y, (unsigned)w, (unsigned)h, AllPlanes,
+                              ZPixmap);
     assert(image && image->red_mask == 0xff0000 && image->green_mask == 0xff00 &&
            image->blue_mask == 0xff);
     char path[80];
@@ -38,7 +40,11 @@ static void capture(const char *name, int index, int x, int y, int w, int h)
             fputc((rgb >> 8) & 255, out);
             fputc(rgb & 255, out);
         }
-    assert(fclose(out) == 0);
+    if (ferror(out) || fclose(out) != 0)
+    {
+        perror(path);
+        exit(EXIT_FAILURE);
+    }
     XDestroyImage(image);
 }
 

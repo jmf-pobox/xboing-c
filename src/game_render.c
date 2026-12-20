@@ -1370,7 +1370,7 @@ static void game_render_dialogue(const game_ctx_t *ctx)
     }
 }
 
-void game_render_frame(const game_ctx_t *ctx)
+void game_render_draw_frame(const game_ctx_t *ctx)
 {
     sdl2_renderer_clear(ctx->renderer);
 
@@ -1533,8 +1533,10 @@ void game_render_frame(const game_ctx_t *ctx)
         if (effective == SDL2ST_INTRO || effective == SDL2ST_KEYS)
             game_render_deveyes(ctx);
     }
+}
 
-    /* Texture targets are read back by the caller. Only present a window. */
-    if (!SDL_GetRenderTarget(sdl2_renderer_get(ctx->renderer)))
-        sdl2_renderer_present(ctx->renderer);
+void game_render_frame(const game_ctx_t *ctx)
+{
+    game_render_draw_frame(ctx);
+    sdl2_renderer_present(ctx->renderer);
 }

@@ -12,7 +12,9 @@ ln -s "$root/levels" "$work/levels"
 cd "$work/original"
 make -j4 >/dev/null
 objcopy --redefine-sym main=xboing_main main.o
-cc -Iinclude "$root/tools/capture_gameplay.c" ./*.o -lXpm -lX11 -lm -o capture
+cc -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wdouble-promotion -Wformat=2 \
+    -Wnull-dereference -Wuninitialized -Wstrict-prototypes -Wold-style-definition \
+    -Werror -Iinclude "$root/tools/capture_gameplay.c" ./*.o -lXpm -lX11 -lm -o capture
 HOME="$work" xvfb-run -a -s '-screen 0 1280x1024x24' ./capture
 out="$root/tests/golden/original/gameplay"
 mkdir -p "$out"

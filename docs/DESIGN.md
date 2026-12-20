@@ -4724,3 +4724,29 @@ so changes to GitHub's default image cannot silently raise the minimum.
 and retirement. When Ubuntu 22.04 leaves standard maintenance in May 2027,
 move the build to 24.04 and repeat the installation checks. The native
 developer build remains available independently of Docker.
+
+## ADR-079: Move gameplay drawing inside the SDL window during explosions
+
+**Date:** 2026-12-20
+
+**Context.** `original/sfx.c:277-316` moves an X11 child window every
+five ticks. SDL draws the playfield and status panels into one window.
+Moving the desktop window would also move the score and controls.
+
+**Decision.** `src/game_render.c` uses the position calculated by
+`src/sfx_system.c` for the playfield background, clipping, border and
+objects. The HUD, editor and attract screens keep their fixed origins.
+The SDL renderer redraws each frame, so no X11 backing store is needed.
+`src/game_callbacks.c` starts the 70-tick effect on bomb completion
+(`original/blocks.c:1571`). The level skip keeps its 140-tick wave
+(`original/blocks.c:2460`). Overlapping shakes keep the later deadline.
+
+`original/blocks.c:1001-1054` marks a block with dynamite for a later
+hit. The SDL game already clears the selected color immediately in
+`src/game_rules.c`. To give that action visible feedback without changing
+the rules or adding a sound, shake for 70 ticks only if it clears blocks.
+
+**Consequences.** Pause preserves the offset. New games, level changes,
+editor play-tests and restored saves discard transient effects. The same
+frame drawing code supports pixel readback before presentation in
+`tests/test_gameplay_pixels.c`.

@@ -216,6 +216,8 @@ static void eye_impact(game_ctx_t *ctx, int bullet)
         gun_system_env_t env = game_callbacks_gun_env(ctx);
         env.paddle_pos = eye.x;
         assert_true(gun_system_shoot(ctx->gun, &env));
+        assert_sound(ctx, "shotgun");
+        sdl2_audio_log_clear(ctx->audio);
         for (env.frame = 1; env.frame <= 240 && gun_system_get_active_bullet_count(ctx->gun);
              env.frame++)
             gun_system_update(ctx->gun, &env);
@@ -230,13 +232,15 @@ static void eye_impact(game_ctx_t *ctx, int bullet)
         game_rules_check_ball_eyedude(ctx);
     }
     assert_int_equal(eyedude_system_get_state(ctx->eyedude), EYEDUDE_STATE_DIE);
-    sdl2_audio_log_clear(ctx->audio);
+    assert_int_equal(score_system_get(ctx->score), 0);
     eyedude_system_update(ctx->eyedude, 1, GAME_PLAY_WIDTH);
     assert_int_equal(eyedude_system_get_state(ctx->eyedude), EYEDUDE_STATE_NONE);
+    assert_int_equal(score_system_get(ctx->score), EYEDUDE_HIT_BONUS);
     clear(ctx);
     game_render_eyedude(ctx);
     compare(ctx, name, 1, 88, 0, 32, 32);
     assert_string_equal(message_system_get_text(ctx->message), "- Eye Dude Bonus 10000 -");
+    assert_sound(ctx, "supbons");
     message_system_set(ctx->message, "next", 0, 1);
     eyedude_system_update(ctx->eyedude, 2, GAME_PLAY_WIDTH);
     assert_string_equal(message_system_get_text(ctx->message), "next");
@@ -261,7 +265,7 @@ static int fixed_random(void)
 
 static void read_frame(const game_ctx_t *ctx, Uint32 *pixels)
 {
-    game_render_frame(ctx);
+    game_render_draw_frame(ctx);
     assert_int_equal(SDL_RenderReadPixels(sdl2_renderer_get(ctx->renderer), NULL,
                                           SDL_PIXELFORMAT_ARGB8888, pixels,
                                           SDL2R_LOGICAL_WIDTH * 4),
