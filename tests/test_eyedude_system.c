@@ -407,6 +407,10 @@ static void test_die_awards_bonus(void **state)
     assert_int_equal(g_score_added, EYEDUDE_HIT_BONUS);
     assert_int_equal(g_message_count, 1);
     assert_string_equal(g_last_sound, "supbons");
+    eyedude_system_update(ctx, 2, 495);
+    assert_int_equal(g_message_count, 1);
+    assert_int_equal(g_score_added, EYEDUDE_HIT_BONUS);
+    assert_int_equal(g_sound_count, 2); /* hithere on spawn, supbons on impact */
 
     eyedude_system_destroy(ctx);
 }

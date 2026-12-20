@@ -231,14 +231,22 @@ static void try_spawn_bonus(game_ctx_t *ctx, int frame)
         static const int dyn_types[] = {YELLOW_BLK, BLUE_BLK,    RED_BLK,  PURPLE_BLK,
                                         TAN_BLK,    COUNTER_BLK, GREEN_BLK};
         int target = dyn_types[rand() % 7];
+        int cleared = 0;
         for (int r = 0; r < MAX_ROW; r++)
         {
             for (int c = 0; c < MAX_COL; c++)
             {
                 if (block_system_get_type(ctx->block, r, c) == target)
+                {
                     block_system_clear(ctx->block, r, c);
+                    cleared++;
+                }
             }
         }
+        /* ADR-079: original/blocks.c:1001 marks dynamite for a later hit.
+         * SDL clears immediately, so shake only when that clear has an effect. */
+        if (cleared > 0)
+            sfx_system_start_shake(ctx->sfx, frame, SFX_SHAKE_DURATION);
         /* SetExplodeAllType (original/blocks.c:1001-1113) is silent at
          * dynamite spawn — bomb@50 plays only for a real BOMB_BLK hit,
          * via PlaySoundForBlock (original/blocks.c:771-772). */
@@ -304,6 +312,7 @@ void game_rules_next_level(game_ctx_t *ctx)
     }
 
     /* Clear state for new level */
+    sfx_system_set_mode(ctx->sfx, SFX_MODE_NONE);
     block_system_clear_all(ctx->block);
     ball_system_clear_all(ctx->ball);
     gun_system_clear(ctx->gun);
@@ -510,11 +519,7 @@ void game_rules_skip_level(game_ctx_t *ctx, int frame)
 
     /* Screen shake during the explosion wave -- original/blocks.c:
      * 2460-2461 (SetSfxEndFrame(frame+140); changeSfxMode(SFX_SHAKE)). */
-    if (ctx->sfx)
-    {
-        sfx_system_set_mode(ctx->sfx, SFX_MODE_SHAKE);
-        sfx_system_set_end_frame(ctx->sfx, frame + 140);
-    }
+    sfx_system_start_shake(ctx->sfx, frame, 140);
 
     /* Using the cheat disqualifies this session from every high-score
      * board, personal and global (ADR-073) — a deliberate deviation

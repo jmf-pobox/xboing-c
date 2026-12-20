@@ -150,6 +150,12 @@ static void test_demo_finishes_at_end(void **state)
     demo_sound_t snd = demo_system_get_sound(ctx);
     assert_non_null(snd.name);
     assert_string_equal(snd.name, "whizzo");
+    assert_string_equal(demo_system_get_sound(ctx).name, "whizzo");
+    assert_int_equal(snd.volume, 50);
+    demo_system_update(ctx, 5004);
+    assert_null(demo_system_get_sound(ctx).name);
+    assert_int_equal(demo_system_get_sound(ctx).volume, 0);
+    assert_int_equal(g_finished_demo, 1);
     demo_system_destroy(ctx);
 }
 
@@ -194,6 +200,12 @@ static void test_preview_finishes_after_wait(void **state)
 
     demo_system_update(ctx, 5002);
     assert_int_equal(demo_system_is_finished(ctx), 1);
+    assert_int_equal(g_finished_preview, 1);
+    assert_string_equal(demo_system_get_sound(ctx).name, "whizzo");
+    assert_int_equal(demo_system_get_sound(ctx).volume, 50);
+    demo_system_update(ctx, 5003);
+    assert_null(demo_system_get_sound(ctx).name);
+    assert_int_equal(demo_system_get_sound(ctx).volume, 0);
     assert_int_equal(g_finished_preview, 1);
     demo_system_destroy(ctx);
 }

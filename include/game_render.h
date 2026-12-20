@@ -12,6 +12,9 @@
 /* Render the complete game frame (background + playfield + blocks + UI). */
 void game_render_frame(const game_ctx_t *ctx);
 
+/* Draw into the current target without presenting, for frame readback. */
+void game_render_draw_frame(const game_ctx_t *ctx);
+
 /* Render the play area background. */
 void game_render_background(const game_ctx_t *ctx);
 

@@ -970,7 +970,7 @@ static void seed_ready_ball(game_ctx_t *ctx, int index, int x)
 {
     int frame = (int)sdl2_state_frame(ctx->state);
     ball_system_status_t rc =
-        ball_system_restore(ctx->ball, index, frame, 1, BALL_READY, x, 500, 3, -3, BALL_NONE);
+        ball_system_restore(ctx->ball, index, frame, 1, BALL_READY, x, 500, 3, -3, BALL_NONE, 0);
     assert_int_equal(rc, BALL_SYS_OK);
 }
 

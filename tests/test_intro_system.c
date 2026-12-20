@@ -140,6 +140,12 @@ static void test_intro_finishes_at_end_frame(void **state)
     intro_system_update(ctx, INTRO_END_FRAME_OFFSET + 1);
     assert_int_equal(intro_system_is_finished(ctx), 1);
     assert_int_equal(g_finished_intro, 1);
+    assert_string_equal(intro_system_get_sound(ctx).name, "whoosh");
+    assert_int_equal(intro_system_get_sound(ctx).volume, 50);
+    intro_system_update(ctx, INTRO_END_FRAME_OFFSET + 2);
+    assert_null(intro_system_get_sound(ctx).name);
+    assert_int_equal(intro_system_get_sound(ctx).volume, 0);
+    assert_int_equal(g_finished_intro, 1);
     intro_system_destroy(ctx);
 }
 
@@ -190,6 +196,12 @@ static void test_instruct_finishes_with_shark_sound(void **state)
     intro_sound_t snd = intro_system_get_sound(ctx);
     assert_non_null(snd.name);
     assert_string_equal(snd.name, "shark");
+    assert_string_equal(intro_system_get_sound(ctx).name, "shark");
+    assert_int_equal(snd.volume, 50);
+    intro_system_update(ctx, INSTRUCT_END_FRAME_OFFSET + 2);
+    assert_null(intro_system_get_sound(ctx).name);
+    assert_int_equal(intro_system_get_sound(ctx).volume, 0);
+    assert_int_equal(g_finished_instruct, 1);
     intro_system_destroy(ctx);
 }
 

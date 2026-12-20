@@ -139,6 +139,7 @@ typedef struct
     int from_y;            /* Ball center y before last movement */
     int ticks_since_move;  /* Ticks elapsed since last position change */
     int slide;             /* Animation frame index */
+    int killer;            /* Killer sprite at the last movement */
     enum BallStates state; /* Current ball state */
 } ball_system_render_info_t;
 
@@ -301,7 +302,7 @@ enum BallStates ball_system_get_wait_mode(const ball_system_t *ctx, int index);
  */
 ball_system_status_t ball_system_restore(ball_system_t *ctx, int index, int current_frame,
                                          int active, enum BallStates state, int x, int y, int dx,
-                                         int dy, enum BallStates wait_mode);
+                                         int dy, enum BallStates wait_mode, int killer);
 
 /* =========================================================================
  * Utility

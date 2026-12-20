@@ -23,6 +23,7 @@
 #include "paths.h"
 #include "score_system.h"
 #include "sdl2_state.h"
+#include "sfx_system.h"
 #include "special_system.h"
 
 /* =========================================================================
@@ -309,6 +310,8 @@ void savegame_system_restore(game_ctx_t *ctx, const savegame_data_t *info,
      * setgid-games write — save files have no integrity protection, so
      * a local user could otherwise edit theirs to forge a shared score. */
     ctx->savegame_restored_session = true;
+    /* A transient shake belongs to the board being replaced. */
+    sfx_system_set_mode(ctx->sfx, SFX_MODE_NONE);
 
     /* --- Player / meta --------------------------------------------------- */
     score_system_set(ctx->score, info->score);
@@ -373,7 +376,8 @@ void savegame_system_restore(game_ctx_t *ctx, const savegame_data_t *info,
             continue;
         }
         (void)ball_system_restore(ctx->ball, i, frame, b->active, (enum BallStates)b->state, b->x,
-                                  b->y, b->dx, b->dy, (enum BallStates)b->wait_mode);
+                                  b->y, b->dx, b->dy, (enum BallStates)b->wait_mode,
+                                  info->specials.killer);
     }
 
     /* --- Level grid (optional) ------------------------------------------- */

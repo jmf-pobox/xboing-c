@@ -20,6 +20,7 @@
  * ========================================================================= */
 
 #define SFX_SHAKE_DELAY 5      /* Minimum frame interval between shake moves */
+#define SFX_SHAKE_DURATION 70  /* original/blocks.c:1571 */
 #define SFX_NUM_SCAT 10        /* Scatter grid dimension (10x10 tiles) */
 #define SFX_FADE_STRIDE 12     /* Pixel stride for fade grid lines */
 #define SFX_FADE_STEPS 13      /* Total frames for fade effect (0..12) */
@@ -190,6 +191,9 @@ sfx_mode_t sfx_system_get_mode(const sfx_system_t *ctx);
 
 /* Set the end frame for timed effects (SHAKE, STATIC) */
 void sfx_system_set_end_frame(sfx_system_t *ctx, int end_frame);
+
+/* Start a timed shake, keeping a longer explosion wave active. */
+void sfx_system_start_shake(sfx_system_t *ctx, int frame, int duration);
 
 /* =========================================================================
  * Per-frame update

@@ -56,9 +56,9 @@
 
 ## Area 5 — Eyedude Animation (Walk + Death)
 
-**Original** (`original/eyedude.c`): walk animation has standard frame count and tick rate. Death sequence cycles death frames.
+**Original** (`original/eyedude.c:372-385`): a hit erases the walking character immediately and awards the bonus. There is no sequence of death frames.
 
-**Modern** (`src/eyedude_system.c`): matches frame counts and rates exactly.
+**Modern** (`src/eyedude_system.c`): `do_die` removes EyeDude, posts the message, awards the bonus and plays `supbons`. Ball and bullet impacts match the X11 crops in `tests/golden/original/gameplay/`.
 
 **No gap.**
 
@@ -66,9 +66,9 @@
 
 ## Area 6 — Particle Effects (Tinks)
 
-**Original** (`original/gun.c:215`): `DrawTheTink(display, window, xpos, 2)` where `window` is `playWindow`. Tinks render at y=2 within play area.
+**Original** (`original/gun.c:212,521-525`): `DrawTheTink(display, window, xpos, 2)` centers the five-pixel sprite at y=2 within the play area.
 
-**Modern** (`src/game_render.c:393`): tinks at `PLAY_AREA_Y + 2 = 62`, matching original position.
+**Modern** (`src/game_render.c`): `game_render_bullets` subtracts the half-height, placing the top edge at the playfield origin.
 
 **No gap.** Tink lifetime, position, dimensions all match.
 
@@ -192,7 +192,7 @@ xboing-c-fuz (bullet alignment) is subsumed — the bullet strip's position is d
 | TIMER_BLK time overlay | No overlay in original |
 | Score multiplier display | Specials panel only in both |
 | BLACKHIT_BLK | Dead code in original |
-| Eyedude walk/death animation | Frame counts and rates match |
+| EyeDude impact | Ball and bullet hits erase the sprite immediately |
 | Devil-eyes SFX trigger | Level-transition effect; correctly wired |
 | Bullet tink lifetime + position | Match exactly |
 | Score digit layout (30×40 / stride 32) | Match |

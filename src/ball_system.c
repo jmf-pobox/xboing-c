@@ -13,6 +13,7 @@
 #include "ball_math.h"
 #include "block_types.h"
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -23,6 +24,10 @@
 struct ball_system
 {
     BALL balls[MAX_BALLS];
+    /* MoveBall draws before advancing. Keep the pending step per ball so
+     * all interpolated frames show the same slide until the next move. */
+    bool advance_slide[MAX_BALLS];
+    bool killer_sprite[MAX_BALLS];
     int guide_pos;         /* 0-10, guide direction indicator */
     int guide_inc;         /* +1 or -1, guide animation direction */
     int last_update_frame; /* Most recent env->frame from ball_system_update */
@@ -128,6 +133,7 @@ int ball_system_add(ball_system_t *ctx, const ball_system_env_t *env, int x, int
             ball_system_clear(ctx, i);
 
             ctx->balls[i].active = 1;
+            ctx->killer_sprite[i] = env->killer != 0;
             ctx->balls[i].ballx = x;
             ctx->balls[i].bally = y;
             ctx->balls[i].oldx = x;
@@ -170,6 +176,8 @@ ball_system_status_t ball_system_clear(ball_system_t *ctx, int index)
 
     /* Matches ClearBall() in ball.c:1979-2001 exactly */
     BALL *b = &ctx->balls[index];
+    ctx->advance_slide[index] = false;
+    ctx->killer_sprite[index] = false;
     b->waitMode = BALL_NONE;
     b->waitingFrame = 0;
     b->lastPaddleHitFrame = 0;
@@ -343,6 +351,16 @@ void ball_system_do_tilt(ball_system_t *ctx, const ball_system_env_t *env, int i
  * Public API — Per-frame update
  * ========================================================================= */
 
+/* original/ball.c:405-422 draws before advancing the animation, including
+ * during Killer. Apply the pending step on the next MoveBall call. */
+static void animate_roll(ball_system_t *ctx, int i, const ball_system_env_t *env)
+{
+    if (ctx->advance_slide[i])
+        ctx->balls[i].slide = (ctx->balls[i].slide + 1) % (BALL_SLIDES - 1);
+    ctx->advance_slide[i] = (env->frame % BALL_ANIM_RATE) == 0;
+    ctx->killer_sprite[i] = env->killer != 0;
+}
+
 void ball_system_update(ball_system_t *ctx, const ball_system_env_t *env)
 {
     if (ctx == NULL || env == NULL)
@@ -391,15 +409,10 @@ void ball_system_update(ball_system_t *ctx, const ball_system_env_t *env)
                 ctx->balls[i].oldy = ctx->balls[i].bally;
                 ctx->balls[i].last_move_frame = env->frame;
 
-                /* Animate ball on paddle — legacy MoveBall() does this */
-                if ((env->frame % BALL_ANIM_RATE) == 0)
-                {
-                    ctx->balls[i].slide++;
-                }
-                if (ctx->balls[i].slide >= BALL_SLIDES - 1)
-                {
-                    ctx->balls[i].slide = 0;
-                }
+                /* original/ball.c:2055-2062 only redraws on paddle motion. */
+                if (ctx->balls[i].render_from_x != ctx->balls[i].ballx ||
+                    ctx->balls[i].render_from_y != ctx->balls[i].bally)
+                    animate_roll(ctx, i, env);
 
                 /* Auto-activate after delay */
                 if (env->frame >= ctx->balls[i].nextFrame)
@@ -467,6 +480,7 @@ static void update_a_ball(ball_system_t *ctx, const ball_system_env_t *env, int 
 
     BALL *b = &ctx->balls[i];
 
+    animate_roll(ctx, i, env);
     /* Snapshot position before movement for render interpolation */
     b->render_from_x = b->ballx;
     b->render_from_y = b->bally;
@@ -601,16 +615,6 @@ static void update_a_ball(ball_system_t *ctx, const ball_system_env_t *env, int 
 
     /* Record frame of this movement for render interpolation */
     b->last_move_frame = env->frame;
-
-    /* Ball animation slide — replaces MoveBall() animation, ball.c:417-422 */
-    if ((env->frame % BALL_ANIM_RATE) == 0)
-    {
-        b->slide++;
-    }
-    if (b->slide == BALL_SLIDES - 1)
-    {
-        b->slide = 0;
-    }
 
     /* ---- Block collision ray-march (ball.c:1209-1312) ---- */
     if (b->ballState != BALL_DIE && env->col_width > 0 && env->row_height > 0)
@@ -906,6 +910,7 @@ static void animate_ball_create(ball_system_t *ctx, const ball_system_env_t *env
             b->last_move_frame = env->frame;
 
             /* Transition to BALL_READY */
+            animate_roll(ctx, i, env);
             b->ballState = BALL_READY;
             b->nextFrame = env->frame + BALL_AUTO_ACTIVE_DELAY;
         }
@@ -1267,6 +1272,7 @@ ball_system_status_t ball_system_get_render_info(const ball_system_t *ctx, int i
         info->ticks_since_move = ticks > 0 ? ticks : 0;
     }
     info->slide = b->slide;
+    info->killer = ctx->killer_sprite[index];
     info->state = b->ballState;
 
     return BALL_SYS_OK;
@@ -1312,7 +1318,7 @@ enum BallStates ball_system_get_wait_mode(const ball_system_t *ctx, int index)
 
 ball_system_status_t ball_system_restore(ball_system_t *ctx, int index, int current_frame,
                                          int active, enum BallStates state, int x, int y, int dx,
-                                         int dy, enum BallStates wait_mode)
+                                         int dy, enum BallStates wait_mode, int killer)
 {
     if (ctx == NULL)
     {
@@ -1330,6 +1336,8 @@ ball_system_status_t ball_system_restore(ball_system_t *ctx, int index, int curr
     enum BallStates restored_state = (state == BALL_CREATE) ? BALL_READY : state;
 
     b->active = active;
+    ctx->advance_slide[index] = false;
+    ctx->killer_sprite[index] = killer != 0;
     b->ballState = restored_state;
     b->waitMode = wait_mode;
     b->ballx = x;

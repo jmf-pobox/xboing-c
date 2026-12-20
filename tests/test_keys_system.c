@@ -139,6 +139,12 @@ static void test_game_finishes_at_end(void **state)
     keys_sound_t snd = keys_system_get_sound(ctx);
     assert_non_null(snd.name);
     assert_string_equal(snd.name, "boing");
+    assert_string_equal(keys_system_get_sound(ctx).name, "boing");
+    assert_int_equal(snd.volume, 50);
+    keys_system_update(ctx, 4003);
+    assert_null(keys_system_get_sound(ctx).name);
+    assert_int_equal(keys_system_get_sound(ctx).volume, 0);
+    assert_int_equal(g_finished_game, 1);
     keys_system_destroy(ctx);
 }
 
@@ -173,6 +179,12 @@ static void test_editor_finishes_with_warp(void **state)
     keys_sound_t snd = keys_system_get_sound(ctx);
     assert_non_null(snd.name);
     assert_string_equal(snd.name, "warp");
+    assert_string_equal(keys_system_get_sound(ctx).name, "warp");
+    assert_int_equal(snd.volume, 50);
+    keys_system_update(ctx, 4003);
+    assert_null(keys_system_get_sound(ctx).name);
+    assert_int_equal(keys_system_get_sound(ctx).volume, 0);
+    assert_int_equal(g_finished_editor, 1);
     keys_system_destroy(ctx);
 }
 

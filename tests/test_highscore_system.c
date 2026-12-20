@@ -148,6 +148,12 @@ static void test_finishes_at_end(void **state)
     highscore_sound_t snd = highscore_system_get_sound(ctx);
     assert_non_null(snd.name);
     assert_string_equal(snd.name, "gate");
+    assert_string_equal(highscore_system_get_sound(ctx).name, "gate");
+    assert_int_equal(snd.volume, 50);
+    highscore_system_update(ctx, 4003);
+    assert_null(highscore_system_get_sound(ctx).name);
+    assert_int_equal(highscore_system_get_sound(ctx).volume, 0);
+    assert_int_equal(g_finished, 1);
     highscore_system_destroy(ctx);
 }
 

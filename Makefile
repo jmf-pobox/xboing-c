@@ -35,7 +35,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
         audio-literals audio-literals-check sonar-scope sonar-coverage formula-coverage \
         golden-screen golden-all golden-bonus golden-bonus-all \
         modern-screen modern-bonus modern-bonus-all bonus-fixtures \
-        original-build capture-original visual-check visual-check-setup
+        original-build capture-original golden-gameplay gameplay-pixels visual-check visual-check-setup
 
 # --- Default ---------------------------------------------------------------
 
@@ -263,6 +263,22 @@ original-build: ## Build the legacy 1996 Xlib binary in original/ (used for visu
 
 capture-original: original-build ## Capture visual-fidelity reference PNGs from original/xboing under Xvfb (one-time; commits to tests/golden/original/).
 	scripts/capture_original.sh tests/golden/original/
+
+golden-gameplay: ## Regenerate gameplay reference PNGs from the archived X11 game on Linux.
+	mkdir -p .tmp
+	set -eu; work=$$(mktemp -d "$(CURDIR)/.tmp/gameplay.XXXXXXXX"); \
+	trap 'rm -rf -- "$$work"' EXIT; \
+	bash scripts/capture_gameplay.sh "$$work"; \
+	cmake -S . -B "$$work/build" -DBUILD_TESTING=OFF -DXBOING_REFERENCE_DIR="$$work/original"; \
+	cmake --build "$$work/build" --target capture_gameplay; \
+	cd "$$work/original"; \
+	HOME="$$work" xvfb-run -a -s '-screen 0 1280x1024x24' "$$work/build/capture_gameplay"; \
+	out="$(CURDIR)/tests/golden/original/gameplay"; mkdir -p "$$out"; \
+	for f in *.ppm; do convert "$$f" -strip "PNG24:$$out/$${f%.ppm}.png"; done
+
+gameplay-pixels: configure ## Compare SDL gameplay under Xvfb against the original pixel captures.
+	cmake -S . -B $(BUILD_DIR)
+	cmake --build $(BUILD_DIR) --target gameplay-pixels -j$(JOBS)
 
 visual-check-setup: ## Set up the managed venv and Python deps for `make visual-check`.
 	@if [ ! -x ~/.local/bin/uv ]; then \

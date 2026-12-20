@@ -215,6 +215,24 @@ static void test_shake_expiry(void **state)
     sfx_system_destroy(ctx);
 }
 
+static void test_overlapping_shakes(void **state)
+{
+    (void)state;
+    set_rand_seq(0);
+    sfx_system_t *ctx = sfx_system_create(NULL, NULL, test_rand);
+    assert_non_null(ctx);
+    sfx_system_start_shake(ctx, 0, 140);
+    sfx_system_update(ctx, 5);
+    sfx_system_start_shake(ctx, 10, 70);
+    assert_int_equal(sfx_system_get_shake_pos(ctx).x, SFX_WINDOW_X - 3);
+    assert_true(sfx_system_update(ctx, 139));
+    sfx_system_start_shake(ctx, 139, 70);
+    assert_true(sfx_system_update(ctx, 208));
+    assert_false(sfx_system_update(ctx, 209));
+    assert_int_equal(sfx_system_get_shake_pos(ctx).x, SFX_WINDOW_X);
+    sfx_system_destroy(ctx);
+}
+
 static void test_shake_position_range(void **state)
 {
     (void)state;
@@ -627,6 +645,7 @@ int main(void)
         cmocka_unit_test(test_shake_throttle),
         cmocka_unit_test(test_shake_expiry),
         cmocka_unit_test(test_shake_position_range),
+        cmocka_unit_test(test_overlapping_shakes),
 
         /* Group 4: Fade effect */
         cmocka_unit_test(test_fade_completes_in_13_frames),

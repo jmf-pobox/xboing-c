@@ -197,6 +197,49 @@ sprite changes, font changes, layout adjustments, dialogue overlays.
 
 ### Golden reference capture
 
+#### Gameplay: compare original X11 and SDL rendering
+
+`ctest --test-dir build -R test_gameplay_pixels -V` runs ten cases,
+including 33 exact RGB comparisons. It uses a software texture at logical
+resolution, independent of window scaling. `make check` runs it with the
+debug, sanitizer and Debian packaging suites.
+
+For live X11 verification on Linux, run `make gameplay-pixels`. This
+uses Xvfb and saves the SDL crops to `.tmp/visual-check/gameplay/`.
+To regenerate the references, install `libxpm-dev`, `libx11-dev`,
+`binutils`, `xvfb`, `xauth` and `imagemagick`, then run `make golden-gameplay`.
+Review changes under `tests/golden/original/gameplay/` before committing.
+
+The gameplay fixtures need precise events between screen transitions.
+`scripts/capture_gameplay.sh` builds `HEAD:original` in a temporary
+directory and renames its entry point. `make golden-gameplay` links
+`tools/capture_gameplay.c` via CMake and runs it under Xvfb.
+The driver runs the original update and draw routines on a mapped X11
+window. `XGetImage` reads the play window synchronously at the indicated
+ticks and ImageMagick converts the RGB data to PNG. Both renderers use
+the same solid background to expose holes and leftover pixels.
+
+`make golden-gameplay` owns the lossless PPM-to-PNG conversion for these
+crops. `make modern-screen` and `make modern-bonus` use `import` to read
+whole windows directly into PNGs. Neither accepts a PPM or captures the
+original game between collision ticks. Verify regeneration with
+`git diff --exit-code -- tests/golden/original/gameplay`.
+
+| Reference | What the test compares |
+|---|---|
+| `slow`, `fast` | Speeds 1 and 9. Sample movement before and after sprite changes, Killer at tick 65 and normal movement again at 75 and 80 (`original/ball.c:390-422`). |
+| `blocks` | Three frames across 26 types, including center strips and the 27-pixel timer explosion (`original/blocks.c:863-968,1480-1542`). |
+| `paddle` | Contact awards 10 points and plays the paddle sound. The paddle stays visually unchanged (`original/ball.c:1090-1157`). |
+| `tink` | A bullet exits the top at tick 237. Its 10×5 impact is centered at y=2, remains at 336 and disappears at 337 (`original/gun.c:173-215,256-265,521-531`). |
+| `ball`, `bullet` | EyeDude walking and then absent. Both collision paths award 10,000 points, a message and one sound (`original/ball.c:1339-1347`, `original/gun.c:301-315`, `original/eyedude.c:360-391`). |
+
+The shake cases compare complete SDL frames with a deterministic offset.
+They verify the translated playfield, stationary HUD, disabled effects,
+expiry and reset. The original X11 shake depends on server backing store
+(`original/sfx.c:277-316`), so a static Xvfb capture cannot establish it.
+
+#### Attract screens and bonus
+
 Requires an X11 display (`DISPLAY` must be set). The capture scripts
 use ImageMagick `import` which needs a live X server. Headless CI
 uses the offscreen pixel comparison instead (see below).

@@ -201,10 +201,8 @@ block_system_status_t block_system_explode(block_system_t *ctx, int row, int col
  *
  * Stage cadence (slide values 1..4, with BLOCK_EXPLODE_DELAY=10 ticks
  * between):
- *   slide=1: render path draws explosion sprite frame 0 (slide-1 offset)
- *   slide=2: render path draws explosion sprite frame 1
- *   slide=3: render path draws explosion sprite frame 2
- *   slide=4: render path SKIPS sprite draw (clear-only frame)
+ *   slide=1: armed; keep the block visible until its scheduled start
+ *   slide=2..4: draw explosion frame or center strip (slide-2)
  *   slide>4: finalize — clear cell, decrement blocks_exploding, fire cb
  *
  * Same-tick stage-1 behavior: trigger at frame F sets
