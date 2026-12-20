@@ -4695,3 +4695,32 @@ the game and ten independent CPU workers shared two logical CPUs. The
 95th-percentile frame interval fell from 37 to 22 ms with SDL software
 rendering and from 32–34 to 27 ms with Mesa OpenGL. These results measure
 frame intervals in the test environment, not physical input latency.
+
+## ADR-078: Build Linux packages on the oldest supported Ubuntu LTS
+
+**Date:** 2026-12-19
+
+**Implementation:** `CMakeLists.txt`, `tests/CMakeLists.txt`,
+`packaging/apt/Dockerfile`, `packaging/apt/test-platforms.sh`,
+`.github/workflows/test.yml` and `.github/workflows/release.yml`.
+
+**Context.** Ubuntu 22.04 rejected the 2.5.1 package because it required
+glibc 2.38 and SDL_mixer 2.6. The same source compiled with Ubuntu 22.04
+headers uses older symbols. Its SDL companion packages supply pkg-config
+metadata without CMake configuration files.
+
+**Decision.** Support Ubuntu LTS releases during standard maintenance.
+Build one amd64 package against the oldest supported release and verify
+it on each supported LTS and Debian 13 before publication. Prefer SDL
+CMake targets and fall back to pkg-config for missing companion targets.
+Run the cursor, renderer and mode tests on a virtual X11 desktop when the
+Linux SDL dummy driver lacks cursor and grab support.
+
+For Apple Silicon, test and bottle each macOS release receiving Apple
+security updates and Homebrew Tier 1 support. Pin the runners by version
+so changes to GitHub's default image cannot silently raise the minimum.
+
+**Consequences.** Review the matrices and image digests at each OS release
+and retirement. When Ubuntu 22.04 leaves standard maintenance in May 2027,
+move the build to 24.04 and repeat the installation checks. The native
+developer build remains available independently of Docker.

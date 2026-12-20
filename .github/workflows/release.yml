@@ -142,9 +142,7 @@ jobs:
           DEB_NAME: ${{ steps.debmeta.outputs.deb_name }}
         run: |
           set -euo pipefail
-          # SLSA generic generator expects a base64-encoded shasum-style
-          # line ("SHA  FILENAME"). Compute it against the .deb dpkg just
-          # produced (in the parent dir, per dpkg-buildpackage convention).
+          # Sign the package that passed the four install tests.
           sha=$(sha256sum "../${DEB_NAME}" | awk '{print $1}')
           subject_line="${sha}  ${DEB_NAME}"
           subjects_b64=$(printf '%s' "$subject_line" | base64 -w0)
@@ -378,7 +376,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Bootstrap Homebrew on Linux (pre-installed on macos-latest)
+      - name: Bootstrap Homebrew on Linux (pre-installed on macOS)
         if: runner.os == 'Linux'
         run: |
           # SHA-pinned per punt-kit/standards/ci.md §9. Bump when Homebrew
@@ -488,7 +486,7 @@ jobs:
           # PR #230.) The upload step passes GH_TOKEN explicitly instead.
           persist-credentials: false
 
-      - name: Bootstrap Homebrew on Linux (pre-installed on macos-latest)
+      - name: Bootstrap Homebrew on Linux (pre-installed on macOS)
         if: runner.os == 'Linux'
         run: |
           # Same SHA-pinned installer as smoke-brew above (docs/CI.md §9).

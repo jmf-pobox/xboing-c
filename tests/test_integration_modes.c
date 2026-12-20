@@ -19,7 +19,7 @@
  *   NONE (no handler), BALL_WAIT / WAIT (legacy, never assigned),
  *   DIALOGUE (requires push/pop semantics)
  *
- * Requires: SDL_VIDEODRIVER=dummy, SDL_AUDIODRIVER=dummy
+ * CTest selects a dummy or virtual display and dummy audio.
  */
 
 #include <errno.h>

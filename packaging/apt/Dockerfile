@@ -6,7 +6,7 @@ RUN apt-get -o APT::Update::Error-Mode=any update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         build-essential fakeroot debhelper cmake pkg-config libcmocka-dev \
         libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev \
-        xvfb xauth openbox && dpkg-checkbuilddeps
+        xvfb xauth && dpkg-checkbuilddeps
 COPY . .
 RUN DEB_BUILD_OPTIONS=parallel=4 dpkg-buildpackage -us -uc -b && \
     mkdir /out && cp "/$(bash packaging/apt/deb-name.sh)" /out/

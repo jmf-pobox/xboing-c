@@ -88,7 +88,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential devscripts debhelper cmake pkg-config lintian apt-utils gnupg \
+            build-essential devscripts debhelper cmake pkg-config lintian apt-utils gnupg xvfb xauth \
             libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev \
             libcmocka-dev
 
@@ -196,7 +196,8 @@ jobs:
           set -euo pipefail
           out=$(xboing -version)
           echo "$out"
-          echo "$out" | grep -qE '^xboing [0-9]+\.[0-9]+\.[0-9]+'
+          expected=$(bash packaging/game-version.sh)
+          [[ $out == "xboing $expected "* || $out == "xboing $expected" ]]
 
       - name: Verify installed binary passes headless smoke launch
         env:

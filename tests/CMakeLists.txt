@@ -137,11 +137,11 @@ endif()
 # original/ — they include X11 headers for legacy struct definitions.
 
 # Jammy's SDL dummy driver cannot create custom cursors or grab the mouse.
-# Isolate each window test on its own virtual display with a focus manager.
+# Keep the virtual display running between SDL shutdown and reinitialization.
 function(xboing_window_test name)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND SDL2_VERSION VERSION_LESS "2.24")
-        add_test(NAME ${name} COMMAND xvfb-run -a sh -ec
-            "openbox & exec \"$1\"" sh $<TARGET_FILE:${name}>)
+        add_test(NAME ${name} COMMAND xvfb-run -a -s "-screen 0 1280x1024x24 -noreset"
+            $<TARGET_FILE:${name}>)
         set_tests_properties(${name} PROPERTIES RUN_SERIAL TRUE
             ENVIRONMENT "SDL_VIDEODRIVER=x11;SDL_RENDER_DRIVER=software;SDL_AUDIODRIVER=dummy")
     else()

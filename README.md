@@ -7,7 +7,7 @@ Juggle up to five balls at once, chase the high score, and design your
 own levels in the built-in editor.
 
 A faithful SDL2 port of Justin C. Kibell's X11 original, XBoing 2.4
-(released 1996). Current release: **2.5.1**.
+(released 1996). Current release: **2.5.2**.
 
 Home page, screenshots, and downloads (including the original 1996 release): [techrescue.org/xboing](https://www.techrescue.org/xboing/).
 
@@ -21,12 +21,12 @@ XBoing installs with [Homebrew](https://brew.sh) on macOS and Linux:
 brew install jmf-pobox/xboing/xboing
 ```
 
-On macOS Apple Silicon and Linux (x86_64 or aarch64), this pours a
+On Apple Silicon (macOS 15, 26 or 27) and Linux (x86_64 or aarch64), this pours a
 prebuilt bottle — no compiler needed. Every other platform (e.g.
 macOS Intel) falls back to Homebrew's normal source build
 automatically.
 
-**Debian 13 or Ubuntu 24.04 and newer (amd64):**
+**Debian 13 or Ubuntu 22.04, 24.04 or 26.04 LTS (amd64):**
 
 ```bash
 curl -fsS https://jmf-pobox.github.io/xboing-c/xboing.sources -o xboing.sources
@@ -96,7 +96,7 @@ For deeper detail:
 Development build:
 
 ```bash
-sudo apt install build-essential cmake pkg-config libsdl2-dev \
+sudo apt install build-essential cmake pkg-config xvfb xauth libsdl2-dev \
     libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libcmocka-dev
 cmake --preset debug
 cmake --build build
@@ -121,7 +121,7 @@ The `Makefile` wraps these: `make build`, `make test`, and `make check` (all CI 
 On Debian or Ubuntu, build and install a native `.deb`:
 
 ```bash
-sudo apt install build-essential devscripts debhelper cmake pkg-config \
+sudo apt install build-essential devscripts debhelper cmake pkg-config xvfb xauth \
     libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libcmocka-dev
 dpkg-buildpackage -us -uc -b
 sudo apt install "../$(bash packaging/apt/deb-name.sh)"

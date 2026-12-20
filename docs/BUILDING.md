@@ -22,17 +22,26 @@ ctest --test-dir build-asan --output-on-failure
 
 ### Debian Package
 
+On Linux with SDL versions before 2.24, three window tests use a
+virtual X11 display provided by Xvfb.
+
 ```bash
-sudo apt install build-essential devscripts debhelper cmake lintian apt-utils gnupg \
+sudo apt install build-essential devscripts debhelper cmake lintian apt-utils gnupg xvfb xauth \
     libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libcmocka-dev
 dpkg-buildpackage -us -uc -b
 sudo apt install "../$(bash packaging/apt/deb-name.sh)"  # installs /usr/games/xboing
 ```
 
+For distribution, run `make lts-check` on amd64 with Docker Engine,
+Buildx and access to the distribution repositories. It builds the release
+package in `.tmp/lts/` and runs four clean install tests. The native build
+in the parent directory can depend on newer system libraries.
+
 ### Dependencies (Source Build)
 
 `libsdl2-dev`, `libsdl2-image-dev`, `libsdl2-mixer-dev`,
-`libsdl2-ttf-dev`, `libcmocka-dev`, `pkg-config`.
+`libsdl2-ttf-dev`, `libcmocka-dev`, `pkg-config`. On Ubuntu 22.04, also
+install `xvfb` and `xauth` for the window tests.
 
 ### CLion
 
@@ -68,6 +77,8 @@ Key targets:
 | `make lint` | Markdown lint |
 | `make deb` | Build a Debian package |
 | `make deb-lint` | Build .deb + run lintian |
+| `make lts-deb` | Build the release .deb in the pinned Ubuntu 22.04 container |
+| `make lts-check` | Build once and test that package on Ubuntu 22.04, 24.04, 26.04 and Debian 13 |
 | `make apt-test` | Test signed upgrades and reject tampered metadata using the built amd64 package |
 | `make dogfood` | Install .deb, launch, verify window opens |
 | `make golden-screen` | Capture original goldens (see docs/TESTING.md) |
@@ -106,9 +117,10 @@ Homebrew formula check when available, the script path tests and these gates:
 6. `asan-test` — ctest ASan + UBSan build
 7. `deb-lint` — dpkg-buildpackage + lintian
 8. `apt-test` — isolated signed repository and upgrade test on amd64
+9. `lts-check` — amd64 package compatibility in Docker
 
 `deb-lint` needs Debian packaging tools, so on macOS run gates 1-6
-individually and let CI cover `deb-lint` and `apt-test`.
+individually and let CI cover `deb-lint`, `apt-test` and `lts-check`.
 
 Zero warnings, zero errors, all tests green. Never let CI catch
 something you could have caught locally.

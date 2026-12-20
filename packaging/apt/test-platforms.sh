@@ -3,7 +3,13 @@
 set -euo pipefail
 deb=$(realpath -e "$1")
 version=$(bash packaging/game-version.sh)
-for image in ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:13-slim; do
+images=(
+    ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
+    ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
+    ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+    debian:13-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
+)
+for image in "${images[@]}"; do
     echo "Testing $deb on $image"
     docker run --rm --init -i --platform linux/amd64 \
         -v "$deb:/xboing.deb:ro" -e DEBIAN_FRONTEND=noninteractive \

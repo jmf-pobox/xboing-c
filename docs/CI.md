@@ -69,21 +69,21 @@ binding.
 
 ## §1 — Per-OS floor
 
-Both shipping install paths run on both shipping OSes:
+- **`.deb`** — `make lts-check` builds on Ubuntu 22.04 and installs the
+  same amd64 package on Ubuntu 22.04, 24.04, 26.04 and Debian 13. Both
+  `install-deb` and the release build run it before publication. `smoke-deb`
+  checks the published download on Ubuntu.
+- **Homebrew** — `install-brew` builds a local archive of the checked-out
+  commit. `smoke-brew` uses the release tag. Both cover Apple Silicon
+  macOS 15, 26 and 27 plus Linux x86-64. The release also bottles Linux ARM64.
 
-- **`.deb`** — Ubuntu (`install-deb` on PRs + `smoke-deb` on release)
-- **Homebrew formula** — macOS (`macos-latest`) AND Linuxbrew on Ubuntu
-  (`install-brew` matrix on PRs + `smoke-brew` matrix on release)
-
-Source-level correctness runs on both OSes for the debug preset:
-`build (ubuntu-latest, debug)` + `build (macos-latest, debug)`. ASan stays
-Ubuntu-only — clang asan on macOS catches the same memory bugs the gcc
-asan leg already covers.
+Debug tests cover all three macOS versions and Ubuntu. The required
+`macos-latest` check names select `macos-26` explicitly. GitHub calls
+the macOS 27 runner `xcode-27`. Sanitizer tests run on Ubuntu.
 
 ## §2–§3 — CI runs what ships, verify through the installed artifact
 
-`install-deb` and `install-brew` don't test source builds — they test the
-paths users actually run:
+`install-deb` and `install-brew` check the installed game:
 
 1. Produce the packaging artifact the exact way a release would.
 2. Install it with the exact command a user would.

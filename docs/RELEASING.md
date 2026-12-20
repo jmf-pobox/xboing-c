@@ -11,17 +11,19 @@ Pushing a `v*` tag (strict `vMAJOR.MINOR.PATCH`, no
 pre-release/build suffix — see "Strict semver" below) to
 `.github/workflows/release.yml` runs, in order:
 
-1. `build` — builds the `.deb`, runs quality gates, computes the tag
-   tarball's sha256.
+1. `build` — runs quality gates, computes the tag tarball's sha256 and
+   runs `make lts-check`. Publish the tested `.tmp/lts/` package from
+   the pinned Ubuntu 22.04 build, never the native development package.
 2. `publish` — creates the GitHub Release, attaches the `.deb`.
 3. `provenance` — SLSA L3 attestation for the `.deb`.
 4. `smoke-deb` / `smoke-brew` — install the published `.deb` and a
    tag-pinned Homebrew formula (source build) on every shipping OS,
    verify version + headless launch.
 5. `bottle` — builds a prebuilt Homebrew bottle on each of
-   `macos-latest`, `ubuntu-latest`, `ubuntu-24.04-arm` and uploads the
+   `macos-15`, `macos-26`, `xcode-27`, `ubuntu-latest` and
+   `ubuntu-24.04-arm` and uploads the
    `.bottle.tar.gz` + `.bottle.json` to the Release.
-6. `bottle-notes` — reads the three `.bottle.json` files back off the
+6. `bottle-notes` — reads the five `.bottle.json` files back off the
    Release, assembles the tap's `bottle do ... end` block with the
    real per-platform sha256s, and appends it to the Release notes.
 
@@ -182,9 +184,8 @@ all in `.github/workflows/release.yml`'s `bottle` job unless noted:
    is the manual step in "MANUAL post-tap-bump verification" above,
    run by a human after that commit lands.
 
-`smoke-brew` (source build, matrix `macos-latest`/`ubuntu-latest`) is
-unchanged by any of this — it is a fallback-path test, not a bottle
-test, and stays that way on purpose.
+`smoke-brew` verifies the source fallback on all three macOS versions
+and Ubuntu x86-64.
 
 **`packaging/homebrew/xboing.rb` (the in-repo formula) carries no
 `bottle do ... end` block, and must not.** Homebrew's `pour_bottle?`
@@ -192,7 +193,7 @@ checks `formula.bottled?` — whether a `bottle do` tag matches the
 current platform — before it ever looks at `url`/`sha256`. A
 placeholder block with fake `sha256`/`root_url` values would make
 `brew install` on a matching platform (exactly what `smoke-brew` runs
-on `macos-latest`/`ubuntu-latest`, unauthenticated, no flags) try to pour
+on macOS and Ubuntu, unauthenticated, no flags) try to pour
 that fake bottle and 404 hard, with **no fallback to the source
 `url`**. Only the tap (`jmf-pobox/homebrew-xboing`, a separate repo)
 ever carries a `bottle do` block, and only after Phase 2b lands the
@@ -205,19 +206,11 @@ first bottled release.
 A Homebrew bottle is not portable to every machine running the same
 OS family — it is pinned to the exact combination CI built it on:
 
-- **macOS**: the bottle tag encodes the OS *codename*
-  (`arm64_<codename>` — e.g. `arm64_sequoia` for macOS 15 — derived
-  from whatever version the `macos-latest` runner currently images,
-  not the numeric "15"). The tag floats with `macos-latest`.
-  Homebrew bottle compatibility is one-way: a bottle built on a
-  given macOS serves that version and *newer* hosts, but an *older*
-  host refuses it and falls back to a source build. So building on
-  `macos-latest` sets the minimum-supported floor — users on a macOS
-  older than the runner's image get no bottle. When GitHub advances
-  `macos-latest` to a new OS, the next release's bottle carries the
-  new codename and raises that floor. There is no macOS Intel bottle
-  in this scope — the tap is Apple Silicon only, matching the
-  `macos-latest` (arm64) runner.
+- **macOS**: build on Apple Silicon for Sequoia 15 (`arm64_sequoia`),
+  Tahoe 26 (`arm64_tahoe`) and Golden Gate 27 (`arm64_golden_gate`).
+  GitHub's `xcode-27` label supplies macOS 27. Require all three tags
+  plus both Linux tags before generating the tap update. Review the
+  runner list and expected tags together when support changes (ADR-078).
 - **Linux**: `x86_64_linux` / `arm64_linux` bottles are built on
   `ubuntu-latest` / `ubuntu-24.04-arm` and link against that
   runner image's glibc. Homebrew's Linux bottles assume a glibc no

@@ -10,9 +10,8 @@ Build-Depends: debhelper-compat (= 13),
                libsdl2-mixer-dev,
                libsdl2-ttf-dev,
                libcmocka-dev,
-               libsdl2-dev (>= 2.24) <!nocheck> | xvfb <!nocheck>,
-               libsdl2-dev (>= 2.24) <!nocheck> | xauth <!nocheck>,
-               libsdl2-dev (>= 2.24) <!nocheck> | openbox <!nocheck>
+               xvfb <!nocheck>,
+               xauth <!nocheck>
 Standards-Version: 4.6.2
 Homepage: https://github.com/jmf-pobox/xboing-c
 Rules-Requires-Root: no
