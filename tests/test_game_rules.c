@@ -101,9 +101,11 @@ static void test_next_level_clears_reverse(void **vstate)
     assert_int_equal(paddle_system_get_reverse(ctx->paddle), 1);
 
     /* Calling game_rules_next_level should clear reverse */
+    sfx_system_start_shake(ctx->sfx, 0, 140);
     game_rules_next_level(ctx);
 
     assert_int_equal(paddle_system_get_reverse(ctx->paddle), 0);
+    assert_int_equal(sfx_system_get_mode(ctx->sfx), SFX_MODE_NONE);
 }
 
 /* =========================================================================
@@ -772,6 +774,7 @@ static void test_dynamite_spawn_silent_no_bomb_sfx(void **vstate)
      * found within the search budget, or the silence assertion below
      * proves nothing. */
     assert_true(found_dynamite);
+    assert_int_equal(sfx_system_get_mode(ctx->sfx), SFX_MODE_SHAKE);
 
     sdl2_audio_call_t entries[16];
     int n = sdl2_audio_log_snapshot(ctx->audio, entries, 16);

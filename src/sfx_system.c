@@ -14,6 +14,7 @@
 
 #include "sfx_system.h"
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -206,6 +207,19 @@ void sfx_system_set_end_frame(sfx_system_t *ctx, int end_frame)
     {
         ctx->end_frame = end_frame;
     }
+}
+
+void sfx_system_start_shake(sfx_system_t *ctx, int frame, int duration)
+{
+    if (!ctx || !ctx->enabled || duration <= 0)
+        return;
+
+    int end = frame > INT_MAX - duration ? INT_MAX : frame + duration;
+    if (ctx->mode != SFX_MODE_SHAKE)
+        sfx_system_set_mode(ctx, SFX_MODE_SHAKE);
+    else if (ctx->end_frame >= end)
+        return;
+    ctx->end_frame = end;
 }
 
 /* =========================================================================

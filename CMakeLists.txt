@@ -533,6 +533,7 @@ target_include_directories(savegame_system PUBLIC
 target_compile_options(savegame_system PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
 target_link_libraries(savegame_system PUBLIC
     savegame_io
+    sfx_system
     ball_system
     block_system
     paddle_system

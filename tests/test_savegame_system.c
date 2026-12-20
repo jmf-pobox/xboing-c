@@ -33,6 +33,7 @@
 #include "savegame_system.h"
 #include "score_system.h"
 #include "sdl2_state.h"
+#include "sfx_system.h"
 #include "special_system.h"
 
 static char s_arg_prog[] = "test_savegame_system";
@@ -312,7 +313,9 @@ static void test_restore_info_only_leaves_grid_untouched(void **vstate)
     block_system_clear(ctx->block, 1, 2);
     assert_int_equal(block_system_is_occupied(ctx->block, 1, 2), 0);
 
+    sfx_system_start_shake(ctx->sfx, 0, 70);
     savegame_system_restore(ctx, &info, NULL);
+    assert_int_equal(sfx_system_get_mode(ctx->sfx), SFX_MODE_NONE);
 
     /* Score restored. */
     assert_int_equal(score_system_get(ctx->score), 125000UL);

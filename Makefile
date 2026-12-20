@@ -35,7 +35,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
         audio-literals audio-literals-check sonar-scope sonar-coverage formula-coverage \
         golden-screen golden-all golden-bonus golden-bonus-all \
         modern-screen modern-bonus modern-bonus-all bonus-fixtures \
-        original-build capture-original visual-check visual-check-setup
+        original-build capture-original golden-gameplay gameplay-pixels visual-check visual-check-setup
 
 # --- Default ---------------------------------------------------------------
 
@@ -263,6 +263,15 @@ original-build: ## Build the legacy 1996 Xlib binary in original/ (used for visu
 
 capture-original: original-build ## Capture visual-fidelity reference PNGs from original/xboing under Xvfb (one-time; commits to tests/golden/original/).
 	scripts/capture_original.sh tests/golden/original/
+
+golden-gameplay: ## Regenerate gameplay reference PNGs from the archived X11 game on Linux.
+	bash scripts/capture_gameplay.sh
+
+gameplay-pixels: configure ## Compare SDL gameplay under Xvfb against the original pixel captures.
+	cmake --build $(BUILD_DIR) --target test_gameplay_pixels -j$(JOBS)
+	mkdir -p .tmp/visual-check/gameplay
+	SDL_RENDER_DRIVER=software SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy \
+	    XBOING_CAPTURE_GAMEPLAY=1 xvfb-run -a $(BUILD_DIR)/tests/test_gameplay_pixels
 
 visual-check-setup: ## Set up the managed venv and Python deps for `make visual-check`.
 	@if [ ! -x ~/.local/bin/uv ]; then \

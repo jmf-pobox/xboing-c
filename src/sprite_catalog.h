@@ -459,81 +459,82 @@ static inline const char *sprite_background_key(int number)
 
 /*
  * Return the texture key for a block explosion animation frame.
- * frame is 0-based (0, 1, 2 for most types; 0-3 for DEATH_BLK).
- * Falls back to red explosion for block types without specific
- * explosion sprites.  Never returns NULL.
+ * original/blocks.c:863-968 uses three frames, including for DEATH_BLK.
+ * NULL means the original block stays visible while the window is cleared.
  */
 static inline const char *sprite_block_explode_key(int block_type, int frame)
 {
+    if (frame < 0 || frame >= 3)
+        return NULL;
     switch (block_type)
     {
+        case MULTIBALL_BLK:
         case RED_BLK:
         {
             static const char *const k[] = {SPR_EXPLODE_RED_1, SPR_EXPLODE_RED_2,
                                             SPR_EXPLODE_RED_3};
-            return k[frame % 3];
+            return k[frame];
         }
         case BLUE_BLK:
         {
             static const char *const k[] = {SPR_EXPLODE_BLUE_1, SPR_EXPLODE_BLUE_2,
                                             SPR_EXPLODE_BLUE_3};
-            return k[frame % 3];
+            return k[frame];
         }
+        case DROP_BLK:
         case GREEN_BLK:
         {
             static const char *const k[] = {SPR_EXPLODE_GREEN_1, SPR_EXPLODE_GREEN_2,
                                             SPR_EXPLODE_GREEN_3};
-            return k[frame % 3];
+            return k[frame];
         }
         case TAN_BLK:
         {
             static const char *const k[] = {SPR_EXPLODE_TAN_1, SPR_EXPLODE_TAN_2,
                                             SPR_EXPLODE_TAN_3};
-            return k[frame % 3];
+            return k[frame];
         }
+        case BULLET_BLK:
         case YELLOW_BLK:
         {
             static const char *const k[] = {SPR_EXPLODE_YELLOW_1, SPR_EXPLODE_YELLOW_2,
                                             SPR_EXPLODE_YELLOW_3};
-            return k[frame % 3];
+            return k[frame];
         }
         case PURPLE_BLK:
         {
             static const char *const k[] = {SPR_EXPLODE_PURPLE_1, SPR_EXPLODE_PURPLE_2,
                                             SPR_EXPLODE_PURPLE_3};
-            return k[frame % 3];
+            return k[frame];
         }
         case BOMB_BLK:
         {
             static const char *const k[] = {SPR_EXPLODE_BOMB_1, SPR_EXPLODE_BOMB_2,
                                             SPR_EXPLODE_BOMB_3};
-            return k[frame % 3];
+            return k[frame];
         }
         case COUNTER_BLK:
         {
             static const char *const k[] = {SPR_EXPLODE_COUNTER_1, SPR_EXPLODE_COUNTER_2,
                                             SPR_EXPLODE_COUNTER_3};
-            return k[frame % 3];
+            return k[frame];
         }
         case DEATH_BLK:
         {
             static const char *const k[] = {SPR_EXPLODE_DEATH_1, SPR_EXPLODE_DEATH_2,
-                                            SPR_EXPLODE_DEATH_3, SPR_EXPLODE_DEATH_4};
-            return k[frame % 4];
+                                            SPR_EXPLODE_DEATH_3};
+            return k[frame];
         }
+        case BONUS_BLK:
+        case TIMER_BLK:
         case BONUSX2_BLK:
         case BONUSX4_BLK:
         {
             static const char *const k[] = {SPR_EXPLODE_X2_1, SPR_EXPLODE_X2_2, SPR_EXPLODE_X2_3};
-            return k[frame % 3];
+            return k[frame];
         }
         default:
-            /* For block types without specific explosion sprites, use red */
-            {
-                static const char *const k[] = {SPR_EXPLODE_RED_1, SPR_EXPLODE_RED_2,
-                                                SPR_EXPLODE_RED_3};
-                return k[frame % 3];
-            }
+            return NULL;
     }
 }
 

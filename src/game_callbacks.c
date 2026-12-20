@@ -258,8 +258,7 @@ void game_callbacks_on_block_finalize(int row, int col, int block_type, int hit_
                 }
             }
             /* Screen shake — matches original/blocks.c:1571-1572 SFX_SHAKE. */
-            if (ctx->sfx)
-                sfx_system_set_mode(ctx->sfx, SFX_MODE_SHAKE);
+            sfx_system_start_shake(ctx->sfx, frame, SFX_SHAKE_DURATION);
             break;
 
         case BONUSX2_BLK:
@@ -779,14 +778,6 @@ highscore_system_callbacks_t game_callbacks_highscore(void)
  * SFX system callbacks
  * ========================================================================= */
 
-static void sfx_cb_on_move_window(int x, int y, void *ud)
-{
-    (void)x;
-    (void)y;
-    (void)ud;
-    /* Shake offset is applied during rendering via sfx_system_get_shake_pos() */
-}
-
 static void sfx_cb_on_sound(const char *name, int volume, void *ud)
 {
     game_ctx_t *ctx = ud;
@@ -797,7 +788,8 @@ static void sfx_cb_on_sound(const char *name, int volume, void *ud)
 sfx_system_callbacks_t game_callbacks_sfx(void)
 {
     sfx_system_callbacks_t cbs = {
-        .on_move_window = sfx_cb_on_move_window,
+        /* SDL reads the playfield origin during rendering. */
+        .on_move_window = NULL,
         .on_sound = sfx_cb_on_sound,
     };
     return cbs;

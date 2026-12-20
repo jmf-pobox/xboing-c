@@ -683,6 +683,14 @@ if(SDL2_FOUND AND SDL2_image_FOUND AND SDL2_mixer_FOUND AND SDL2_ttf_FOUND)
     # Enters GAME mode, verifies state initialization, block loading,
     # ball/paddle state, and extended gameplay ticking.
     xboing_add_integration_test(test_integration_gameplay)
+    xboing_add_integration_test(test_gameplay_pixels)
+    # Keep the test independent of installed releases and user preferences.
+    target_compile_definitions(test_gameplay_pixels PRIVATE
+        XBOING_DATA_DIR="${CMAKE_SOURCE_DIR}/assets")
+    set_property(TEST test_gameplay_pixels APPEND PROPERTY ENVIRONMENT
+        "SDL_RENDER_DRIVER=software" "XDG_DATA_DIRS=${CMAKE_CURRENT_BINARY_DIR}/pixel-data"
+        "XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/pixel-config"
+        "XBOING_LEVELS_DIR=${CMAKE_SOURCE_DIR}/levels" "XBOING_SOUND_DIR=${CMAKE_SOURCE_DIR}/sounds")
 
     # Game rules regression tests (xboing-c-qnk)
     # Verifies reverse clears at level advance and ball death.

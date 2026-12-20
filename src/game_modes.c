@@ -124,6 +124,7 @@ static bool start_new_game(game_ctx_t *ctx)
     ctx->bonus_count = 0;
 
     /* Reset modules */
+    sfx_system_set_mode(ctx->sfx, SFX_MODE_NONE);
     score_system_set(ctx->score, 0);
     special_system_turn_off(ctx->special);
     gun_system_set_ammo(ctx->gun, GUN_AMMO_PER_LEVEL);
@@ -243,6 +244,7 @@ static void mode_game_enter(sdl2_state_mode_t mode, void *ud)
         ctx->savegame_restored_session = false;
         ctx->game_start = time(NULL);
         ctx->paused_seconds = 0;
+        sfx_system_set_mode(ctx->sfx, SFX_MODE_NONE);
         paddle_system_reset(ctx->paddle);
         paddle_system_set_size(ctx->paddle, PADDLE_SIZE_HUGE);
         ball_system_clear_all(ctx->ball);

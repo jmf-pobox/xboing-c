@@ -55,14 +55,26 @@
  * specialWindow: x=292, y=655, w=180, h=35
  * timeWindow:   x=477, y=655, w=61,  h=35
  */
-#define OFFSET_X 35
+#define OFFSET_X SFX_WINDOW_X
 #define PLAY_AREA_X OFFSET_X
-#define PLAY_AREA_Y 60
+#define PLAY_AREA_Y SFX_WINDOW_Y
 #define PLAY_AREA_W GAME_PLAY_WIDTH
 #define PLAY_AREA_H GAME_PLAY_HEIGHT
 
 /* Border thickness — matches legacy playWindow border_width=2 */
 #define BORDER_THICKNESS 2
+
+/* X11 moved the play subwindow, leaving sibling HUD windows fixed
+ * (original/sfx.c:277-316). Translate logical coordinates before SDL scales. */
+static sfx_shake_pos_t play_origin(const game_ctx_t *ctx)
+{
+    sdl2_state_mode_t mode = sdl2_state_current(ctx->state);
+    if (mode == SDL2ST_DIALOGUE)
+        mode = sdl2_state_saved_mode(ctx->state);
+    if ((mode == SDL2ST_GAME || mode == SDL2ST_PAUSE) && sfx_system_get_enabled(ctx->sfx))
+        return sfx_system_get_shake_pos(ctx->sfx);
+    return (sfx_shake_pos_t){PLAY_AREA_X, PLAY_AREA_Y};
+}
 
 /* =========================================================================
  * Block rendering
@@ -75,6 +87,7 @@ static void render_block_composite(const game_ctx_t *ctx, SDL_Renderer *sdl, int
 void game_render_blocks(const game_ctx_t *ctx)
 {
     SDL_Renderer *sdl = sdl2_renderer_get(ctx->renderer);
+    sfx_shake_pos_t origin = play_origin(ctx);
 
     for (int row = 0; row < MAX_ROW; row++)
     {
@@ -89,36 +102,20 @@ void game_render_blocks(const game_ctx_t *ctx)
             /* Select sprite key based on block state */
             const char *key = NULL;
 
-            if (info.exploding)
-            {
-                /* Explosion animation override.
-                 *
-                 * block_system_update_explosions advances explode_slide
-                 * BEFORE the render path runs in the same tick.  So the
-                 * slide values the render path sees are off-by-one from
-                 * the original switch values:
-                 *
-                 *   slide=2: original case 1 — explosion sprite frame 0
-                 *   slide=3: original case 2 — explosion sprite frame 1
-                 *   slide=4: original case 3 — explosion sprite frame 2
-                 *   slide=5: post-finalize (occupied=0 — won't reach here)
-                 *   slide=1: pre-first-update (not reachable in normal flow
-                 *            because update fires on the trigger tick)
-                 *
-                 * sprite_block_explode_key never returns NULL on its
-                 * default case, so the if-key-NULL guard below does NOT
-                 * fire here.  Skip slide outside [2, 4] explicitly and
-                 * pass slide-2 as the 0-based sprite frame index. */
-                if (info.explode_slide < 2 || info.explode_slide > 4)
-                    continue;
-                key = sprite_block_explode_key(info.block_type, info.explode_slide - 2);
-            }
-            else if (info.block_type == COUNTER_BLK && info.counter_slide > 0)
+            /* The state machine increments the slide before rendering.
+             * A delayed chain reaction stays intact until its first update. */
+            int stage = info.exploding ? info.explode_slide - 2 : -1;
+            if (stage >= 3)
+                continue;
+            if (stage >= 0)
+                key = sprite_block_explode_key(info.block_type, stage);
+            bool explosion_sprite = key != NULL;
+            if (!key && info.block_type == COUNTER_BLK && info.counter_slide > 0)
             {
                 /* Counter blocks show their hit count */
                 key = sprite_counter_slide_key(info.counter_slide);
             }
-            else
+            else if (!key)
             {
                 /* Animated block types use bonus_slide to select frame */
                 key = sprite_block_animated_key(info.block_type, info.bonus_slide);
@@ -135,20 +132,32 @@ void game_render_blocks(const game_ctx_t *ctx)
 
             /* Draw at the block's pixel position, offset by play area origin */
             SDL_Rect dst = {
-                .x = PLAY_AREA_X + info.x,
-                .y = PLAY_AREA_Y + info.y,
-                .w = info.width,
-                .h = info.height,
+                .x = origin.x + info.x,
+                .y = origin.y + info.y,
+                /* TIMER has a 21x21 body but a 27x27 coin explosion. */
+                .w = explosion_sprite ? tex.width : info.width,
+                .h = explosion_sprite ? tex.height : info.height,
             };
-            SDL_RenderCopy(sdl, tex.texture, NULL, &dst);
+            SDL_Rect src = {0, 0, tex.width, tex.height};
+            if (stage >= 0 && !explosion_sprite && info.block_type != BLACK_BLK)
+            {
+                /* original/blocks.c:927-963 clears both edges cumulatively.
+                 * Crop the remaining center strip without stretching it. */
+                int half = info.height / 2;
+                int trim = stage == 0 ? half / 3 : (stage == 1 ? half / 2 : half * 2 / 3);
+                src.y += trim;
+                src.h -= 2 * trim;
+                dst.y += trim;
+                dst.h -= 2 * trim;
+            }
+            SDL_RenderCopy(sdl, tex.texture, &src, &dst);
 
             /* Composite overlays — rendered on top of the base sprite.
              * Shared with game_render_editor_palette so editor previews
              * also show DROP/RANDOM/BULLET composites. */
-            if (!info.exploding)
+            if (stage < 0)
             {
-                render_block_composite(ctx, sdl, PLAY_AREA_X + info.x, PLAY_AREA_Y + info.y,
-                                       info.block_type, info.hit_points);
+                render_block_composite(ctx, sdl, dst.x, dst.y, info.block_type, info.hit_points);
             }
         }
     }
@@ -240,6 +249,8 @@ static void render_block_composite(const game_ctx_t *ctx, SDL_Renderer *sdl, int
 void game_render_balls(const game_ctx_t *ctx)
 {
     SDL_Renderer *sdl = sdl2_renderer_get(ctx->renderer);
+    sfx_shake_pos_t origin = play_origin(ctx);
+    int killer = special_system_is_active(ctx->special, SPECIAL_KILLER);
 
     for (int i = 0; i < MAX_BALLS; i++)
     {
@@ -264,7 +275,8 @@ void game_render_balls(const game_ctx_t *ctx)
             case BALL_READY:
             case BALL_DIE:
             case BALL_WAIT:
-                key = sprite_ball_key(info.slide);
+                /* MoveBall keeps cycling the normal slide under Killer (original/ball.c:405). */
+                key = killer ? SPR_BALL_KILLER : sprite_ball_key(info.slide);
                 break;
 
             case BALL_POP:
@@ -307,8 +319,8 @@ void game_render_balls(const game_ctx_t *ctx)
 
         /* Ball position is center — convert to top-left */
         SDL_Rect dst = {
-            .x = PLAY_AREA_X + rx - BALL_WC,
-            .y = PLAY_AREA_Y + ry - BALL_HC,
+            .x = origin.x + rx - BALL_WC,
+            .y = origin.y + ry - BALL_HC,
             .w = BALL_WIDTH,
             .h = BALL_HEIGHT,
         };
@@ -325,8 +337,8 @@ void game_render_balls(const game_ctx_t *ctx)
                 /* Legacy top-left: (ballx-14, bally-22) for 29x12 sprite.
                  * X: center on ball. Y: 16px gap + half sprite height above ball. */
                 SDL_Rect gdst = {
-                    .x = PLAY_AREA_X + rx - gtex.width / 2,
-                    .y = PLAY_AREA_Y + ry - 16 - gtex.height / 2,
+                    .x = origin.x + rx - gtex.width / 2,
+                    .y = origin.y + ry - 16 - gtex.height / 2,
                     .w = gtex.width,
                     .h = gtex.height,
                 };
@@ -342,6 +354,7 @@ void game_render_balls(const game_ctx_t *ctx)
 
 void game_render_paddle(const game_ctx_t *ctx)
 {
+    sfx_shake_pos_t origin = play_origin(ctx);
     paddle_system_render_info_t info;
     if (paddle_system_get_render_info(ctx->paddle, &info) != PADDLE_SYS_OK)
         return;
@@ -360,8 +373,8 @@ void game_render_paddle(const game_ctx_t *ctx)
     /* Paddle position is center X in play-area coordinates.
      * Convert to top-left corner for SDL_RenderCopy. */
     SDL_Rect dst = {
-        .x = PLAY_AREA_X + rx - info.width / 2,
-        .y = PLAY_AREA_Y + info.y,
+        .x = origin.x + rx - info.width / 2,
+        .y = origin.y + info.y,
         .w = info.width,
         .h = info.height,
     };
@@ -375,6 +388,7 @@ void game_render_paddle(const game_ctx_t *ctx)
 void game_render_playfield(const game_ctx_t *ctx)
 {
     SDL_Renderer *sdl = sdl2_renderer_get(ctx->renderer);
+    sfx_shake_pos_t origin = play_origin(ctx);
 
     /* Draw play area border — matches legacy playWindow border_width=2.
      * BorderGlow (game_render_border_glow) is attract/menu-only in the
@@ -388,8 +402,8 @@ void game_render_playfield(const game_ctx_t *ctx)
     else
         SDL_SetRenderDrawColor(sdl, 200, 0, 0, 255);
 
-    int bx = PLAY_AREA_X - BORDER_THICKNESS;
-    int by = PLAY_AREA_Y - BORDER_THICKNESS;
+    int bx = origin.x - BORDER_THICKNESS;
+    int by = origin.y - BORDER_THICKNESS;
     int bw = PLAY_AREA_W + 2 * BORDER_THICKNESS;
     int bh = PLAY_AREA_H + 2 * BORDER_THICKNESS;
 
@@ -403,7 +417,7 @@ void game_render_playfield(const game_ctx_t *ctx)
     SDL_RenderFillRect(sdl, &right);
 
     /* Clip all play area content to the border bounds */
-    SDL_Rect clip = {PLAY_AREA_X, PLAY_AREA_Y, PLAY_AREA_W, PLAY_AREA_H};
+    SDL_Rect clip = {origin.x, origin.y, PLAY_AREA_W, PLAY_AREA_H};
     SDL_RenderSetClipRect(sdl, &clip);
 
     /* Render blocks */
@@ -485,6 +499,7 @@ static void game_render_editor_grid(const game_ctx_t *ctx)
 
 void game_render_background(const game_ctx_t *ctx)
 {
+    sfx_shake_pos_t origin = play_origin(ctx);
     int bg_num = level_system_get_background(ctx->level);
     const char *key = sprite_background_key(bg_num);
 
@@ -500,18 +515,18 @@ void game_render_background(const game_ctx_t *ctx)
     if (tw <= 0 || th <= 0)
         return;
 
-    for (int ty = PLAY_AREA_Y; ty < PLAY_AREA_Y + PLAY_AREA_H; ty += th)
+    for (int ty = origin.y; ty < origin.y + PLAY_AREA_H; ty += th)
     {
-        for (int tx = PLAY_AREA_X; tx < PLAY_AREA_X + PLAY_AREA_W; tx += tw)
+        for (int tx = origin.x; tx < origin.x + PLAY_AREA_W; tx += tw)
         {
             int dw = tw;
             int dh = th;
 
             /* Clip partial tiles at play area edges */
-            if (tx + dw > PLAY_AREA_X + PLAY_AREA_W)
-                dw = PLAY_AREA_X + PLAY_AREA_W - tx;
-            if (ty + dh > PLAY_AREA_Y + PLAY_AREA_H)
-                dh = PLAY_AREA_Y + PLAY_AREA_H - ty;
+            if (tx + dw > origin.x + PLAY_AREA_W)
+                dw = origin.x + PLAY_AREA_W - tx;
+            if (ty + dh > origin.y + PLAY_AREA_H)
+                dh = origin.y + PLAY_AREA_H - ty;
 
             SDL_Rect src = {0, 0, dw, dh};
             SDL_Rect dst = {tx, ty, dw, dh};
@@ -526,6 +541,7 @@ void game_render_background(const game_ctx_t *ctx)
 
 void game_render_bullets(const game_ctx_t *ctx)
 {
+    sfx_shake_pos_t origin = play_origin(ctx);
     SDL_Renderer *sdl = sdl2_renderer_get(ctx->renderer);
 
     /* Render bullets */
@@ -552,8 +568,8 @@ void game_render_bullets(const game_ctx_t *ctx)
             int ry = info.from_y + (int)((double)(info.y - info.from_y) * move_alpha);
 
             SDL_Rect dst = {
-                .x = PLAY_AREA_X + info.x - GUN_BULLET_WC,
-                .y = PLAY_AREA_Y + ry - GUN_BULLET_HC,
+                .x = origin.x + info.x - GUN_BULLET_WC,
+                .y = origin.y + ry - GUN_BULLET_HC,
                 .w = GUN_BULLET_WIDTH,
                 .h = GUN_BULLET_HEIGHT,
             };
@@ -577,8 +593,8 @@ void game_render_bullets(const game_ctx_t *ctx)
         {
             /* Tinks render at top of play area at the bullet's X position */
             SDL_Rect dst = {
-                .x = PLAY_AREA_X + info.x - GUN_TINK_WC,
-                .y = PLAY_AREA_Y + 2,
+                .x = origin.x + info.x - GUN_TINK_WC,
+                .y = origin.y + 2 - GUN_TINK_HC, /* original/gun.c:212,521-525 */
                 .w = GUN_TINK_WIDTH,
                 .h = GUN_TINK_HEIGHT,
             };
@@ -806,13 +822,14 @@ static void render_main_background(const game_ctx_t *ctx, sdl2_state_mode_t mode
     int logical_h = 0;
     sdl2_renderer_get_logical_size(ctx->renderer, &logical_w, &logical_h);
     bool covered = level_covers_playfield(ctx, mode);
+    sfx_shake_pos_t origin = play_origin(ctx);
 
     for (int ty = 0; ty < logical_h; ty += th)
     {
         for (int tx = 0; tx < logical_w; tx += tw)
         {
-            if (covered && tx >= PLAY_AREA_X && tx + tw <= PLAY_AREA_X + PLAY_AREA_W &&
-                ty >= PLAY_AREA_Y && ty + th <= PLAY_AREA_Y + PLAY_AREA_H)
+            if (covered && tx >= origin.x && tx + tw <= origin.x + PLAY_AREA_W && ty >= origin.y &&
+                ty + th <= origin.y + PLAY_AREA_H)
                 continue;
 
             int dw = tw;
@@ -1026,6 +1043,7 @@ void game_render_editor_palette_entry_center(const game_ctx_t *ctx, int index, i
 
 void game_render_eyedude(const game_ctx_t *ctx)
 {
+    sfx_shake_pos_t origin = play_origin(ctx);
     eyedude_render_info_t info = eyedude_system_get_render_info(ctx->eyedude);
     if (!info.visible)
         return;
@@ -1058,8 +1076,8 @@ void game_render_eyedude(const game_ctx_t *ctx)
 
     SDL_Renderer *sdl = sdl2_renderer_get(ctx->renderer);
     SDL_Rect dst = {
-        .x = PLAY_AREA_X + info.x - EYEDUDE_WC,
-        .y = PLAY_AREA_Y + info.y - EYEDUDE_HC,
+        .x = origin.x + info.x - EYEDUDE_WC,
+        .y = origin.y + info.y - EYEDUDE_HC,
         .w = EYEDUDE_WIDTH,
         .h = EYEDUDE_HEIGHT,
     };
@@ -1113,6 +1131,7 @@ void game_render_border_glow(const game_ctx_t *ctx)
 
 void game_render_deveyes(const game_ctx_t *ctx)
 {
+    sfx_shake_pos_t origin = play_origin(ctx);
     sfx_deveye_info_t info = sfx_system_get_deveye_info(ctx->sfx);
     if (!info.active)
         return;
@@ -1126,8 +1145,8 @@ void game_render_deveyes(const game_ctx_t *ctx)
 
     SDL_Renderer *sdl = sdl2_renderer_get(ctx->renderer);
     SDL_Rect dst = {
-        .x = PLAY_AREA_X + info.x,
-        .y = PLAY_AREA_Y + info.y,
+        .x = origin.x + info.x,
+        .y = origin.y + info.y,
         .w = SFX_DEVEYE_WIDTH,
         .h = SFX_DEVEYE_HEIGHT,
     };
@@ -1515,5 +1534,7 @@ void game_render_frame(const game_ctx_t *ctx)
             game_render_deveyes(ctx);
     }
 
-    sdl2_renderer_present(ctx->renderer);
+    /* Texture targets are read back by the caller. Only present a window. */
+    if (!SDL_GetRenderTarget(sdl2_renderer_get(ctx->renderer)))
+        sdl2_renderer_present(ctx->renderer);
 }
