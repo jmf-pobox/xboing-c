@@ -250,7 +250,6 @@ void game_render_balls(const game_ctx_t *ctx)
 {
     SDL_Renderer *sdl = sdl2_renderer_get(ctx->renderer);
     sfx_shake_pos_t origin = play_origin(ctx);
-    int killer = special_system_is_active(ctx->special, SPECIAL_KILLER);
 
     for (int i = 0; i < MAX_BALLS; i++)
     {
@@ -273,12 +272,9 @@ void game_render_balls(const game_ctx_t *ctx)
 
             case BALL_ACTIVE:
             case BALL_DIE:
-                /* MoveBall keeps cycling the normal slide under Killer (original/ball.c:405). */
-                key = killer ? SPR_BALL_KILLER : sprite_ball_key(info.slide);
-                break;
-
             case BALL_READY:
             case BALL_WAIT:
+                /* MoveBall samples Killer only when drawing a new position. */
                 key = info.killer ? SPR_BALL_KILLER : sprite_ball_key(info.slide);
                 break;
 

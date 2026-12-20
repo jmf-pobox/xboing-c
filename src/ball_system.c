@@ -1318,7 +1318,7 @@ enum BallStates ball_system_get_wait_mode(const ball_system_t *ctx, int index)
 
 ball_system_status_t ball_system_restore(ball_system_t *ctx, int index, int current_frame,
                                          int active, enum BallStates state, int x, int y, int dx,
-                                         int dy, enum BallStates wait_mode)
+                                         int dy, enum BallStates wait_mode, int killer)
 {
     if (ctx == NULL)
     {
@@ -1337,7 +1337,7 @@ ball_system_status_t ball_system_restore(ball_system_t *ctx, int index, int curr
 
     b->active = active;
     ctx->advance_slide[index] = false;
-    ctx->killer_sprite[index] = false;
+    ctx->killer_sprite[index] = killer != 0;
     b->ballState = restored_state;
     b->waitMode = wait_mode;
     b->ballx = x;

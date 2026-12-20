@@ -257,6 +257,9 @@ static void test_capture_restore_round_trip(void **vstate)
     /* --- Ball ----- */
     int active_idx = ball_system_get_active_index(ctx->ball);
     assert_int_not_equal(active_idx, -1);
+    ball_system_render_info_t restored;
+    assert_int_equal(ball_system_get_render_info(ctx->ball, active_idx, &restored), BALL_SYS_OK);
+    assert_true(restored.killer);
     int bx = 0;
     int by = 0;
     (void)ball_system_get_position(ctx->ball, active_idx, &bx, &by);

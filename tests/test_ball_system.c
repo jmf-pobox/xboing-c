@@ -1631,7 +1631,7 @@ static void test_restore_active_ball_roundtrip(void **state)
     /* Restore a moving ball into slot 0. */
     ball_system_status_t st = ball_system_restore(
         ctx, 0, /*current_frame*/ 100, /*active*/ 1, BALL_ACTIVE, /*x*/ 247, /*y*/ 520,
-        /*dx*/ 3, /*dy*/ -4, /*wait_mode*/ BALL_NONE);
+        /*dx*/ 3, /*dy*/ -4, /*wait_mode*/ BALL_NONE, 0);
     assert_int_equal(st, BALL_SYS_OK);
 
     assert_int_equal(ball_system_get_state(ctx, 0), BALL_ACTIVE);
@@ -1656,7 +1656,7 @@ static void test_restore_ball_create_becomes_ready(void **state)
     (void)state;
     ball_system_t *ctx = ball_system_create(NULL, NULL, NULL);
 
-    ball_system_restore(ctx, 0, 100, 1, BALL_CREATE, 100, 100, 0, 0, BALL_NONE);
+    ball_system_restore(ctx, 0, 100, 1, BALL_CREATE, 100, 100, 0, 0, BALL_NONE, 0);
 
     assert_int_equal(ball_system_get_state(ctx, 0), BALL_READY);
 
@@ -1668,13 +1668,13 @@ static void test_restore_invalid_index(void **state)
     (void)state;
     ball_system_t *ctx = ball_system_create(NULL, NULL, NULL);
     assert_int_equal(
-        ball_system_restore(ctx, -1, 100, 1, BALL_ACTIVE, 0, 0, 0, 0, BALL_NONE),
+        ball_system_restore(ctx, -1, 100, 1, BALL_ACTIVE, 0, 0, 0, 0, BALL_NONE, 0),
         BALL_SYS_ERR_INVALID_INDEX);
     assert_int_equal(
-        ball_system_restore(ctx, MAX_BALLS, 100, 1, BALL_ACTIVE, 0, 0, 0, 0, BALL_NONE),
+        ball_system_restore(ctx, MAX_BALLS, 100, 1, BALL_ACTIVE, 0, 0, 0, 0, BALL_NONE, 0),
         BALL_SYS_ERR_INVALID_INDEX);
     assert_int_equal(
-        ball_system_restore(NULL, 0, 100, 1, BALL_ACTIVE, 0, 0, 0, 0, BALL_NONE),
+        ball_system_restore(NULL, 0, 100, 1, BALL_ACTIVE, 0, 0, 0, 0, BALL_NONE, 0),
         BALL_SYS_ERR_NULL_ARG);
     ball_system_destroy(ctx);
 }
@@ -1690,7 +1690,7 @@ static void test_restore_active_no_auto_tilt_first_tick(void **state)
 
     int save_frame = 1000;
     ball_system_restore(ctx, 0, save_frame, /*active*/ 1, BALL_ACTIVE, /*x*/ 247, /*y*/ 400,
-                        /*dx*/ 3, /*dy*/ -4, /*wait_mode*/ BALL_NONE);
+                        /*dx*/ 3, /*dy*/ -4, /*wait_mode*/ BALL_NONE, 0);
 
     /* Tick one frame after restore.  No auto-tilt message should fire. */
     ball_system_env_t env = make_env(save_frame + 1);
@@ -1721,7 +1721,7 @@ static void test_restore_ready_no_auto_activate_first_tick(void **state)
     ball_system_t *ctx = ball_system_create(&cbs, &log, NULL);
 
     int save_frame = 1000;
-    ball_system_restore(ctx, 0, save_frame, 1, BALL_READY, 247, 528, 0, 0, BALL_NONE);
+    ball_system_restore(ctx, 0, save_frame, 1, BALL_READY, 247, 528, 0, 0, BALL_NONE, 0);
 
     /* Tick one frame after restore.  Should still be in BALL_READY (the
      * auto-activate timer was set to save_frame + BIRTH_FRAME_RATE, so
@@ -1824,7 +1824,7 @@ static void test_raymarch_starts_at_pre_tick_position(void **state)
      * bypasses the BALL_ACTIVE guide-direction override (which would
      * replace dy with -5) and pre-sets lastPaddleHitFrame so the auto-tilt
      * inside update() leaves our velocity alone. */
-    ball_system_restore(ctx, 0, env.frame - 1, 1, BALL_ACTIVE, 220, 180, 0, -15, BALL_NONE);
+    ball_system_restore(ctx, 0, env.frame - 1, 1, BALL_ACTIVE, 220, 180, 0, -15, BALL_NONE, 0);
     ball_system_update(ctx, &env);
 
     assert_true(bc.block_hit_count > 0);
@@ -1865,7 +1865,7 @@ static void test_check_for_collision_search_base_does_not_drift(void **state)
     ball_system_t *ctx = ball_system_create(&cbs, &bc, NULL);
     ball_system_env_t env = make_env(100);
 
-    ball_system_restore(ctx, 0, env.frame - 1, 1, BALL_ACTIVE, 220, 190, 0, -11, BALL_NONE);
+    ball_system_restore(ctx, 0, env.frame - 1, 1, BALL_ACTIVE, 220, 190, 0, -11, BALL_NONE, 0);
     ball_system_update(ctx, &env);
 
     assert_true(bc.block_hit_count > 0);

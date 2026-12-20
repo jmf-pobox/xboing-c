@@ -302,7 +302,7 @@ enum BallStates ball_system_get_wait_mode(const ball_system_t *ctx, int index);
  */
 ball_system_status_t ball_system_restore(ball_system_t *ctx, int index, int current_frame,
                                          int active, enum BallStates state, int x, int y, int dx,
-                                         int dy, enum BallStates wait_mode);
+                                         int dy, enum BallStates wait_mode, int killer);
 
 /* =========================================================================
  * Utility

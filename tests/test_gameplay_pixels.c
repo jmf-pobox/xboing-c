@@ -111,10 +111,11 @@ static void movement(game_ctx_t *ctx, int speed)
     sdl2_loop_set_speed(ctx->loop, speed);
     ball_system_env_t env = game_callbacks_ball_env(ctx);
     assert_int_equal(env.speed_level, speed);
-    ball_system_restore(ctx->ball, 0, 0, 1, BALL_ACTIVE, 100, 150, 3, 4, BALL_NONE);
+    ball_system_restore(ctx->ball, 0, 0, 1, BALL_ACTIVE, 100, 150, 3, 4, BALL_NONE, 0);
     for (int frame = 5; frame <= 80; frame += 5)
     {
         special_system_set(ctx->special, SPECIAL_KILLER, frame == 65);
+        env.killer = special_system_is_active(ctx->special, SPECIAL_KILLER);
         env.frame = frame;
         ball_system_update(ctx->ball, &env);
         if (frame % BALL_ANIM_RATE == 10)
@@ -153,7 +154,7 @@ static void test_stationary_ball(void **state)
     ball_system_env_t env = game_callbacks_ball_env(ctx);
     ctx->render_alpha = 1.0;
     int y = env.play_height - DIST_BALL_OF_PADDLE;
-    ball_system_restore(ctx->ball, 0, 0, 1, BALL_READY, env.paddle_pos, y, 0, 0, BALL_NONE);
+    ball_system_restore(ctx->ball, 0, 0, 1, BALL_READY, env.paddle_pos, y, 0, 0, BALL_NONE, 0);
     Uint32 normal[BALL_WIDTH * BALL_HEIGHT];
     Uint32 red[BALL_WIDTH * BALL_HEIGHT];
     Uint32 held[BALL_WIDTH * BALL_HEIGHT];
@@ -172,6 +173,11 @@ static void test_stationary_ball(void **state)
     special_system_set(ctx->special, SPECIAL_KILLER, 0);
     env.killer = 0;
     ball_system_change_mode(ctx->ball, &env, 0, BALL_WAIT);
+    read_ball(ctx, env.paddle_pos, y, held);
+    assert_memory_equal(red, held, sizeof(red));
+    /* Launch resets the interpolation origin to the paddle position. */
+    ball_system_change_mode(ctx->ball, &env, 0, BALL_READY);
+    assert_int_equal(ball_system_activate_waiting(ctx->ball, &env), 0);
     read_ball(ctx, env.paddle_pos, y, held);
     assert_memory_equal(red, held, sizeof(red));
 }
@@ -212,7 +218,7 @@ static void test_paddle(void **state)
 {
     game_ctx_t *ctx = *state;
     ball_system_env_t env = game_callbacks_ball_env(ctx);
-    ball_system_restore(ctx->ball, 0, 0, 1, BALL_ACTIVE, env.paddle_pos, 537, 0, 4, BALL_NONE);
+    ball_system_restore(ctx->ball, 0, 0, 1, BALL_ACTIVE, env.paddle_pos, 537, 0, 4, BALL_NONE, 0);
     env.frame = 5;
     ball_system_update(ctx->ball, &env);
     assert_int_equal(score_system_get(ctx->score), PADDLE_HIT_SCORE);
@@ -269,7 +275,7 @@ static void eye_impact(game_ctx_t *ctx, int bullet)
     }
     else
     {
-        ball_system_restore(ctx->ball, 0, 0, 1, BALL_ACTIVE, eye.x, 45, 0, -4, BALL_NONE);
+        ball_system_restore(ctx->ball, 0, 0, 1, BALL_ACTIVE, eye.x, 45, 0, -4, BALL_NONE, 0);
         ball_system_env_t env = game_callbacks_ball_env(ctx);
         env.frame = 5;
         ball_system_update(ctx->ball, &env);
@@ -323,7 +329,7 @@ static void test_shake(void **state)
     ctx->sfx = sfx_system_create(NULL, NULL, fixed_random);
     assert_non_null(ctx->sfx);
     assert_int_equal(block_system_add(ctx->block, 5, 3, GREEN_BLK, 0, 0), BLOCK_SYS_OK);
-    ball_system_restore(ctx->ball, 0, 0, 1, BALL_ACTIVE, 120, 210, 3, 4, BALL_NONE);
+    ball_system_restore(ctx->ball, 0, 0, 1, BALL_ACTIVE, 120, 210, 3, 4, BALL_NONE, 0);
     eyedude_save_state_t eye = {
         .state = EYEDUDE_STATE_WALK, .dir = EYEDUDE_DIR_RIGHT, .x = 104, .y = 16};
     eyedude_system_restore(ctx->eyedude, &eye);

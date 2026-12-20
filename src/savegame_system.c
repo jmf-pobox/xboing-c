@@ -376,7 +376,8 @@ void savegame_system_restore(game_ctx_t *ctx, const savegame_data_t *info,
             continue;
         }
         (void)ball_system_restore(ctx->ball, i, frame, b->active, (enum BallStates)b->state, b->x,
-                                  b->y, b->dx, b->dy, (enum BallStates)b->wait_mode);
+                                  b->y, b->dx, b->dy, (enum BallStates)b->wait_mode,
+                                  info->specials.killer);
     }
 
     /* --- Level grid (optional) ------------------------------------------- */
