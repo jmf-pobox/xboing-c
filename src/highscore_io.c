@@ -189,6 +189,52 @@ static int skip_ws(FILE *fp)
     return EOF;
 }
 
+static int read_hex_quad(FILE *fp)
+{
+    int value = 0;
+    for (int i = 0; i < 4; ++i)
+    {
+        int c = fgetc(fp);
+        value *= 16;
+        if (c >= '0' && c <= '9')
+            value += c - '0';
+        else if (c >= 'a' && c <= 'f')
+            value += c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F')
+            value += c - 'A' + 10;
+        else
+            return -1;
+    }
+    return value;
+}
+
+/* JSON escapes encode UTF-16 units. Combine pairs before applying the same
+ * single-line policy as literal UTF-8. */
+static int read_unicode_escape(FILE *fp, char bytes[4])
+{
+    int value = read_hex_quad(fp);
+    if (value < 0 || (value >= 0xdc00 && value <= 0xdfff))
+        return -1;
+    if (value >= 0xd800 && value <= 0xdbff)
+    {
+        if (fgetc(fp) != '\\' || fgetc(fp) != 'u')
+            return -1;
+        int low = read_hex_quad(fp);
+        if (low < 0xdc00 || low > 0xdfff)
+            return -1;
+        value = 0x10000 + (value - 0xd800) * 1024 + (low - 0xdc00);
+    }
+    int width = value < 0x80 ? 1 : (value < 0x800 ? 2 : (value < 0x10000 ? 3 : 4));
+    const int prefix[] = {0, 0, 0xc0, 0xe0, 0xf0};
+    for (int i = width - 1; i > 0; --i)
+    {
+        bytes[i] = (char)(0x80 | (value & 0x3f));
+        value >>= 6;
+    }
+    bytes[0] = (char)(prefix[width] | value);
+    return (int)printable_width(bytes);
+}
+
 /* Read a JSON string (after opening '"'). Returns length or -1. */
 static int read_json_string(FILE *fp, char *buf, int buf_size)
 {
@@ -218,19 +264,19 @@ static int read_json_string(FILE *fp, char *buf, int buf_size)
             }
             if (c == 'u')
             {
-                /* \uXXXX — read 4 hex digits, store as char. */
-                char hex[5] = {0};
-                for (int h = 0; h < 4; h++)
-                {
-                    hex[h] = (char)fgetc(fp);
-                }
-                unsigned int val = 0;
-                if (sscanf(hex, "%x", &val) == 1 && len < buf_size - 1)
-                {
-                    buf[len++] = (char)val;
-                }
+                char bytes[4];
+                int width = read_unicode_escape(fp, bytes);
+                if (width < 0)
+                    return -1;
+                if (width >= buf_size - len)
+                    buf_size = len + 1;
+                else
+                    for (int i = 0; i < width; ++i)
+                        buf[len++] = bytes[i];
                 continue;
             }
+            if (strchr("bfnrt", c))
+                continue;
             /* \" or \\ — store the escaped char. */
         }
         if (len < buf_size - 1)
@@ -348,7 +394,8 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
             {
                 return -1;
             }
-            read_json_string(fp, table->master_name, HIGHSCORE_NAME_LEN);
+            if (read_json_string(fp, table->master_name, HIGHSCORE_NAME_LEN) < 0)
+                return -1;
             sanitize_text_inplace(table->master_name);
         }
         else if (strcmp(key, "master_text") == 0)
@@ -358,7 +405,8 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
             {
                 return -1;
             }
-            read_json_string(fp, table->master_text, HIGHSCORE_NAME_LEN);
+            if (read_json_string(fp, table->master_text, HIGHSCORE_NAME_LEN) < 0)
+                return -1;
             sanitize_text_inplace(table->master_text);
         }
         else if (strcmp(key, "entries") == 0)
@@ -453,7 +501,8 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
                         {
                             return -1;
                         }
-                        read_json_string(fp, e->name, HIGHSCORE_NAME_LEN);
+                        if (read_json_string(fp, e->name, HIGHSCORE_NAME_LEN) < 0)
+                            return -1;
                         sanitize_text_inplace(e->name);
                     }
                     else

@@ -115,7 +115,8 @@
                 ./packaging ./original/docs/problems.doc ./xboing.man.in
               ];
             };
-            inherit nativeBuildInputs buildInputs;
+            nativeBuildInputs = nativeBuildInputs ++ [ pkgs.python3 ];
+            inherit buildInputs;
             cmakeBuildType = "Debug";
             doCheck = true;
             checkPhase = ''

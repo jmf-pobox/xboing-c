@@ -54,6 +54,17 @@ int checked_parent(const char *path, char *leaf, size_t size, bool create)
     return walk_directory(copy, create);
 }
 
+static DIR *directory_stream(int parent)
+{
+    int fd = openat(parent, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0)
+        return NULL;
+    DIR *stream = fdopendir(fd);
+    if (!stream)
+        close(fd);
+    return stream;
+}
+
 DIR *checked_directory(const char *path)
 {
     char copy[1024];
@@ -62,14 +73,30 @@ DIR *checked_directory(const char *path)
     int parent = walk_directory(copy, false);
     if (parent < 0)
         return NULL;
-    int fd = openat(parent, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    DIR *stream = directory_stream(parent);
     close(parent);
-    if (fd < 0)
-        return NULL;
-    DIR *stream = fdopendir(fd);
-    if (!stream)
-        close(fd);
     return stream;
+}
+
+/* Only open an existing entry of the pinned directory. Require an exact
+ * spelling even on filesystems that allow case-insensitive aliases. */
+static int open_existing_entry(int parent, const char *leaf, int flags)
+{
+    DIR *entries = directory_stream(parent);
+    if (!entries)
+        return -1;
+    int fd = -1;
+    const struct dirent *entry;
+    while ((entry = readdir(entries)) != NULL)
+    {
+        if (strcmp(entry->d_name, leaf) == 0)
+        {
+            fd = openat(parent, entry->d_name, flags);
+            break;
+        }
+    }
+    closedir(entries);
+    return fd;
 }
 
 FILE *checked_regular_at(int parent, const char *leaf, bool update)
@@ -87,7 +114,7 @@ FILE *checked_regular_at(int parent, const char *leaf, bool update)
     int flags = (update ? O_RDWR : O_RDONLY) | O_NONBLOCK | O_CLOEXEC;
     if (no_links)
         flags |= O_NOFOLLOW;
-    int fd = openat(parent, leaf, flags);
+    int fd = open_existing_entry(parent, leaf, flags);
     if (fd < 0)
         return NULL;
     FILE *fp = NULL;

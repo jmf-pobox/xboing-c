@@ -80,13 +80,11 @@ handlers in per-tick code causes multi-fire bugs.
 
 ### Command-line output checks
 
-`make dev-check` runs `tests/test_cli_output.py` against the debug binary
-after CTest. This Python subprocess suite checks `-setup` and `-scores`
-in a temporary profile, including UTF-8 paths, single-line output and
-invalid input. The Makefile sets `XBOING_TEST_BUILD` to the current build
-directory. The Linux coverage job sets it to the instrumented build.
-Python tests run separately so CMake-only builds and native packages can
-run the C tests without requiring a Python interpreter.
+CTest registers `test_cli_output` when Python 3 is available and sets
+`XBOING_TEST_BUILD` to the directory containing the built game. Nix
+provides Python in the sandbox and development shell. This subprocess
+suite checks `-setup` and `-scores` in a temporary profile, including
+UTF-8 paths, JSON escapes, single-line output and invalid input.
 
 ### Savegame fixture pattern — seeding arbitrary game state
 

@@ -123,6 +123,15 @@ add_test(NAME test_sys_priv COMMAND test_sys_priv)
 # reference the Debian /var/games path. The test process is never setgid
 # and sets no XBOING_SCORE_FILE, so the global branch is skipped.
 if(TARGET xboing)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME test_cli_output COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/test_cli_output.py")
+        set_tests_properties(test_cli_output PROPERTIES
+            ENVIRONMENT "XBOING_TEST_BUILD=$<TARGET_FILE_DIR:xboing>" TIMEOUT 60)
+    else()
+        message(STATUS "Python 3 unavailable: skipping CLI output tests")
+    endif()
     add_test(NAME test_scores_no_var_games_leak COMMAND $<TARGET_FILE:xboing> -scores)
     set_tests_properties(test_scores_no_var_games_leak PROPERTIES
         # XBOING_SCORE_FILE= clears any inherited value: print_scores treats an

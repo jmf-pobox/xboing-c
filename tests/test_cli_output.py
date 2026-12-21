@@ -27,6 +27,9 @@ class CliOutput(unittest.TestCase):
             XBOING_SOUND_DIR=str(self.home / "sounds"),
             XBOING_SCORE_FILE=str(self.home / "global.json"),
         )
+        for key in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+            if key in os.environ:
+                self.env[key] = os.environ[key]
 
     def output(self, flag):
         return subprocess.run(
@@ -75,6 +78,27 @@ class CliOutput(unittest.TestCase):
         self.assertNotRegex(result.stdout + result.stderr, r"[\x1b\x7f]")
         scores.write_text("invalid", encoding="utf-8")
         self.assertIn("failed to read", self.output("-scores").stderr)
+
+    def test_unicode_scores(self):
+        scores = self.data / "personal-scores.dat"
+        table = dict(
+            version=1, master_name="Jos\u202eé", master_text="猫🎮", entries=[]
+        )
+        for escaped in (True, False):
+            scores.write_text(json.dumps(table, ensure_ascii=escaped), encoding="utf-8")
+            result = self.output("-scores")
+            self.assertIn('Master: José — "猫🎮"', result.stdout)
+            self.assertNotIn("\u202e", result.stdout)
+
+    def test_invalid_unicode_escapes(self):
+        scores = self.data / "personal-scores.dat"
+        for escape in (r"\u00zz", r"\udc00", r"\ud800", r"\ud800\u1234"):
+            with self.subTest(escape=escape):
+                scores.write_text(
+                    '{"version":1,"master_name":"' + escape + '","entries":[]}',
+                    encoding="utf-8",
+                )
+                self.assertIn("failed to read", self.output("-scores").stderr)
 
 
 if __name__ == "__main__":
