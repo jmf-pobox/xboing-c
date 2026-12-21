@@ -4814,3 +4814,27 @@ dependencies. Other games can reuse the display and process design without
 depending on XBoing's save or replay format. Linux CI preserves logs and
 screenshots. Desktop captures check visible transitions; reproducible
 simulation checkpoints come from the test binary.
+
+## ADR-083: Validate paths and single-line text before use
+
+**Date:** 2026-12-21
+
+**Context.** File names, level titles, player names and scores come from
+environment settings and files. A shortened path can select the wrong
+file. Control characters can change the meaning of terminal output.
+The original level writer opens its destination directly
+(`original/file.c:274`), which follows a symbolic link at the destination.
+
+**Decision.** `src/checked_input.h` checks complete UTF-8 characters.
+Paths reject control characters, malformed UTF-8 and parent components.
+Single-line display text drops control characters and never splits a
+UTF-8 character when shortening a label. `src/private_file.c` checks for
+regular files on reads and rejects a symbolic link at the final component.
+The editor uses the same private temporary file and atomic rename as
+personal scores, saves and preferences (ADR-075).
+
+**Consequences.** Paths with spaces, non-ASCII names and `./` roots still
+work. Use a direct path instead of a `..` component, and regular files for
+private data. Saving over a link replaces the link and leaves its target
+alone. Parent directories remain trusted. The level format and the
+installed global leaderboard's ownership and locking contract are unchanged.
