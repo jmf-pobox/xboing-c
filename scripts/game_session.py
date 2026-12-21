@@ -126,6 +126,41 @@ class Window:
             "magick", str(image), "-crop", geometry, "+repage", "-format", "%#", "info:"
         )
 
+    def expect_region(self, name: str, geometry: str, reference: Path) -> None:
+        deadline = time.monotonic() + 5
+        while True:
+            image = self.capture(name)
+            # Ignore small intensity changes and allow sparse background stars.
+            fraction = float(
+                self.tool(
+                    "magick",
+                    str(image),
+                    "-crop",
+                    geometry,
+                    "+repage",
+                    str(reference),
+                    "-compose",
+                    "difference",
+                    "-composite",
+                    "-colorspace",
+                    "Gray",
+                    "-threshold",
+                    "8%",
+                    "-write",
+                    str(self.out / f"{name}-diff.png"),
+                    "-format",
+                    "%[fx:mean]",
+                    "info:",
+                )
+            )
+            if fraction <= 0.01:
+                return
+            if time.monotonic() >= deadline:
+                raise AssertionError(
+                    f"{name}: {fraction:.2%} of region differs from {reference}"
+                )
+            time.sleep(0.05)
+
     def capture(self, name: str) -> Path:
         path = self.out / f"{name}.png"
         deadline = time.monotonic() + 8

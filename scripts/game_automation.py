@@ -11,6 +11,7 @@ from pathlib import Path
 from game_session import Window, child, desktop, isolated_env
 
 OUTPUT = Path("build/automation")
+REFERENCES = Path("tests/golden/automation")
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,7 @@ def check_pause(window: Window) -> None:
     message = "260x58+35+924"
     restored = window.region("restored", message)
     window.key("p")
+    window.expect_region("paused", message, REFERENCES / "paused.png")
     paused = window.region("paused", message)
     window.key("p")
     resumed = window.region("resumed", message)
@@ -79,9 +81,11 @@ def launch(build: Path, env: dict[str, str], out: Path, load: bool) -> None:
             if load:
                 check_pause(window)
             else:
-                window.capture("startup")
+                window.expect_region(
+                    "startup", "215x120+300+5", REFERENCES / "startup.png"
+                )
             window.key("q")
-            window.capture("quit")
+            window.expect_region("quit", "336x32+232+435", REFERENCES / "quit.png")
             window.key("y")
             window.key("Return")
             if process.wait(timeout=8) != 0 or "-load failed" in log.read_text():

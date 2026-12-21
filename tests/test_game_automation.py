@@ -6,7 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import game_automation as game
@@ -59,17 +59,69 @@ class GameAutomation(unittest.TestCase):
             json.loads(self.trace.read_text()),
         )
 
+    def invoke(self, *args):
+        with patch.object(sys, "argv", ["game_automation.py", str(self.root), *args]):
+            game.main()
+
+    def test_replay_requires_exactly_one_path(self):
+        with patch.object(game, "exercise") as run, patch.object(sys, "stderr"):
+            for args in [("replay",), ("gameplay", "unexpected.json")]:
+                with self.assertRaises(SystemExit) as error:
+                    self.invoke(*args)
+                self.assertEqual(error.exception.code, 2)
+            run.assert_not_called()
+
+    def test_stress_compares_successive_checkpoints(self):
+        with patch.object(game, "exercise", return_value=["observed"]) as run:
+            self.invoke("stress")
+        self.assertEqual(run.call_count, 5)
+        self.assertIsNone(run.call_args_list[0].args[-1])
+        for call in run.call_args_list[1:]:
+            self.assertEqual(call.args[-1], ["observed"])
+
+    def test_pause_rejects_unchanged_or_inconsistent_message(self):
+        for frames in [(1, 1, 2, 1), (1, 2, 2, 2), (1, 2, 3, 4)]:
+            window = Mock()
+            window.region.side_effect = frames
+            with self.assertRaisesRegex(AssertionError, "pause message"):
+                game.check_pause(window)
+
+    def test_reference_mismatch_is_bounded_and_keeps_the_difference(self):
+        window = Mock(out=self.root)
+        window.capture.return_value = self.root / "actual.png"
+        window.tool.return_value = "0.50"
+        with patch("game_session.time.monotonic", side_effect=[0, 10]):
+            with self.assertRaisesRegex(AssertionError, "startup"):
+                game.Window.expect_region(
+                    window, "startup", "10x10+0+0", Path("ref.png")
+                )
+        self.assertIn(str(self.root / "startup-diff.png"), window.tool.call_args.args)
+
+    def test_bad_driver_output(self):
+        def emit(*args, **kwargs):
+            kwargs["stdout"].write(output)
+
+        for output in [
+            "START 247 1 3\nPAUSE 167\nSAVE 167 42\nSAVE 167 42\nLOAD 167 42\n",
+            "START 247 1 3\nPAUSE 300\nBALL 120 50\nSAVE 300 42\nLOAD 300 42\n",
+            "START 247 1 3\nPAUSE 167\nBALL 120 50\nSAVE 167 42\nLOAD 167 43\n",
+        ]:
+            with (
+                patch.object(game.subprocess, "run", side_effect=emit),
+                self.assertRaises(AssertionError),
+            ):
+                game.Scenario(42, -20).drive(self.root, {}, self.root)
+
     @unittest.skipUnless(
         os.getenv("XBOING_TEST_BUILD"), "requires Linux Nix test binaries"
     )
     def test_live_replay(self):
-        build = Path(os.environ["XBOING_TEST_BUILD"]).resolve()
-        game.exercise(build, "smoke", game.Scenario(42, -20))
-        for move in (-100, 1, 100):
-            game.exercise(build, "properties", game.Scenario(65535, move))
-        game.exercise(build, "gameplay", game.Scenario(42, -20))
+        self.root = Path(os.environ["XBOING_TEST_BUILD"]).resolve()
+        self.invoke("smoke")
+        self.invoke("properties")
+        self.invoke("gameplay")
         (trace,) = game.OUTPUT.glob("gameplay-*/scenario.json")
-        game.replay(build, trace)
+        self.invoke("replay", str(trace))
         self.assertEqual(len(list(game.OUTPUT.glob("gameplay-*/paused-again.png"))), 2)
 
 
