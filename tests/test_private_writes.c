@@ -75,6 +75,12 @@ static void test_private_writes(void **state)
                      HIGHSCORE_IO_ERR_OPEN);
     assert_int_equal(unlink("linked.lock"), 0);
     assert_int_equal(unlink("linked"), 0);
+    assert_int_equal(link("global", "alias"), 0);
+    highscore_io_result_t linked =
+        highscore_io_insert_global_atomic("global", 300, 2, 2, 2, 2, "B", NULL);
+    assert_int_equal(unlink("alias"), 0);
+    assert_int_equal(unlink("global.lock"), 0);
+    assert_int_equal(linked, HIGHSCORE_IO_ERR_OPEN);
     assert_int_equal(highscore_io_read("global", &scores), HIGHSCORE_IO_OK);
     assert_int_equal(scores.entries[0].score, 200);
     assert_int_equal(unlink("global"), 0);
@@ -103,7 +109,7 @@ static void test_rename_during_write(void **state)
     assert_non_null(fp);
     assert_int_equal(rename("parent", "moved"), 0);
     assert_int_equal(mkdir("parent", 0700), 0);
-    int result = private_file_finish(&file, fp, fputs("saved", fp));
+    private_result_t result = private_file_finish(&file, fp, fputs("saved", fp));
     assert_int_equal(result, PRIVATE_OK);
     assert_int_equal(access("parent/save", F_OK), -1);
     check_mode("moved/save", 0600);

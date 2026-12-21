@@ -72,24 +72,40 @@ DIR *checked_directory(const char *path)
     return stream;
 }
 
+FILE *checked_regular_at(int parent, const char *leaf, bool update)
+{
+    if (!safe_leaf(leaf))
+        return NULL;
+    bool no_links = update || getegid() != getgid() || geteuid() != getuid();
+    struct stat before, after;
+    if (fstatat(parent, leaf, &before, no_links ? AT_SYMLINK_NOFOLLOW : 0) != 0 ||
+        !S_ISREG(before.st_mode) || (update && before.st_nlink != 1))
+        return NULL;
+
+    /* Recheck the opened object before any I/O. A concurrent replacement
+     * must not redirect a validated read or a locked score update. */
+    int flags = (update ? O_RDWR : O_RDONLY) | O_NONBLOCK | O_CLOEXEC;
+    if (no_links)
+        flags |= O_NOFOLLOW;
+    int fd = openat(parent, leaf, flags);
+    if (fd < 0)
+        return NULL;
+    FILE *fp = NULL;
+    if (fstat(fd, &after) == 0 && S_ISREG(after.st_mode) && before.st_dev == after.st_dev &&
+        before.st_ino == after.st_ino && (!update || after.st_nlink == 1))
+        fp = fdopen(fd, update ? "r+" : "r");
+    if (!fp)
+        close(fd);
+    return fp;
+}
+
 FILE *checked_regular_read(const char *path)
 {
     char name[1024];
     int parent = checked_parent(path, name, sizeof(name), false);
     if (parent < 0)
         return NULL;
-    int flags = O_RDONLY | O_NONBLOCK | O_CLOEXEC;
-    if (getegid() != getgid() || geteuid() != getuid())
-        flags |= O_NOFOLLOW;
-    int fd = openat(parent, name, flags);
+    FILE *fp = checked_regular_at(parent, name, false);
     close(parent);
-    if (fd < 0)
-        return NULL;
-    struct stat st;
-    FILE *fp = NULL;
-    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode))
-        fp = fdopen(fd, "r");
-    if (!fp)
-        close(fd);
     return fp;
 }

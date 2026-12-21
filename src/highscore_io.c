@@ -706,23 +706,14 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
     }
 
     /* Keep the same table inode from the locked read through the final flush. */
-    int fd = openat(parent, leaf, O_RDWR | flags);
+    FILE *fp = checked_regular_at(parent, leaf, true);
     close(parent);
     highscore_io_result_t result = HIGHSCORE_IO_ERR_OPEN;
-    if (fd >= 0)
+    if (fp)
     {
-        FILE *fp = NULL;
-        if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode))
-            fp = fdopen(fd, "r+");
-        if (fp)
-        {
-            result =
-                update_locked(fp, score, level, game_time, timestamp, user_id, name, master_text);
-            if (fclose(fp) != 0 && result == HIGHSCORE_IO_OK)
-                result = HIGHSCORE_IO_ERR_WRITE;
-        }
-        else
-            close(fd);
+        result = update_locked(fp, score, level, game_time, timestamp, user_id, name, master_text);
+        if (fclose(fp) != 0 && result == HIGHSCORE_IO_OK)
+            result = HIGHSCORE_IO_ERR_WRITE;
     }
     flock(lock_fd, LOCK_UN);
     close(lock_fd);
