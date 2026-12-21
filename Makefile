@@ -283,13 +283,8 @@ gameplay-pixels: configure ## Compare SDL gameplay under Xvfb against the origin
 	cmake -S . -B $(BUILD_DIR)
 	cmake --build $(BUILD_DIR) --target gameplay-pixels -j$(JOBS)
 
-visual-check-setup: ## Set up the managed venv and Python deps for `make visual-check`.
-	@if [ ! -x ~/.local/bin/uv ]; then \
-		echo "ERROR: uv not installed. Run: curl -LsSf https://astral.sh/uv/install.sh | sh"; \
-		exit 1; \
-	fi
-	~/.local/bin/uv venv .tmp/venv
-	~/.local/bin/uv pip install --python .tmp/venv/bin/python anthropic pyyaml
+visual-check-setup: ## Install locked Python dependencies for the optional LLM comparison.
+	UV_PROJECT_ENVIRONMENT=.tmp/venv uv sync --locked --extra visual
 
 visual-check: build bonus-fixtures ## LLM-based visual-fidelity comparison (modern vs. tests/golden/original/). Reads ANTHROPIC_API_KEY from env or `secret-tool lookup service anthropic`. Run `make visual-check-setup` once to install deps.
 	@if [ -n "$$DISPLAY" ]; then \
@@ -488,7 +483,8 @@ dev-check: quality ## Check source quality, debug tests and sanitizers.
 nix-check: ## Evaluate all platforms, run sandboxed tests and exercise the development shell.
 	nix flake check --no-write-lock-file --no-build --all-systems
 	nix flake check --no-write-lock-file -L --cores 4
-	nix run .\#verify
+	nix develop --command uv lock --check --offline
+	nix run '.#verify'
 
 check: dev-check ## Run all local CI checks before pushing outside the development shell.
 	if command -v brew >/dev/null 2>&1; then \

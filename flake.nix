@@ -14,7 +14,9 @@
           python = pkgs.python3.withPackages (ps: [ ps.pyyaml ps.coverage ]);
           nativeBuildInputs = with pkgs; [ cmake ninja pkg-config gnumake ];
           # SDL2_image and SDL2_mixer use private pkg-config dependencies.
-          buildInputs = with pkgs; [ SDL2 SDL2_image SDL2_mixer SDL2_ttf cmocka libtiff libwebp libsndfile ];
+          buildInputs = with pkgs; [
+            SDL2 SDL2_image SDL2_mixer SDL2_ttf cmocka libtiff libwebp libsndfile
+          ] ++ lib.optionals linux [ libpulseaudio alsa-lib libjack2 ];
           tools = with pkgs; [
             git llvmPackages_22.clang-tools cppcheck python uv jq shellcheck
             markdownlint-cli2 coreutils gnugrep gnused gawk perl
@@ -25,7 +27,6 @@
           commands = {
             build = "build";
             test = "test";
-            play = "run";
             sanitize = "asan-test";
             quality = "quality";
             verify = "dev-check";
@@ -39,14 +40,10 @@
             program = "${pkgs.writeShellScript "xboing-${name}" ''
               set -eu
               cd "$(git rev-parse --show-toplevel)"
-              ${if name == "play" then ''
-                exec nix develop . --command bash -ec '
-                  make build
-                  exec "$BUILD_DIR/xboing" "$@"
-                ' xboing "$@"
-              '' else ''
-                exec nix develop . --command make ${target} "$@"
-              ''}
+              # A parent make check can pass host BUILD_DIR and compiler
+              # assignments to recursive makes through MAKEFLAGS.
+              unset MAKEFLAGS MFLAGS MAKEOVERRIDES GNUMAKEFLAGS
+              exec nix develop . --command ${target} "$@"
             ''}";
           };
         in {
@@ -63,10 +60,9 @@
             UV_PYTHON_DOWNLOADS = "never";
             shellHook = ''
               unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH LIBRARY_PATH PYTHONPATH LD_LIBRARY_PATH
+              unset CMAKE_PREFIX_PATH CMAKE_TOOLCHAIN_FILE PKG_CONFIG_LIBDIR
               export CC=${stdenv.cc}/bin/cc
               export CLANGD_FLAGS="--compile-commands-dir=$(git rev-parse --show-toplevel)/$BUILD_DIR"
-              export PKG_CONFIG_PATH="${lib.makeSearchPathOutput "dev" "lib/pkgconfig" buildInputs}"
-              export CMAKE_PREFIX_PATH="${lib.makeSearchPathOutput "dev" "" buildInputs}"
             '' + lib.optionalString linux ''
               # The sanitizer intercepts sdl2-compat's dlopen of SDL3.
               export XBOING_SDL3_LIB=${lib.getLib pkgs.sdl3}/lib
@@ -74,7 +70,9 @@
               export COVERAGE_OPT=-Og
             '';
           };
-          apps = lib.mapAttrs app commands;
+          apps = lib.mapAttrs (name: target: app name "make ${target}") commands // {
+            play = app "play" ''bash -ec 'make build; exec "$BUILD_DIR/xboing" "$@"' xboing'';
+          };
           checks.native = stdenv.mkDerivation {
             name = "xboing-native-tests";
             src = lib.fileset.toSource {

@@ -6,6 +6,7 @@
 |------|------|----------|------|
 | `lint.yml` | Lint | Push to master, PRs | `clang-format` check, `cppcheck` on src/ and tests/ |
 | `test.yml` | Build & Test | Push to master, PRs | Matrix: Debug build + ctest, ASan build + ctest |
+| `nix.yml` | Nix development | Push to master, PRs | `make nix-check` on Linux x86-64, Linux ARM64 and Apple Silicon macOS |
 | `docs.yml` | Docs | Push to master, PRs | `markdownlint` on all .md files |
 | `sonar.yml` | SonarQube | Push to master, PRs, manual | Offline scope check and two opt-in scans; see `docs/CI.md` |
 | `apt.yml` | Publish APT | Successful Release, manual | Test upgrades, sign the APT index and deploy to GitHub Pages |

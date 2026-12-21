@@ -93,7 +93,23 @@ For deeper detail:
 
 ## Building
 
-Development build:
+Use [Nix](https://nixos.org/download/) with flakes enabled for development
+on Linux (x86-64 or ARM64) and Apple Silicon macOS. Run from a Git checkout:
+
+```bash
+nix run .#build
+nix run .#test
+nix run .#play
+nix run .#verify
+```
+
+`nix develop` opens a shell with the pinned tools. `nix run .#verify`
+runs quality checks, debug tests and sanitizers. See [Building](docs/BUILDING.md)
+for editor setup, Linux visual tests, coverage and native packaging.
+
+### Native development build
+
+Outside the Nix shell on Debian or Ubuntu:
 
 ```bash
 sudo apt install build-essential cmake pkg-config xvfb xauth libsdl2-dev \
