@@ -19,7 +19,7 @@
                lib.versionAtLeast llvm.compiler-rt.version "22.1.8")
               "XBoing on macOS requires Clang and compiler-rt >= 22.1.8 for ASan startup";
             llvm.stdenv;
-          python = pkgs.python3.withPackages (ps: [ ps.pyyaml ps.coverage ]);
+          python = pkgs.python3.withPackages (ps: [ ps.pyyaml ps.coverage ] ++ lib.optional linux ps.hypothesis);
           nativeBuildInputs = with pkgs; [ cmake ninja pkg-config gnumake ];
           # SDL2_image and SDL2_mixer use private pkg-config dependencies.
           buildInputs = with pkgs; [
@@ -41,6 +41,11 @@
           } // lib.optionalAttrs linux {
             visual = "gameplay-pixels";
             coverage = "coverage";
+            smoke = "smoke";
+            gameplay = "gameplay";
+            properties = "properties";
+            stress = "stress";
+            automation = "automation";
           };
           app = name: target: {
             type = "app";
@@ -90,6 +95,11 @@
           apps = lib.mapAttrs (name: target: app name "make ${target}") commands // {
             play = app "play" ''bash -ec 'make build; exec "$BUILD_DIR/xboing" "$@"' xboing'';
           } // lib.optionalAttrs linux {
+            replay = app "replay" ''bash -ec '
+              if (( $# != 1 )); then echo "Usage: nix run .#replay -- scenario.json" >&2; exit 2; fi
+              export XBOING_REPLAY="$1"
+              exec make replay
+            ' xboing'';
             changed-coverage = app "changed-coverage" ''bash -ec '
               if (( $# > 1 )); then echo "Usage: nix run .#changed-coverage -- [base-ref]" >&2; exit 2; fi
               export COVERAGE_BASE="''${1:-origin/master}"

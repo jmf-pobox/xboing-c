@@ -19,7 +19,10 @@
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 
 #include <cmocka.h>
 
@@ -27,6 +30,8 @@
 #include "game_context.h"
 #include "game_init.h"
 #include "paddle_system.h"
+#include "parse_util.h"
+#include "savegame_system.h"
 #include "score_system.h"
 #include "sdl2_audio.h"
 #include "sdl2_state.h"
@@ -118,7 +123,7 @@ static void test_paddle_moves_left(void **vstate)
     replay_event_t script[] = {
         PREAMBLE_SKIP_PRESENTS,
         PREAMBLE_START_GAME,
-        {GAME_START_FRAME,       SDL2I_LEFT, 1}, /* Hold left */
+        {GAME_START_FRAME, SDL2I_LEFT, 1},       /* Hold left */
         {GAME_START_FRAME + 100, SDL2I_LEFT, 0}, /* Release */
         REPLAY_END,
     };
@@ -147,7 +152,7 @@ static void test_paddle_moves_right(void **vstate)
     replay_event_t script[] = {
         PREAMBLE_SKIP_PRESENTS,
         PREAMBLE_START_GAME,
-        {GAME_START_FRAME,       SDL2I_RIGHT, 1}, /* Hold right */
+        {GAME_START_FRAME, SDL2I_RIGHT, 1},       /* Hold right */
         {GAME_START_FRAME + 100, SDL2I_RIGHT, 0}, /* Release */
         REPLAY_END,
     };
@@ -174,8 +179,8 @@ static void test_pause_unpause_round_trip(void **vstate)
     replay_event_t script[] = {
         PREAMBLE_SKIP_PRESENTS,
         PREAMBLE_START_GAME,
-        {GAME_START_FRAME + 50,  SDL2I_PAUSE, 1}, /* Pause */
-        {GAME_START_FRAME + 51,  SDL2I_PAUSE, 0},
+        {GAME_START_FRAME + 50, SDL2I_PAUSE, 1}, /* Pause */
+        {GAME_START_FRAME + 51, SDL2I_PAUSE, 0},
         {GAME_START_FRAME + 100, SDL2I_PAUSE, 1}, /* Unpause */
         {GAME_START_FRAME + 101, SDL2I_PAUSE, 0},
         REPLAY_END,
@@ -211,10 +216,10 @@ static void test_extended_scripted_session(void **vstate)
         PREAMBLE_SKIP_PRESENTS,
         PREAMBLE_START_GAME,
         /* Move left */
-        {GAME_START_FRAME,       SDL2I_LEFT, 1},
-        {GAME_START_FRAME + 50,  SDL2I_LEFT, 0},
+        {GAME_START_FRAME, SDL2I_LEFT, 1},
+        {GAME_START_FRAME + 50, SDL2I_LEFT, 0},
         /* Move right */
-        {GAME_START_FRAME + 50,  SDL2I_RIGHT, 1},
+        {GAME_START_FRAME + 50, SDL2I_RIGHT, 1},
         {GAME_START_FRAME + 150, SDL2I_RIGHT, 0},
         /* Shoot a few times */
         {GAME_START_FRAME + 200, SDL2I_SHOOT, 1},
@@ -263,8 +268,95 @@ static void test_extended_scripted_session(void **vstate)
  * Test runner
  * ========================================================================= */
 
-int main(void)
+/* Test-only entry point for external replay. Never overwrite a player's save:
+ * require a fresh, explicitly supplied data directory and reserve it first. */
+static int scenario(const char *seed_arg, const char *move_arg)
 {
+    int seed, move;
+    const char *home = getenv("XDG_DATA_HOME");
+    if (!home || home[0] != '/' || !parse_int_in_range(seed_arg, 0, 65535, &seed) ||
+        !parse_int_in_range(move_arg, -100, 100, &move) || move == 0)
+        return EXIT_FAILURE;
+
+    char dir[PATHS_MAX_PATH];
+    int len = snprintf(dir, sizeof(dir), "%s/xboing", home);
+    if (len < 0 || (size_t)len >= sizeof(dir) || mkdir(dir, 0700) != 0)
+        return EXIT_FAILURE;
+
+    srand((unsigned)seed);
+    const sdl2_input_action_t key = move < 0 ? SDL2I_LEFT : SDL2I_RIGHT;
+    const int stop = GAME_START_FRAME + abs(move);
+    const replay_event_t script[] = {
+        PREAMBLE_SKIP_PRESENTS,
+        PREAMBLE_START_GAME,
+        {GAME_START_FRAME, key, 1},
+        {stop, key, 0},
+        {stop + 2, SDL2I_PAUSE, 1},
+        {stop + 3, SDL2I_PAUSE, 0},
+        {stop + 8, SDL2I_PAUSE, 1},
+        {stop + 9, SDL2I_PAUSE, 0},
+        REPLAY_END,
+    };
+    game_session_t s;
+    if (start_game_session(&s, script) != 0)
+        return EXIT_FAILURE;
+    int result = EXIT_FAILURE;
+    replay_tick_until(&s.rctx, GAME_START_FRAME);
+    int start = paddle_system_get_pos(s.ctx->paddle);
+    if (sdl2_state_current(s.ctx->state) != SDL2ST_GAME || !s.ctx->game_active)
+        goto done;
+    printf("START %d %d %d\n", start, s.ctx->level_number, s.ctx->lives_left);
+    replay_tick_until(&s.rctx, stop + 4);
+    int position = paddle_system_get_pos(s.ctx->paddle);
+    if (sdl2_state_current(s.ctx->state) != SDL2ST_PAUSE)
+        goto done;
+    printf("PAUSE %d\n", position);
+    replay_tick_until(&s.rctx, stop + 8);
+    if (paddle_system_get_pos(s.ctx->paddle) != position)
+        goto done;
+    replay_tick_until(&s.rctx, stop + 10);
+    if (sdl2_state_current(s.ctx->state) != SDL2ST_GAME)
+        goto done;
+    for (int i = 0; i < 100 && !ball_system_is_ball_waiting(s.ctx->ball); ++i)
+        replay_tick(&s.rctx);
+    if (!ball_system_is_ball_waiting(s.ctx->ball))
+        goto done;
+    const replay_event_t launch[] = {{0, SDL2I_START, 1}, {1, SDL2I_START, 0}, REPLAY_END};
+    replay_init(&s.rctx, s.ctx, launch);
+    replay_tick_until(&s.rctx, 12);
+    int ball = ball_system_get_active_index(s.ctx->ball);
+    int x, y;
+    if (ball < 0 || ball_system_get_position(s.ctx->ball, ball, &x, &y) != BALL_SYS_OK)
+        goto done;
+    printf("BALL %d %d\n", x, y);
+    score_system_set(s.ctx->score, (unsigned long)seed);
+    if (!savegame_system_save(s.ctx))
+        goto done;
+    printf("SAVE %d %lu\n", position, score_system_get(s.ctx->score));
+    replay_tick_until(&s.rctx, 24);
+    int next_x, next_y;
+    if (ball_system_get_position(s.ctx->ball, ball, &next_x, &next_y) != BALL_SYS_OK ||
+        (x == next_x && y == next_y))
+        goto done;
+    paddle_system_set_pos(s.ctx->paddle, start);
+    score_system_set(s.ctx->score, (unsigned long)seed + 1UL);
+    if (!savegame_system_load(s.ctx) || ball_system_get_active_index(s.ctx->ball) != ball ||
+        ball_system_get_position(s.ctx->ball, ball, &next_x, &next_y) != BALL_SYS_OK ||
+        next_x != x || next_y != y)
+        goto done;
+    printf("LOAD %d %lu\n", paddle_system_get_pos(s.ctx->paddle), score_system_get(s.ctx->score));
+    result = EXIT_SUCCESS;
+done:
+    end_game_session(&s);
+    return result;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 4 && strcmp(argv[1], "--scenario") == 0)
+        return scenario(argv[2], argv[3]);
+    if (argc != 1)
+        return EXIT_FAILURE;
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_scripted_game_start),
         cmocka_unit_test(test_paddle_moves_left),

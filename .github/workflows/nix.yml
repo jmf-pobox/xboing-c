@@ -25,3 +25,13 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
       - run: make nix-check
+      - name: Retain game screenshots, traces and logs
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gameplay-${{ matrix.os }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            build/automation/
+            .tmp/visual-check/gameplay/
