@@ -45,20 +45,22 @@ classifies Python files under `tests/` as tests. Ruby tests are classified
 the same way. `make formula-coverage` uses Homebrew's Ruby
 runtime to check the formula dependencies and measure the lines executed
 when loading it. `make check` runs it whenever `brew` is on the path.
-The macOS job sends the formula report to the maintained scan. That scan
-builds with Nix on Linux so Sonar can use the CMake compilation database
-with the same compiler, headers and paths as the tests. C tests and fuzz
+The macOS job sends the formula report to the maintained scan. The Linux
+coverage job sends CMake's compilation database and the C and Python reports.
+The scanner checks the revision and restores the compiler and headers
+from the signed Nix cache without running the project build. C tests and fuzz
 harnesses remain in the source analysis. The original scan uses automatic
 C configuration and receives no coverage reports.
 
 Both scans check out the PR head and require it to include the target
-revision. If this check fails, merge the target branch into the PR branch.
+revision. Run `make sonar-base COVERAGE_BASE=origin/master` to check this
+locally. If it fails, merge the target branch into the PR branch.
 Both scans wait up to 600 seconds for their quality gate. A failed gate
 fails the job. Only scan jobs receive `id-token: write`.
 
 Run `nix run .#changed-coverage -- origin/master` from a clean Linux
 checkout. The default base is `origin/master`. CI uses the PR base, the
-previous push revision or `HEAD^` for manual runs. The maintained scan
+previous push revision or `HEAD^` for manual runs. The Linux coverage job
 publishes `changed.md` in the job summary and saves `changed.json`, both
 XML reports and `compile_commands.json` in the `sonar-coverage` artifact.
 When no executable C or Python lines changed, the percentage is `null`.

@@ -34,7 +34,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
         lint format format-check docs-gen docs-pdf \
         cppcheck cppcheck-src cppcheck-tests \
         tidy quality dev-check native-check check ci script-paths coverage-test nix-check \
-        audio-literals audio-literals-check sonar-scope sonar-coverage changed-coverage formula-coverage \
+        audio-literals audio-literals-check sonar-scope sonar-base sonar-coverage changed-coverage formula-coverage \
         golden-screen golden-all golden-bonus golden-bonus-all \
         modern-screen modern-bonus modern-bonus-all bonus-fixtures \
         original-build capture-original golden-gameplay gameplay-pixels visual-check visual-check-setup
@@ -466,9 +466,16 @@ audio-literals-check: ## Verify k_known_literals[] in tests matches source call 
 formula-coverage: ## Verify runtime dependencies using Homebrew's Ruby interpreter (requires brew).
 	brew ruby tests/test_formula.rb
 
-# Include the optional X11 capture tool in compile_commands.json without building it.
+sonar-base: ## Require the PR head to include COVERAGE_BASE (default origin/master).
+	@base=$$(git rev-parse --verify --end-of-options "$${COVERAGE_BASE:-origin/master}^{commit}") && \
+	git merge-base --is-ancestor "$$base" HEAD || { echo 'Merge the current target branch before analysis.' >&2; exit 1; }
+
+# Compile the reference tool for coverage without linking or running the archived game.
 sonar-coverage: COVERAGE_CMAKE_FLAGS = -DXBOING_REFERENCE_DIR="$(CURDIR)/original"
 sonar-coverage: coverage-test ## Build coverage reports for the maintained SonarQube project.
+	if test -f "$(COVERAGE_DIR)/build.ninja"; then \
+		cmake --build "$(COVERAGE_DIR)" --target CMakeFiles/capture_gameplay.dir/tools/capture_gameplay.c.o; \
+	fi
 	gcovr --root . --sonarqube $(COVERAGE_DIR)/sonar-c.xml $(COVERAGE_DIR)
 	python3 -B -m coverage run --branch --source=scripts --data-file=$(COVERAGE_DIR)/.coverage -m unittest discover -s tests -p 'test_*.py'
 	python3 -m coverage xml --data-file=$(COVERAGE_DIR)/.coverage -o $(COVERAGE_DIR)/sonar-python.xml

@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - run: make sonar-scope
 
-  formula-coverage:
+  coverage:
     needs: scope
     # Only the bound repository can request project-scoped analysis tokens.
     if: >-
@@ -30,6 +30,40 @@ jobs:
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login != 'dependabot[bot]' &&
         github.actor != 'dependabot[bot]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - if: github.event_name == 'pull_request'
+        env:
+          COVERAGE_BASE: ${{ github.event.pull_request.base.sha }}
+        run: make sonar-base
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Measure changed C and Python lines
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+        run: |
+          if [[ "$BASE" =~ ^0+$ ]]; then BASE=HEAD^; fi
+          nix run .#changed-coverage -- "$BASE"
+          cat build/nix/sonar/changed.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sonar-coverage
+          path: |
+            build/nix/sonar/sonar-*.xml
+            build/nix/sonar/changed.*
+            build/nix/sonar/compile_commands.json
+          if-no-files-found: error
+
+  formula-coverage:
+    needs: coverage
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -66,36 +100,25 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Require the tested revision to include the PR base
-        if: github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          if ! git merge-base --is-ancestor "$BASE" HEAD; then
-            echo '::error::Merge the current target branch into the PR before analysis.'
-            exit 1
-          fi
       - if: matrix.scope == 'maintained'
         uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
-      - name: Measure changed C and Python lines
-        if: matrix.scope == 'maintained'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
-        run: |
-          nix run .#changed-coverage -- "$BASE"
-          cat build/nix/sonar/changed.md >> "$GITHUB_STEP_SUMMARY"
       - if: matrix.scope == 'maintained'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: sonar-coverage
-          path: |
-            build/nix/sonar/sonar-*.xml
-            build/nix/sonar/changed.*
-            build/nix/sonar/compile_commands.json
-          if-no-files-found: error
+          path: build/nix/sonar
+      - name: Restore compiler and headers from the signed Nix cache
+        if: matrix.scope == 'maintained'
+        shell: bash
+        run: |
+          cd build/nix/sonar
+          jq -e --arg sha "$(git rev-parse HEAD)" '.head == $sha' changed.json
+          mkdir -p tests
+          grep -oE '/nix/store/[a-z0-9]{32}-[a-zA-Z0-9._+-]+' compile_commands.json \
+            | sort -u | xargs -r nix copy --from https://cache.nixos.org
       - if: matrix.scope == 'maintained'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:

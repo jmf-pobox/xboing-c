@@ -4783,9 +4783,11 @@ and headers, and only the maintained project has coverage reports.
 
 **Decision.** `.github/workflows/sonar.yml` exchanges GitHub OIDC
 credentials for a short-lived token per project and waits for both
-quality gates. The maintained scan runs `scripts/changed-coverage.sh`
-through the Makefile and `flake.nix` on the scanner host. The archive
-keeps automatic C configuration. Both scans use the same revision.
+quality gates. A job without OIDC access runs `scripts/changed-coverage.sh`
+through the Makefile and `flake.nix`. The maintained scanner restores the
+compiler and headers from the signed Nix cache using CMake's compilation
+database. The archive keeps automatic C configuration. Both scans use
+the same revision.
 
 **Consequences.** No stored scan token is required. Each PR head must
 include its base revision. Fork and Dependabot PRs retain the offline

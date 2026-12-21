@@ -20,6 +20,7 @@ jq -e 'length > 0 and any(.[]; .file | endswith("/tools/capture_gameplay.c"))' "
 grep -q '<lineToCover ' "$out/sonar-c.xml"
 grep -q '<line ' "$out/sonar-python.xml"
 gcovr --root . --filter '^(src|include|tools)/' --lcov "$out/native.info" "$out"
+grep -q '^SF:.*tools/capture_gameplay\.c$' "$out/native.info"
 python3 -m coverage lcov --data-file="$out/.coverage" -o "$out/python.info"
 check_tree
 diff-cover "$out/native.info" "$out/python.info" --compare-branch "$base" \
