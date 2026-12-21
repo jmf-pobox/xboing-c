@@ -285,7 +285,10 @@ golden-gameplay: ## Regenerate gameplay reference PNGs from the archived X11 gam
 	out="$(CURDIR)/tests/golden/original/gameplay"; mkdir -p "$$out"; \
 	for f in *.ppm; do convert "$$f" -strip "PNG24:$$out/$${f%.ppm}.png"; done
 
-.PHONY: smoke gameplay properties stress replay automation
+.PHONY: smoke gameplay properties stress replay automation capture-window
+capture-window: ## Stream a live X11 window as PNG for the automation runner.
+	scripts/visual_capture.sh window "$${XBOING_WINDOW_ID:?Specify a numeric X11 window ID}"
+
 smoke gameplay properties stress: build ## Run an isolated Linux game scenario or generated tests.
 	python3 -B scripts/game_automation.py "$(BUILD_DIR)" $@
 

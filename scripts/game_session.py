@@ -171,7 +171,14 @@ class Window:
         path = self.out / f"{name}.png"
         deadline = time.monotonic() + 8
         while True:
-            self.tool("import", "-window", self.wid, str(path))
+            with path.open("wb") as output:
+                subprocess.run(
+                    ["make", "--no-print-directory", "capture-window"],
+                    env=self.env | {"XBOING_WINDOW_ID": self.wid},
+                    stdout=output,
+                    check=True,
+                    timeout=10,
+                )
             if int(self.tool("magick", str(path), "-format", "%k", "info:")) > 8:
                 return path
             if time.monotonic() >= deadline:

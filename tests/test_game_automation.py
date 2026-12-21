@@ -61,6 +61,47 @@ class GameAutomation(unittest.TestCase):
         self.assertEqual(Path(env["XBOING_LEVELS_DIR"]), Path("levels").resolve())
         self.assertEqual(Path(env["XBOING_SOUND_DIR"]), Path("sounds").resolve())
 
+    def test_make_entry_points(self):
+        for mode in ("smoke", "gameplay", "properties", "stress", "replay"):
+            output = subprocess.check_output(["make", "-n", mode], text=True)
+            self.assertIn(
+                f'scripts/game_automation.py "{os.environ.get("BUILD_DIR", "build")}" {mode}',
+                output,
+            )
+        output = subprocess.check_output(["make", "-n", "capture-window"], text=True)
+        self.assertIn("scripts/visual_capture.sh window", output)
+
+    @unittest.skipUnless(
+        os.getenv("XBOING_TEST_BUILD"), "requires Linux Nix test binaries"
+    )
+    def test_direct_scenarios_repeat_without_installed_assets(self):
+        driver = (
+            Path(os.environ["XBOING_TEST_BUILD"]).resolve()
+            / "tests/test_replay_gameplay"
+        )
+        env = dict(
+            PATH=os.environ["PATH"],
+            SDL_AUDIODRIVER="dummy",
+            SDL_VIDEODRIVER="dummy",
+            XDG_DATA_DIRS=str(self.root),
+            XBOING_LEVELS_DIR=str(self.root),
+            XBOING_SOUND_DIR=str(self.root),
+        )
+        for seed in (12, 34):
+            result = subprocess.run(
+                [driver, "--scenario", str(seed), "10"],
+                cwd=self.root,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("LOAD ", result.stdout)
+        self.assertEqual(
+            len(list(self.root.glob("scenario-data-*/xboing/save-info.dat"))), 2
+        )
+
     def test_linked_evidence_ancestors(self):
         for name in ("build", "automation"):
             base = self.root / name

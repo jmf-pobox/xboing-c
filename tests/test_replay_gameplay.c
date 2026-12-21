@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include <cmocka.h>
 
@@ -277,10 +278,14 @@ static int scenario(const char *seed_arg, const char *move_arg)
         !parse_int_in_range(move_arg, -100, 100, &move) || move == 0)
         return EXIT_FAILURE;
 
-    if (mkdir("scenario-data", 0700) != 0 || mkdir("scenario-data/xboing", 0700) != 0 ||
-        setenv("HOME", "scenario-data", 1) != 0 ||
-        setenv("XDG_DATA_HOME", "scenario-data", 1) != 0 ||
-        setenv("XDG_CONFIG_HOME", "scenario-data", 1) != 0 || unsetenv("XBOING_SCORE_FILE") != 0)
+    char profile[] = "scenario-data-XXXXXX";
+    char home[PATHS_MAX_PATH];
+    if (!mkdtemp(profile) || chdir(profile) != 0 || !getcwd(home, sizeof(home)) ||
+        mkdir("xboing", 0700) != 0 || setenv("HOME", home, 1) != 0 ||
+        setenv("XDG_DATA_HOME", home, 1) != 0 || setenv("XDG_CONFIG_HOME", home, 1) != 0 ||
+        setenv("XDG_DATA_DIRS", home, 1) != 0 || unsetenv("XBOING_SCORE_FILE") != 0 ||
+        setenv("XBOING_LEVELS_DIR", XBOING_TEST_ROOT "/levels", 1) != 0 ||
+        setenv("XBOING_SOUND_DIR", XBOING_TEST_ROOT "/sounds", 1) != 0)
         return EXIT_FAILURE;
 
     srand((unsigned)seed);

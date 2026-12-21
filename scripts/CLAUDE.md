@@ -12,6 +12,7 @@ the scripts directly from another script or doc.
 | `capture-original` | `capture_original.sh` |
 | `golden-screen` / `golden-all` / `golden-bonus` / `golden-bonus-all` | `visual_capture.sh` (mode: original) |
 | `modern-screen` / `modern-bonus` / `modern-bonus-all` | `visual_capture.sh` (mode: modern) |
+| `capture-window` | `visual_capture.sh` (mode: window, streams one PNG for the live game runner) |
 | `visual-check` | `visual_capture.sh` (per screen) + `visual_check.py` |
 | `audio-literals` | `audio-literals.sh` |
 | `audio-literals-check` | `audio-literals-check.sh` |

@@ -145,7 +145,8 @@ def exercise(
             trace.write_text(json.dumps(record) + "\n")
             if mode != "properties":
                 if mode == "gameplay":
-                    env["XDG_DATA_HOME"] = str(Path(home).resolve() / "scenario-data")
+                    (profile,) = Path(home).resolve().glob("scenario-data-*")
+                    env["XDG_DATA_HOME"] = str(profile)
                 launch(build, env, out, mode == "gameplay")
             return steps
     except Exception as error:

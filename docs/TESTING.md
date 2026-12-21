@@ -216,7 +216,9 @@ is independent of the recorded simulation ticks.
 
 The live startup flag, pause text and quit prompt have separate SDL
 reference crops in `tests/golden/automation/` for the private 1280×1024
-display. The test allows up to 1% of pixels to differ by more than 8%
+display. `make capture-window` uses the same `visual_capture.sh` PNG
+capture as `make modern-screen`, targeting the runner's existing window.
+The test allows up to 1% of pixels to differ by more than 8%
 in grayscale intensity. It writes the difference mask beside the full
 frame. Review these crops manually when changing the UI. They are
 independent of the 33 exact original X11 gameplay comparisons.
