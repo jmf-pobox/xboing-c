@@ -25,7 +25,12 @@ static inline size_t printable_width(const char *s)
         code = (code << 6) | (p[i] & 0x3fu);
     }
     if (code < 0xa0 || (width == 3 && code < 0x800) || (width == 4 && code < 0x10000) ||
-        (code >= 0xd800 && code <= 0xdfff) || code > 0x10ffff || code == 0x2028 || code == 0x2029)
+        (code >= 0xd800 && code <= 0xdfff) || code > 0x10ffff)
+        return 0;
+    /* Unicode line separators and bidirectional controls can rearrange a
+     * terminal row. Keep the actual letters of right-to-left scripts. */
+    if (code == 0x061c || code == 0x200e || code == 0x200f || (code >= 0x2028 && code <= 0x202e) ||
+        (code >= 0x2066 && code <= 0x2069))
         return 0;
     return width;
 }

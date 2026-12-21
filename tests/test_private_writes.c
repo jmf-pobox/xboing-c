@@ -9,6 +9,7 @@
 
 #include <cmocka.h>
 
+#include "../src/private_file.h"
 #include "config_io.h"
 #include "highscore_io.h"
 #include "savegame_io.h"
@@ -65,6 +66,17 @@ static void test_private_writes(void **state)
     assert_int_equal(before.st_ino, after.st_ino);
     check_mode("global.lock", 0600);
     assert_int_equal(unlink("global.lock"), 0);
+    assert_int_equal(symlink("file", "global.lock"), 0);
+    assert_int_equal(highscore_io_insert_global_atomic("global", 300, 2, 2, 2, 2, "B", NULL),
+                     HIGHSCORE_IO_ERR_OPEN);
+    assert_int_equal(unlink("global.lock"), 0);
+    assert_int_equal(symlink("global", "linked"), 0);
+    assert_int_equal(highscore_io_insert_global_atomic("linked", 300, 2, 2, 2, 2, "B", NULL),
+                     HIGHSCORE_IO_ERR_OPEN);
+    assert_int_equal(unlink("linked.lock"), 0);
+    assert_int_equal(unlink("linked"), 0);
+    assert_int_equal(highscore_io_read("global", &scores), HIGHSCORE_IO_OK);
+    assert_int_equal(scores.entries[0].score, 200);
     assert_int_equal(unlink("global"), 0);
     umask(mask);
     assert_int_equal(unlink("file.tmp"), 0);
@@ -80,8 +92,38 @@ static void test_private_writes(void **state)
     assert_int_equal(rmdir(root), 0);
 }
 
+static void test_rename_during_write(void **state)
+{
+    (void)state;
+    char root[] = "private-rename-XXXXXX";
+    assert_non_null(mkdtemp(root));
+    assert_int_equal(chdir(root), 0);
+    private_file_t file;
+    FILE *fp = private_file_open(&file, "parent/save");
+    assert_non_null(fp);
+    assert_int_equal(rename("parent", "moved"), 0);
+    assert_int_equal(mkdir("parent", 0700), 0);
+    int result = private_file_finish(&file, fp, fputs("saved", fp));
+    assert_int_equal(result, PRIVATE_OK);
+    assert_int_equal(access("parent/save", F_OK), -1);
+    check_mode("moved/save", 0600);
+    assert_int_equal(unlink("moved/save"), 0);
+    fp = private_file_open(&file, "moved/abort");
+    assert_non_null(fp);
+    result = private_file_finish(&file, fp, -1);
+    assert_int_equal(result, PRIVATE_WRITE_ERROR);
+    assert_int_equal(access("moved/abort", F_OK), -1);
+    assert_null(private_file_open(&file, "moved/../escape"));
+    assert_null(private_file_open(&file, "moved/"));
+    assert_int_equal(rmdir("moved"), 0);
+    assert_int_equal(rmdir("parent"), 0);
+    assert_int_equal(chdir(".."), 0);
+    assert_int_equal(rmdir(root), 0);
+}
+
 int main(void)
 {
-    const struct CMUnitTest tests[] = {cmocka_unit_test(test_private_writes)};
+    const struct CMUnitTest tests[] = {cmocka_unit_test(test_private_writes),
+                                       cmocka_unit_test(test_rename_during_write)};
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

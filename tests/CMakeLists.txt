@@ -61,7 +61,7 @@ target_include_directories(test_paths PRIVATE
 )
 target_compile_options(test_paths PRIVATE ${XBOING_STRICT_WARNINGS} -Werror ${CMOCKA_WARNING_FIXUPS})
 target_compile_definitions(test_paths PRIVATE ${XBOING_SECURE_ENV_DEFS})
-target_link_libraries(test_paths PRIVATE ${CMOCKA_LIBRARIES})
+target_link_libraries(test_paths PRIVATE checked_fs ${CMOCKA_LIBRARIES})
 
 # setgid privilege helper tests — links sys_priv.c directly.
 add_executable(test_sys_priv test_sys_priv.c ${CMAKE_SOURCE_DIR}/src/sys_priv.c)

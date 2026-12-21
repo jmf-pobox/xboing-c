@@ -130,6 +130,9 @@ install(FILES packaging/icons/xboing-256.png
     DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps"
     RENAME xboing.png)
 
+add_library(checked_fs STATIC src/checked_fs.c)
+target_compile_options(checked_fs PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
+
 # --- SDL2 renderer library (optional) ---------------------------------------
 
 if(SDL2_FOUND)
@@ -150,6 +153,7 @@ if(SDL2_FOUND AND SDL2_image_FOUND)
     )
     target_compile_options(sdl2_texture PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
     target_link_libraries(sdl2_texture PUBLIC SDL2::SDL2 SDL2_image::SDL2_image)
+    target_link_libraries(sdl2_texture PRIVATE checked_fs)
 endif()
 
 # --- SDL2 font rendering library (optional) ---------------------------------
@@ -205,6 +209,7 @@ if(SDL2_FOUND AND SDL2_mixer_FOUND)
     )
     target_compile_options(sdl2_audio PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
     target_link_libraries(sdl2_audio PUBLIC SDL2::SDL2 SDL2_mixer::SDL2_mixer)
+    target_link_libraries(sdl2_audio PRIVATE checked_fs)
 endif()
 
 # --- SDL2 input mapping library (optional) -----------------------------------
@@ -359,6 +364,7 @@ target_link_libraries(score_system PUBLIC score_logic)
 # cycling.  Delegates block creation via injected callback.
 
 add_library(level_system STATIC src/level_system.c)
+target_link_libraries(level_system PRIVATE checked_fs)
 target_include_directories(level_system PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
@@ -497,6 +503,7 @@ target_compile_options(message_system PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
 # Replaces the legacy binary format with htonl/ntohl byte ordering.
 
 add_library(private_file STATIC src/private_file.c)
+target_link_libraries(private_file PRIVATE checked_fs)
 target_compile_options(private_file PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
 
 add_library(highscore_io STATIC src/highscore_io.c)
@@ -579,6 +586,7 @@ target_link_libraries(config_io PRIVATE parse_util private_file)
 # for levels, sounds, scores, and save files.
 
 add_library(paths STATIC src/paths.c)
+target_link_libraries(paths PRIVATE checked_fs)
 target_include_directories(paths PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )

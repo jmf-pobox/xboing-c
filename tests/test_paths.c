@@ -219,7 +219,7 @@ static void ignore_local_installed_assets(paths_config_t *cfg)
 static void test_checked_text(void **state)
 {
     (void)state;
-    char text[] = "A\n\r\033\177\xc2\x85\xe2\x80\xa8ZÉ猫🎮";
+    char text[] = "A\n\r\033\177\xc2\x85\xe2\x80\xa8\u202e\u2066\u2069\u200f\u061cZÉ猫🎮";
     const char *expected = "AZÉ猫🎮";
     FILE *out = tmpfile();
     assert_non_null(out);

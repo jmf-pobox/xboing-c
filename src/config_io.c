@@ -13,6 +13,7 @@
  */
 
 #include "config_io.h"
+#include "checked_fs.h"
 #include "checked_input.h"
 
 #include <ctype.h>
@@ -331,7 +332,7 @@ config_io_result_t config_io_read(const char *path, config_data_t *data)
 
     config_io_init(data);
 
-    FILE *fp = private_file_read(path);
+    FILE *fp = checked_regular_read(path);
     if (!fp)
     {
         return CONFIG_IO_ERR_OPEN;

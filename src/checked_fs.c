@@ -1,0 +1,95 @@
+#define _GNU_SOURCE
+#include "checked_fs.h"
+#include "checked_input.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* Pin each parent before looking up the next component. Allow user-selected
+ * directory links, but never traverse a link with elevated privileges. */
+static int walk_directory(char *path, bool create)
+{
+    int flags = O_DIRECTORY | O_CLOEXEC;
+#if defined(O_PATH)
+    flags |= O_PATH;
+#elif defined(O_SEARCH)
+    flags |= O_SEARCH;
+#else
+    flags |= O_RDONLY;
+#endif
+    if (getegid() != getgid() || geteuid() != getuid())
+        flags |= O_NOFOLLOW;
+    int fd = open(path[0] == '/' ? "/" : ".", flags);
+    char *cursor = NULL;
+    for (char *part = strtok_r(path, "/", &cursor); fd >= 0 && part;
+         part = strtok_r(NULL, "/", &cursor))
+    {
+        if (strcmp(part, ".") == 0)
+            continue;
+        int next = openat(fd, part, flags);
+        if (next < 0 && create && errno == ENOENT &&
+            (mkdirat(fd, part, 0700) == 0 || errno == EEXIST))
+            next = openat(fd, part, flags | O_NOFOLLOW);
+        close(fd);
+        fd = next;
+    }
+    return fd;
+}
+
+int checked_parent(const char *path, char *leaf, size_t size, bool create)
+{
+    char copy[1024];
+    if (!checked_path_copy(copy, sizeof(copy), path))
+        return -1;
+    char *slash = strrchr(copy, '/');
+    const char *name = slash ? slash + 1 : copy;
+    if (!safe_leaf(name) || !checked_path_copy(leaf, size, name))
+        return -1;
+    if (slash)
+        slash[slash == copy ? 1 : 0] = '\0';
+    else
+        copy[0] = '\0';
+    return walk_directory(copy, create);
+}
+
+DIR *checked_directory(const char *path)
+{
+    char copy[1024];
+    if (!checked_path_copy(copy, sizeof(copy), path))
+        return NULL;
+    int parent = walk_directory(copy, false);
+    if (parent < 0)
+        return NULL;
+    int fd = openat(parent, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    close(parent);
+    if (fd < 0)
+        return NULL;
+    DIR *stream = fdopendir(fd);
+    if (!stream)
+        close(fd);
+    return stream;
+}
+
+FILE *checked_regular_read(const char *path)
+{
+    char name[1024];
+    int parent = checked_parent(path, name, sizeof(name), false);
+    if (parent < 0)
+        return NULL;
+    int flags = O_RDONLY | O_NONBLOCK | O_CLOEXEC;
+    if (getegid() != getgid() || geteuid() != getuid())
+        flags |= O_NOFOLLOW;
+    int fd = openat(parent, name, flags);
+    close(parent);
+    if (fd < 0)
+        return NULL;
+    struct stat st;
+    FILE *fp = NULL;
+    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode))
+        fp = fdopen(fd, "r");
+    if (!fp)
+        close(fd);
+    return fp;
+}

@@ -1,76 +1,45 @@
-/* Create private files next to their destinations so rename stays atomic. */
+/* Create and publish each private file in the same pinned directory. */
 #include "private_file.h"
-#include "checked_input.h"
+#include "checked_fs.h"
 
 #include <errno.h>
 #include <fcntl.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/stat.h>
+#include <inttypes.h>
+#include <sys/random.h>
 #include <unistd.h>
 
-FILE *private_file_read(const char *path)
+static int create_temporary(private_file_t *file)
 {
-    char checked[1024];
-    if (!checked_path_copy(checked, sizeof(checked), path))
-        return NULL;
-    /* A player's own config and save files can be links. Never follow a
-     * final link when reading under the shared leaderboard's privileges. */
-    int flags = O_RDONLY | O_NONBLOCK;
-    if (getegid() != getgid() || geteuid() != getuid())
-        flags |= O_NOFOLLOW;
-    int fd = open(checked, flags);
-    if (fd < 0)
-        return NULL;
-    struct stat st;
-    FILE *fp = NULL;
-    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode))
-        fp = fdopen(fd, "r");
-    if (!fp)
-        close(fd);
-    return fp;
+    for (int i = 0; i < 16; ++i)
+    {
+        uint64_t nonce;
+        if (getentropy(&nonce, sizeof(nonce)) != 0)
+            return -1;
+        snprintf(file->temporary, sizeof(file->temporary), ".xboing-%016" PRIx64, nonce);
+        int fd = openat(file->parent, file->temporary,
+                        O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC | O_NOFOLLOW, 0600);
+        if (fd >= 0 || errno != EEXIST)
+            return fd;
+    }
+    return -1;
 }
 
 FILE *private_file_open(private_file_t *file, const char *path)
 {
-    if (!checked_path_copy(file->destination, sizeof(file->destination), path))
-    {
+    file->parent = checked_parent(path, file->destination, sizeof(file->destination), true);
+    if (file->parent < 0)
         return NULL;
-    }
-    char *temporary = file->temporary;
-    size_t length = strlen(file->destination);
-    memcpy(temporary, file->destination, length);
-    memcpy(temporary + length, ".XXXXXX", sizeof(".XXXXXX"));
-
-    /* Attempt creation directly. Existing XDG directories keep their modes.
-     * A non-directory component will fail the next mkdir or mkstemp. */
-    for (char *p = temporary; *p; ++p)
+    int fd = create_temporary(file);
+    if (fd >= 0)
     {
-        if (*p != '/' || p == temporary || p[-1] == '/')
-        {
-            continue;
-        }
-        *p = '\0';
-        int result = mkdir(temporary, 0700);
-        *p = '/';
-        if (result != 0 && errno != EEXIST)
-        {
-            return NULL;
-        }
-    }
-
-    int fd = mkstemp(temporary);
-    if (fd < 0)
-    {
-        return NULL;
-    }
-    FILE *fp = fdopen(fd, "w");
-    if (!fp)
-    {
+        FILE *fp = fdopen(fd, "w");
+        if (fp)
+            return fp;
         close(fd);
-        unlink(temporary);
+        unlinkat(file->parent, file->temporary, 0);
     }
-    return fp;
+    close(file->parent);
+    return NULL;
 }
 
 private_result_t private_file_finish(const private_file_t *file, FILE *fp, int write_result)
@@ -78,10 +47,12 @@ private_result_t private_file_finish(const private_file_t *file, FILE *fp, int w
     private_result_t result = PRIVATE_WRITE_ERROR;
     if (fclose(fp) == 0 && write_result >= 0)
     {
-        if (rename(file->temporary, file->destination) == 0)
-            return PRIVATE_OK;
-        result = PRIVATE_RENAME_ERROR;
+        result = renameat(file->parent, file->temporary, file->parent, file->destination) == 0
+                     ? PRIVATE_OK
+                     : PRIVATE_RENAME_ERROR;
     }
-    (void)unlink(file->temporary);
+    if (result != PRIVATE_OK)
+        unlinkat(file->parent, file->temporary, 0);
+    close(file->parent);
     return result;
 }

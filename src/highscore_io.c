@@ -5,6 +5,7 @@
  */
 
 #include "highscore_io.h"
+#include "checked_fs.h"
 #include "checked_input.h"
 #include "private_file.h"
 
@@ -538,7 +539,7 @@ highscore_io_result_t highscore_io_read(const char *path, highscore_table_t *tab
 
     highscore_io_init_table(table);
 
-    FILE *fp = private_file_read(path);
+    FILE *fp = checked_regular_read(path);
     if (!fp)
     {
         return HIGHSCORE_IO_ERR_OPEN;
@@ -601,45 +602,14 @@ highscore_io_result_t highscore_io_write(const char *path, const highscore_table
  * file, and a crash leaves a corrupt file that the next successful
  * write replaces.  Trade-off documented in ADR-041.
  */
-static highscore_io_result_t write_table_inplace(const char *path, const highscore_table_t *table)
+static highscore_io_result_t write_table_inplace(FILE *fp, const highscore_table_t *table)
 {
-    int fd = open(path, O_WRONLY | O_NOFOLLOW);
-    if (fd < 0)
-    {
-        return HIGHSCORE_IO_ERR_OPEN;
-    }
-    /* fdopen first, ftruncate second: if fdopen fails, the file
-     * still has its old contents.  Truncating before fdopen would
-     * leave a zero-length leaderboard on the rare allocation
-     * failure. */
-    FILE *fp = fdopen(fd, "w");
-    if (!fp)
-    {
-        close(fd);
-        return HIGHSCORE_IO_ERR_OPEN;
-    }
-    if (ftruncate(fileno(fp), 0) != 0)
-    {
-        fclose(fp);
+    if (fseek(fp, 0, SEEK_SET) != 0 || ftruncate(fileno(fp), 0) != 0)
         return HIGHSCORE_IO_ERR_WRITE;
-    }
     highscore_table_t sorted = *table;
     highscore_io_sort(&sorted);
-    if (write_table_json(fp, &sorted) < 0)
-    {
-        fclose(fp);
+    if (write_table_json(fp, &sorted) < 0 || fflush(fp) != 0 || fsync(fileno(fp)) != 0)
         return HIGHSCORE_IO_ERR_WRITE;
-    }
-    fflush(fp);
-    if (fsync(fileno(fp)) != 0)
-    {
-        fclose(fp);
-        return HIGHSCORE_IO_ERR_WRITE;
-    }
-    if (fclose(fp) != 0)
-    {
-        return HIGHSCORE_IO_ERR_WRITE;
-    }
     return HIGHSCORE_IO_OK;
 }
 
@@ -673,6 +643,11 @@ void highscore_io_sort(highscore_table_t *table)
  * Global atomic insert — read-modify-write under flock with uid dedup.
  * ========================================================================= */
 
+static highscore_io_result_t update_locked(FILE *fp, unsigned long score, unsigned long level,
+                                           unsigned long game_time, unsigned long timestamp,
+                                           unsigned long user_id, const char *name,
+                                           const char *master_text);
+
 highscore_io_result_t
 highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigned long level,
                                   unsigned long game_time, unsigned long timestamp,
@@ -690,28 +665,10 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
      * and locking out other users from a leaderboard the package
      * promised to keep shared.  Surface the missing directory as an
      * OPEN error instead — sysadmin can fix the install. */
-    struct stat parent_st;
-    char parent[1024];
-    char checked[1024];
-    if (!checked_path_copy(checked, sizeof(checked), path))
+    char leaf[1024];
+    int parent = checked_parent(path, leaf, sizeof(leaf), false);
+    if (parent < 0)
         return HIGHSCORE_IO_ERR_OPEN;
-    path = checked;
-    memcpy(parent, checked, strlen(checked) + 1);
-    {
-        char *slash = strrchr(parent, '/');
-        if (slash && slash != parent)
-        {
-            *slash = '\0';
-        }
-        else
-        {
-            parent[0] = '\0';
-        }
-    }
-    if (parent[0] != '\0' && (stat(parent, &parent_st) != 0 || !S_ISDIR(parent_st.st_mode)))
-    {
-        return HIGHSCORE_IO_ERR_OPEN;
-    }
 
     /* Lock file lives next to the table file.  flock(LOCK_EX)
      * serializes concurrent writers (multiple users finishing games
@@ -722,9 +679,9 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
      * install or a test/dev path could still leave the directory
      * writable.  O_NOFOLLOW refuses to open a symlink at the leaf
      * in either case. */
-    char lock_path[sizeof(checked) + sizeof(".lock")];
-    size_t length = strlen(checked);
-    memcpy(lock_path, checked, length);
+    char lock_path[sizeof(leaf) + sizeof(".lock")];
+    size_t length = strlen(leaf);
+    memcpy(lock_path, leaf, length);
     memcpy(lock_path + length, ".lock", sizeof(".lock"));
 
     /* O_RDONLY suffices for flock — we never write to the lock file,
@@ -733,36 +690,66 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
      * if a non-postinst path created the file under an umask of 0022
      * (giving 0644 rather than 0664), a second user could no longer
      * acquire the lock.  Read-only open avoids that umask trap. */
-    int lock_fd = open(lock_path, O_CREAT | O_RDONLY | O_NOFOLLOW, 0660);
+    const int flags = O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC;
+    int lock_fd = openat(parent, lock_path, O_CREAT | O_RDONLY | flags, 0660);
     if (lock_fd < 0)
     {
+        close(parent);
         return HIGHSCORE_IO_ERR_OPEN;
     }
-    if (flock(lock_fd, LOCK_EX) != 0)
+    struct stat st;
+    if (fstat(lock_fd, &st) != 0 || !S_ISREG(st.st_mode) || flock(lock_fd, LOCK_EX) != 0)
     {
         close(lock_fd);
+        close(parent);
         return HIGHSCORE_IO_ERR_OPEN;
     }
 
-    /* Re-read from disk so we see any concurrent updates. */
-    highscore_table_t table;
-    highscore_io_result_t rd = highscore_io_read(path, &table);
-    if (rd == HIGHSCORE_IO_ERR_VERSION)
+    /* Keep the same table inode from the locked read through the final flush. */
+    int fd = openat(parent, leaf, O_RDWR | flags);
+    close(parent);
+    highscore_io_result_t result = HIGHSCORE_IO_ERR_OPEN;
+    if (fd >= 0)
     {
-        /* Refuse to clobber a wrong-version file under the global lock —
-         * the player would lose other users' scores.  Sysadmin must
-         * resolve before any further global writes. */
-        flock(lock_fd, LOCK_UN);
-        close(lock_fd);
+        FILE *fp = NULL;
+        if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode))
+            fp = fdopen(fd, "r+");
+        if (fp)
+        {
+            result =
+                update_locked(fp, score, level, game_time, timestamp, user_id, name, master_text);
+            if (fclose(fp) != 0 && result == HIGHSCORE_IO_OK)
+                result = HIGHSCORE_IO_ERR_WRITE;
+        }
+        else
+            close(fd);
+    }
+    flock(lock_fd, LOCK_UN);
+    close(lock_fd);
+    if (result == HIGHSCORE_IO_ERR_VERSION)
+    {
         fputs("xboing: global high score file ", stderr);
         print_single_line(stderr, path);
         fputs(" has unsupported version; refusing to overwrite\n", stderr);
-        return HIGHSCORE_IO_ERR_VERSION;
     }
-    if (rd != HIGHSCORE_IO_OK)
+    return result;
+}
+
+static highscore_io_result_t update_locked(FILE *fp, unsigned long score, unsigned long level,
+                                           unsigned long game_time, unsigned long timestamp,
+                                           unsigned long user_id, const char *name,
+                                           const char *master_text)
+{
+    highscore_table_t table;
+    highscore_io_init_table(&table);
+    int rd = read_table_json(fp, &table);
+    if (ferror(fp))
+        return HIGHSCORE_IO_ERR_READ;
+    if (rd == -2)
+        return HIGHSCORE_IO_ERR_VERSION;
+    if (rd < 0)
     {
-        /* File missing or unparseable — initialise an empty table.
-         * Postinst seeds the file but a sysadmin may have wiped it. */
+        /* An empty or corrupt file can be repopulated under the lock. */
         highscore_io_init_table(&table);
     }
 
@@ -791,8 +778,6 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
     }
     if (existing_count > 0 && score <= existing_best)
     {
-        flock(lock_fd, LOCK_UN);
-        close(lock_fd);
         return HIGHSCORE_IO_ERR_NOT_RANKED;
     }
     if (existing_count > 0)
@@ -823,8 +808,6 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
     int rank = highscore_io_predict_rank(&table, score) - 1;
     if (rank < 0)
     {
-        flock(lock_fd, LOCK_UN);
-        close(lock_fd);
         return HIGHSCORE_IO_ERR_NOT_RANKED;
     }
     for (int i = HIGHSCORE_NUM_ENTRIES - 1; i > rank; i--)
@@ -864,12 +847,7 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
      * change the inode and leave the global file owned by the calling
      * user, after which they could edit the leaderboard directly.
      * See write_table_inplace's docstring and ADR-041. */
-    highscore_io_result_t wr = write_table_inplace(path, &table);
-
-    flock(lock_fd, LOCK_UN);
-    close(lock_fd);
-
-    return wr;
+    return write_table_inplace(fp, &table);
 }
 
 highscore_io_result_t highscore_io_insert(highscore_table_t *table, unsigned long score,

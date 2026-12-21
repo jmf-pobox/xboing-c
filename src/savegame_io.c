@@ -5,6 +5,7 @@
  */
 
 #include "savegame_io.h"
+#include "checked_fs.h"
 #include "private_file.h"
 
 #include <errno.h>
@@ -1027,7 +1028,7 @@ savegame_io_result_t savegame_io_read(const char *path, savegame_data_t *data)
 
     savegame_io_init(data);
 
-    FILE *fp = private_file_read(path);
+    FILE *fp = checked_regular_read(path);
     if (!fp)
     {
         return SAVEGAME_IO_ERR_OPEN;
@@ -1108,7 +1109,7 @@ savegame_io_result_t savegame_level_read(const char *path, savegame_level_t *lev
 
     savegame_level_init(level);
 
-    FILE *fp = private_file_read(path);
+    FILE *fp = checked_regular_read(path);
     if (!fp)
     {
         return SAVEGAME_IO_ERR_OPEN;

@@ -16,6 +16,7 @@
 #include <sys/stat.h> /* struct stat, stat() */
 #include <unistd.h>   /* issetugid (macOS/BSD secure-env fallback) */
 
+#include "checked_fs.h"
 #include "checked_input.h"
 #include "xboing_paths.h"
 
@@ -414,7 +415,7 @@ static paths_status_t resolve_readable_dir(const paths_config_t *cfg, const char
         st = build_path(probe, sizeof(probe), cfg->install_data_dir, subdir, NULL, NULL);
         if (st == PATHS_TRUNCATED)
             return PATHS_TRUNCATED;
-        DIR *d = opendir(probe);
+        DIR *d = checked_directory(probe);
         if (d != NULL)
         {
             closedir(d);
@@ -483,7 +484,7 @@ paths_status_t paths_install_data_dir(const paths_config_t *cfg, const char *sub
          * scanner) needs.  stat()+S_ISDIR would let a perms-locked dir
          * through, then fail later in the subsystem's directory scan
          * with a worse error message. */
-        DIR *d = opendir(buf);
+        DIR *d = checked_directory(buf);
         if (d != NULL)
         {
             closedir(d);

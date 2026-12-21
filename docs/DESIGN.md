@@ -4626,8 +4626,9 @@ one player's data to other local accounts.
 
 The config, save and personal score writers use `private_file_open`.
 It creates missing directories with mode 0700 and leaves existing
-directories alone. `mkstemp` creates a unique file with mode 0600 next
-to the destination. Each writer closes its file before renaming it.
+directories alone. `openat` creates a unique file with mode 0600 next
+to the destination using an exclusive create and a random name. Each
+writer closes its file before renaming it in the pinned directory.
 The player's chosen parent directories must be trusted. The file formats
 stay unchanged.
 
@@ -4828,9 +4829,13 @@ The original level writer opens its destination directly
 **Decision.** In `src/checked_input.h`, `checked_path_copy` rejects
 control characters, malformed UTF-8 and parent components.
 `checked_child_path` accepts only a single file name below its root.
-`single_line_copy` drops control characters and never splits a UTF-8
-character when shortening a label. `src/private_file.c` checks for
-regular files on reads and rejects final symbolic links while elevated.
+`single_line_copy` drops control characters, including directional
+overrides, and never splits a UTF-8 character when shortening a label.
+`src/checked_fs.c` walks directory components by descriptor, checks for
+regular files on reads and rejects symbolic links while elevated.
+`src/private_file.c` uses the same directory descriptor for temporary
+file creation, cleanup and replacement, even if the parent is renamed.
+`src/highscore_io.c` locks the sidecar and updates the same open score file.
 The editor uses the same private temporary file and atomic rename as
 personal scores, saves and preferences (ADR-075).
 

@@ -10,6 +10,7 @@
  */
 
 #include "level_system.h"
+#include "checked_fs.h"
 #include "checked_input.h"
 
 #include <stdio.h>
@@ -193,10 +194,7 @@ level_system_status_t level_system_load_file(level_system_t *ctx, const char *pa
         return LEVEL_SYS_ERR_NULL_ARG;
     }
 
-    char checked[1024];
-    if (!checked_path_copy(checked, sizeof(checked), path))
-        return LEVEL_SYS_ERR_FILE_NOT_FOUND;
-    FILE *fp = fopen(checked, "r");
+    FILE *fp = checked_regular_read(path);
     if (fp == NULL)
     {
         return LEVEL_SYS_ERR_FILE_NOT_FOUND;

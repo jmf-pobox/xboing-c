@@ -6,8 +6,9 @@
 
 typedef struct
 {
+    int parent;
     char destination[1024];
-    char temporary[1024 + sizeof(".XXXXXX")];
+    char temporary[sizeof(".xboing-0000000000000000")];
 } private_file_t;
 
 typedef enum
@@ -17,8 +18,6 @@ typedef enum
     PRIVATE_RENAME_ERROR
 } private_result_t;
 
-/* Read regular files only. Refuse final symlinks while elevated. */
-FILE *private_file_read(const char *path);
 /* Finish every successful open, including when the serializer failed. */
 FILE *private_file_open(private_file_t *file, const char *path);
 private_result_t private_file_finish(const private_file_t *file, FILE *fp, int write_result);
