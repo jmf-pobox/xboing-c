@@ -18,37 +18,23 @@ jobs:
           persist-credentials: false
       - run: make sonar-scope
 
-  coverage:
-    needs: scope
-    # Enable only after both projects use CI analysis. Forks have no scan token.
-    if: >-
-      vars.SONAR_SPLIT_ENABLED == 'true' &&
-      (github.event_name != 'pull_request' ||
-       (github.event.pull_request.head.repo.full_name == github.repository &&
-        github.actor != 'dependabot[bot]'))
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-      - run: |
-          sudo apt-get update
-          sudo apt-get install -y gcovr python3-coverage libcmocka-dev \
-            libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev
-          make sonar-coverage JOBS=4
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: sonar-coverage
-          path: build-coverage/sonar-*.xml
-          if-no-files-found: error
-
   formula-coverage:
-    # Inherit the scan eligibility checks, including fork and Dependabot skips.
-    needs: coverage
+    needs: scope
+    # Only the bound repository can request project-scoped analysis tokens.
+    if: >-
+      github.repository == 'jmf-pobox/xboing-c' &&
+      vars.SONAR_SPLIT_ENABLED == 'true' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master') ||
+       (github.event_name == 'pull_request' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.user.login != 'dependabot[bot]' &&
+        github.actor != 'dependabot[bot]'))
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - run: make formula-coverage
         env:
@@ -60,32 +46,83 @@ jobs:
           if-no-files-found: error
 
   scan:
-    needs: [coverage, formula-coverage]
+    needs: formula-coverage
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        scope: [maintained, original]
+        include:
+          - scope: maintained
+            project: jmf-pobox_xboing-c
+          - scope: original
+            project: jmf-pobox_xboing-c-original
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Require the tested revision to include the PR base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git merge-base --is-ancestor "$BASE" HEAD; then
+            echo '::error::Merge the current target branch into the PR before analysis.'
+            exit 1
+          fi
       - if: matrix.scope == 'maintained'
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Measure changed C and Python lines
+        if: matrix.scope == 'maintained'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD^' }}
+        run: |
+          nix run .#changed-coverage -- "$BASE"
+          cat build/nix/sonar/changed.md >> "$GITHUB_STEP_SUMMARY"
+      - if: matrix.scope == 'maintained'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sonar-coverage
-          path: build-coverage
+          path: |
+            build/nix/sonar/sonar-*.xml
+            build/nix/sonar/changed.*
+            build/nix/sonar/compile_commands.json
+          if-no-files-found: error
       - if: matrix.scope == 'maintained'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: formula-coverage
           path: build-coverage
-      - run: cp sonar-${{ matrix.scope }}.properties sonar-project.properties
+      - run: |
+          cp sonar-${{ matrix.scope }}.properties sonar-project.properties
+          grep -Fx 'sonar.projectKey=${{ matrix.project }}' sonar-project.properties
       - if: matrix.scope == 'maintained'
         run: |
-          echo 'sonar.coverageReportPaths=build-coverage/sonar-c.xml,build-coverage/sonar-formula.xml' >> sonar-project.properties
-          echo 'sonar.python.coverage.reportPaths=build-coverage/sonar-python.xml' >> sonar-project.properties
+          cat >> sonar-project.properties <<'EOF'
+          sonar.cfamily.compile-commands=build/nix/sonar/compile_commands.json
+          sonar.coverageReportPaths=build/nix/sonar/sonar-c.xml,build-coverage/sonar-formula.xml
+          sonar.python.coverage.reportPaths=build/nix/sonar/sonar-python.xml
+          EOF
+      - name: Request a short-lived SonarQube Cloud token
+        id: sonar-auth
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2.0
+        with:
+          sonar-region: us
+          project-key: ${{ matrix.project }}
+          export-env: false
       - uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_TOKEN: ${{ steps.sonar-auth.outputs.sonar-token }}
+          SONAR_REGION: us
+        with:
+          args: >-
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=600

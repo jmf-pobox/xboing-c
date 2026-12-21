@@ -45,18 +45,33 @@ classifies Python files under `tests/` as tests. Ruby tests are classified
 the same way. `make formula-coverage` uses Homebrew's Ruby
 runtime to check the formula dependencies and measure the lines executed
 when loading it. `make check` runs it whenever `brew` is on the path.
-The macOS job runs only after the Linux coverage job succeeds.
-C tests and fuzz harnesses
-remain in the source analysis so security rules cover their file operations.
+The macOS job sends the formula report to the maintained scan. That scan
+builds with Nix on Linux so Sonar can use the CMake compilation database
+with the same compiler, headers and paths as the tests. C tests and fuzz
+harnesses remain in the source analysis. The original scan uses automatic
+C configuration and receives no coverage reports.
+
+Both scans check out the PR head and require it to include the target
+revision. If this check fails, merge the target branch into the PR branch.
+Both scans wait up to 600 seconds for their quality gate. A failed gate
+fails the job. Only scan jobs receive `id-token: write`.
+
+Run `nix run .#changed-coverage -- origin/master` from a clean Linux
+checkout. The default base is `origin/master`. CI uses the PR base, the
+previous push revision or `HEAD^` for manual runs. The maintained scan
+publishes `changed.md` in the job summary and saves `changed.json`, both
+XML reports and `compile_commands.json` in the `sonar-coverage` artifact.
+When no executable C or Python lines changed, the percentage is `null`.
 
 To activate [CI analysis for both projects](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/monorepo-support):
 
 1. In the US region, keep `jmf-pobox_xboing-c` and add
    `jmf-pobox_xboing-c-original` under `jmf-pobox`. Bind both to
    `jmf-pobox/xboing-c` as a monorepo. Use `master` for both.
-2. Set the GitHub Actions secret `SONAR_TOKEN` with Execute Analysis
-   permission on both projects. Fork and Dependabot PRs run only the
-   offline check.
+2. Enable secretless analysis for GitHub Actions in the SonarQube Cloud
+   organization. Each job exchanges its GitHub OpenID Connect (OIDC)
+   identity for a short-lived token scoped to its project. Fork and
+   Dependabot PRs run only the offline check.
 3. Once the workflow is on `master`, turn off automatic analysis for both
    projects. Set the Actions variable `SONAR_SPLIT_ENABLED` to `true`.
 4. Run **Actions → SonarQube → Run workflow** on `master`. Verify both

@@ -22,6 +22,7 @@ direnv or an active development shell.
 | `nix run .#verify` | Run quality, test and sanitize |
 | `nix run .#visual` | Compare gameplay with the original X11 references under Xvfb (Linux) |
 | `nix run .#coverage` | Run instrumented tests and report coverage with gcovr (Linux) |
+| `nix run .#changed-coverage -- origin/master` | Measure changed C and Python lines in a clean Linux checkout and write reports under `build/nix/sonar` |
 | `nix flake check -L` | Build and run the native tests from the flake source in the Nix build environment |
 
 The shell uses GCC 16 on Linux and requires Clang and compiler-rt 22.1.8

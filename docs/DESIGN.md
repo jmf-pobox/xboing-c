@@ -4772,3 +4772,21 @@ because the fortified libc headers require optimization. Compare coverage
 with runs using the same compiler and flags. Keep Debian builds in their
 native environment and Homebrew bottles on their target platforms (ADR-078).
 Players need no Nix installation.
+
+## ADR-081: Run SonarQube analysis with project-scoped credentials
+
+**Date:** 2026-12-21
+
+**Context.** The maintained game and archived X11 code have separate
+SonarQube Cloud projects. CMake records absolute paths to the compiler
+and headers, and only the maintained project has coverage reports.
+
+**Decision.** `.github/workflows/sonar.yml` exchanges GitHub OIDC
+credentials for a short-lived token per project and waits for both
+quality gates. The maintained scan runs `scripts/changed-coverage.sh`
+through the Makefile and `flake.nix` on the scanner host. The archive
+keeps automatic C configuration. Both scans use the same revision.
+
+**Consequences.** No stored scan token is required. Each PR head must
+include its base revision. Fork and Dependabot PRs retain the offline
+scope check. A failed quality gate fails its scan job.
