@@ -514,6 +514,7 @@ quality: ## Run formatting, static analysis, lint and developer tool checks.
 
 dev-check: quality ## Check source quality, debug tests and sanitizers.
 	$(MAKE) test
+	XBOING_TEST_BUILD="$(BUILD_DIR)" python3 -B tests/test_cli_output.py
 	$(MAKE) asan-test
 
 nix-check: ## Evaluate all platforms, run sandboxed tests and exercise the development shell.

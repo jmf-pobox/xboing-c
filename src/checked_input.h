@@ -17,13 +17,15 @@ static inline size_t printable_width(const char *s)
     if (p[0] < 0xc2 || p[0] > 0xf4)
         return 0;
     size_t width = p[0] < 0xe0 ? 2 : (p[0] < 0xf0 ? 3 : 4);
+    unsigned int code = p[0] & (0x7fu >> width);
     for (size_t i = 1; i < width; ++i)
+    {
         if ((p[i] & 0xc0) != 0x80)
             return 0;
-    if ((p[0] == 0xc2 && p[1] < 0xa0) || (p[0] == 0xe0 && p[1] < 0xa0) ||
-        (p[0] == 0xed && p[1] >= 0xa0) || (p[0] == 0xf0 && p[1] < 0x90) ||
-        (p[0] == 0xf4 && p[1] >= 0x90) ||
-        (p[0] == 0xe2 && p[1] == 0x80 && (p[2] == 0xa8 || p[2] == 0xa9)))
+        code = (code << 6) | (p[i] & 0x3fu);
+    }
+    if (code < 0xa0 || (width == 3 && code < 0x800) || (width == 4 && code < 0x10000) ||
+        (code >= 0xd800 && code <= 0xdfff) || code > 0x10ffff || code == 0x2028 || code == 0x2029)
         return 0;
     return width;
 }
@@ -82,8 +84,7 @@ static inline bool checked_path_copy(char *dst, size_t size, const char *src)
     while (src[used])
     {
         const char *p = src + used;
-        if ((used == 0 || p[-1] == '/') && p[0] == '.' && p[1] == '.' &&
-            (p[2] == '/' || p[2] == '\0'))
+        if ((used == 0 || p[-1] == '/') && strcspn(p, "/") == 2 && strncmp(p, "..", 2) == 0)
             return false;
         size_t width = printable_width(p);
         if (width == 0 || width >= size - used)
