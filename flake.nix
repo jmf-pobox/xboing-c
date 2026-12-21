@@ -30,7 +30,7 @@
             markdownlint-cli2 coreutils gnugrep gnused gawk perl
           ] ++ lib.optionals linux [
             gdb gcovr lcov xvfb-run xorg-server xauth xdotool xwininfo xprop
-            imagemagick binutils
+            imagemagick binutils python3Packages.diff-cover
           ];
           commands = {
             build = "build";
@@ -76,6 +76,10 @@
             '' + (if linux then ''
               # The sanitizer intercepts sdl2-compat's dlopen of SDL3.
               export XBOING_SDL3_LIB=${lib.getLib pkgs.sdl3}/lib
+              # CMake cannot record the Nix compiler wrapper's implicit includes.
+              export XBOING_SONAR_INCLUDES="${lib.concatMapStringsSep " "
+                (pkg: "-isystem ${lib.getDev pkg}/include")
+                (with pkgs; [ SDL2 SDL2_image SDL2_mixer SDL2_ttf cmocka libx11 xorgproto ])}"
               # Nix's fortified libc headers require optimization.
               export COVERAGE_OPT=-Og
             '' else ''
@@ -85,6 +89,12 @@
           };
           apps = lib.mapAttrs (name: target: app name "make ${target}") commands // {
             play = app "play" ''bash -ec 'make build; exec "$BUILD_DIR/xboing" "$@"' xboing'';
+          } // lib.optionalAttrs linux {
+            changed-coverage = app "changed-coverage" ''bash -ec '
+              if (( $# > 1 )); then echo "Usage: nix run .#changed-coverage -- [base-ref]" >&2; exit 2; fi
+              export COVERAGE_BASE="''${1:-origin/master}"
+              exec make changed-coverage
+            ' xboing'';
           };
           checks.native = stdenv.mkDerivation {
             name = "xboing-native-tests";

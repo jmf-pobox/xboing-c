@@ -15,6 +15,7 @@ the scripts directly from another script or doc.
 | `visual-check` | `visual_capture.sh` (per screen) + `visual_check.py` |
 | `audio-literals` | `audio-literals.sh` |
 | `audio-literals-check` | `audio-literals-check.sh` |
+| `changed-coverage` | `changed-coverage.sh` (Linux Nix shell; invokes `make sonar-coverage`) |
 
 ## Indirect (script-to-script)
 

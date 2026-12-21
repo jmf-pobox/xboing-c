@@ -8,7 +8,7 @@
 | `test.yml` | Build & Test | Push to master, PRs | Matrix: Debug build + ctest, ASan build + ctest |
 | `nix.yml` | Nix development | Push to master, PRs | `make nix-check` on Linux x86-64, Linux ARM64 and Apple Silicon macOS |
 | `docs.yml` | Docs | Push to master, PRs | `markdownlint` on all .md files |
-| `sonar.yml` | SonarQube | Push to master, PRs, manual | Offline scope check and two opt-in scans; see `docs/CI.md` |
+| `sonar.yml` | SonarQube | Push to master, PRs, manual | Offline scope check, Nix changed-line coverage and two OIDC-authenticated quality gates; see `docs/CI.md` |
 | `apt.yml` | Publish APT | Successful Release, manual | Test upgrades, sign the APT index and deploy to GitHub Pages |
 | `release.yml` | Release | `v*` tag push | Build .deb, publish Release, SLSA provenance, smoke-install, build + upload Homebrew bottles (`bottle`), emit tap-bump notes (`bottle-notes`) — see `docs/RELEASING.md` |
 
