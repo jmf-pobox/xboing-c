@@ -60,7 +60,9 @@
             UV_PYTHON_DOWNLOADS = "never";
             shellHook = ''
               unset CPATH C_INCLUDE_PATH CPLUS_INCLUDE_PATH LIBRARY_PATH PYTHONPATH LD_LIBRARY_PATH
-              unset CMAKE_PREFIX_PATH CMAKE_TOOLCHAIN_FILE PKG_CONFIG_LIBDIR
+              unset CMAKE_TOOLCHAIN_FILE PKG_CONFIG_LIBDIR
+              # Prefer pinned SDL configs even when Homebrew exports its prefix.
+              export CMAKE_PREFIX_PATH="${lib.makeSearchPathOutput "dev" "" buildInputs}"
               export CC=${stdenv.cc}/bin/cc
               export CLANGD_FLAGS="--compile-commands-dir=$(git rev-parse --show-toplevel)/$BUILD_DIR"
             '' + lib.optionalString linux ''
