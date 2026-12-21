@@ -84,24 +84,25 @@ static void parse_data_dirs(paths_config_t *cfg, const char *dirs)
     if (dirs == NULL || dirs[0] == '\0')
         return;
 
-    /* Work on a local copy so we don't modify the input. */
-    char tmp[PATHS_MAX_PATH * PATHS_MAX_DATA_DIRS];
-    size_t len = strlen(dirs);
-    if (len >= sizeof(tmp))
-        return;
-    memcpy(tmp, dirs, len);
-    tmp[len] = '\0';
-
-    char *saveptr = NULL;
-    const char *tok = strtok_r(tmp, ":", &saveptr);
-    while (tok != NULL && cfg->xdg_data_dirs_count < PATHS_MAX_DATA_DIRS)
+    /* A long or invalid entry must not hide the other complete roots. */
+    while (*dirs && cfg->xdg_data_dirs_count < PATHS_MAX_DATA_DIRS)
     {
-        if (checked_path_copy(cfg->xdg_data_dirs[cfg->xdg_data_dirs_count], PATHS_MAX_PATH, tok))
+        char entry[PATHS_MAX_PATH];
+        size_t len = strcspn(dirs, ":");
+        const char *start = dirs;
+        dirs += len;
+        if (*dirs == ':')
+            ++dirs;
+        if (!len || len >= sizeof(entry))
+            continue;
+        memcpy(entry, start, len);
+        entry[len] = '\0';
+        char *dest = cfg->xdg_data_dirs[cfg->xdg_data_dirs_count];
+        if (checked_path_copy(dest, PATHS_MAX_PATH, entry))
         {
-            strip_trailing_slash(cfg->xdg_data_dirs[cfg->xdg_data_dirs_count]);
+            strip_trailing_slash(dest);
             cfg->xdg_data_dirs_count++;
         }
-        tok = strtok_r(NULL, ":", &saveptr);
     }
 }
 

@@ -187,7 +187,8 @@ static void test_read_only_regular_files(void **state)
     assert_int_equal(symlink(tmp_path, link_path), 0);
     config_io_result_t result = config_io_read(link_path, &data);
     assert_int_equal(unlink(link_path), 0);
-    assert_int_equal(result, CONFIG_IO_ERR_OPEN);
+    assert_int_equal(result, CONFIG_IO_OK);
+    assert_int_equal(data.speed, 7);
     assert_int_equal(config_io_read(tmp_path, &data), CONFIG_IO_OK);
     assert_int_equal(data.speed, 7);
     assert_int_equal(config_io_read(".", &data), CONFIG_IO_ERR_OPEN);

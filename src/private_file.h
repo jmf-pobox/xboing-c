@@ -17,7 +17,7 @@ typedef enum
     PRIVATE_RENAME_ERROR
 } private_result_t;
 
-/* Read regular files only. Refuse symlinks at the final component. */
+/* Read regular files only. Refuse final symlinks while elevated. */
 FILE *private_file_read(const char *path);
 /* Finish every successful open, including when the serializer failed. */
 FILE *private_file_open(private_file_t *file, const char *path);

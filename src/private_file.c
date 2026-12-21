@@ -14,7 +14,12 @@ FILE *private_file_read(const char *path)
     char checked[1024];
     if (!checked_path_copy(checked, sizeof(checked), path))
         return NULL;
-    int fd = open(checked, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    /* A player's own config and save files can be links. Never follow a
+     * final link when reading under the shared leaderboard's privileges. */
+    int flags = O_RDONLY | O_NONBLOCK;
+    if (getegid() != getgid() || geteuid() != getuid())
+        flags |= O_NOFOLLOW;
+    int fd = open(checked, flags);
     if (fd < 0)
         return NULL;
     struct stat st;

@@ -4829,12 +4829,12 @@ The original level writer opens its destination directly
 Paths reject control characters, malformed UTF-8 and parent components.
 Single-line display text drops control characters and never splits a
 UTF-8 character when shortening a label. `src/private_file.c` checks for
-regular files on reads and rejects a symbolic link at the final component.
+regular files on reads and rejects final symbolic links while elevated.
 The editor uses the same private temporary file and atomic rename as
 personal scores, saves and preferences (ADR-075).
 
 **Consequences.** Paths with spaces, non-ASCII names and `./` roots still
-work. Use a direct path instead of a `..` component, and regular files for
-private data. Saving over a link replaces the link and leaves its target
+work. Use a direct path instead of a `..` component. Unprivileged reads
+can follow links to regular files. Saving over a link replaces it and leaves its target
 alone. Parent directories remain trusted. The level format and the
 installed global leaderboard's ownership and locking contract are unchanged.

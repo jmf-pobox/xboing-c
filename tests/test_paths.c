@@ -245,6 +245,21 @@ static void test_checked_text(void **state)
     assert_false(checked_child_path(line, sizeof(line), "ok", "../other"));
 }
 
+static void test_long_search_list_keeps_complete_entries(void **state)
+{
+    (void)state;
+    paths_config_t cfg;
+    char dirs[PATHS_MAX_PATH * PATHS_MAX_DATA_DIRS + 64];
+    memset(dirs, 'a', sizeof(dirs));
+    memcpy(dirs, "/first:/", 8);
+    memcpy(dirs + sizeof(dirs) - sizeof(":/last"), ":/last", sizeof(":/last"));
+    assert_int_equal(paths_init_explicit(&cfg, "/home/test", NULL, NULL, dirs, NULL, NULL, NULL),
+                     PATHS_OK);
+    assert_int_equal(cfg.xdg_data_dirs_count, 2);
+    assert_string_equal(cfg.xdg_data_dirs[0], "/first");
+    assert_string_equal(cfg.xdg_data_dirs[1], "/last");
+}
+
 static void test_reject_invalid_roots(void **state)
 {
     (void)state;
@@ -1213,6 +1228,7 @@ int main(void)
         /* Group 2: Level files */
         cmocka_unit_test(test_level_legacy_override),
         cmocka_unit_test(test_reject_invalid_roots),
+        cmocka_unit_test(test_long_search_list_keeps_complete_entries),
         cmocka_unit_test(test_checked_text),
         cmocka_unit_test(test_reject_asset_traversal),
         cmocka_unit_test(test_level_cwd_fallback),
