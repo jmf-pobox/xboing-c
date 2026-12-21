@@ -214,8 +214,7 @@ level_system_status_t level_system_load_file(level_system_t *ctx, const char *pa
     }
 
     /* Copy title, truncating if necessary */
-    strncpy(ctx->title, buf, LEVEL_TITLE_MAX - 1);
-    ctx->title[LEVEL_TITLE_MAX - 1] = '\0';
+    snprintf(ctx->title, sizeof(ctx->title), "%.*s", LEVEL_TITLE_MAX - 1, buf);
 
     /* Line 2: Time bonus */
     if (fgets(buf, (int)sizeof(buf), fp) == NULL)

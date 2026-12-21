@@ -3,7 +3,52 @@
 This document covers building, toolchain, quality gates, and packaging.
 Read it in full before writing any code.
 
-## Build Commands
+## Development with Nix
+
+Install Nix with the `nix-command` and `flakes` experimental features
+enabled. Work from the root of a Git checkout. `flake.lock` pins the
+toolchain for x86-64 Linux, ARM64 Linux and Apple Silicon macOS. The first
+run downloads tools into the Nix store. These commands also work without
+direnv or an active development shell.
+
+| Command | Purpose |
+|---------|---------|
+| `nix develop` | Open the shell and use the existing Makefile commands |
+| `nix run .#build` | Configure and build with Ninja |
+| `nix run .#play` | Build and launch the game with normal player settings; pass flags after `--` |
+| `nix run .#test` | Build and run CTest |
+| `nix run .#sanitize` | Build and run AddressSanitizer and UndefinedBehaviorSanitizer |
+| `nix run .#quality` | Check formatting, static analysis, Markdown, audio and developer scripts |
+| `nix run .#verify` | Run quality, test and sanitize |
+| `nix run .#visual` | Compare gameplay with the original X11 references under Xvfb (Linux) |
+| `nix run .#coverage` | Run instrumented tests and report coverage with gcovr (Linux) |
+| `nix flake check -L` | Build and run the native tests from the flake source in the Nix build environment |
+
+The shell uses GCC 16 on Linux and requires Clang and compiler-rt 22.1.8
+or newer on macOS. If you built
+with Clang 21, remove `build/nix/debug` and `build/nix/asan` before
+rebuilding so CMake picks up the new compiler and sanitizer runtime.
+Pass `-- JOBS=2` to a build or test command to limit parallelism.
+Debug, sanitizer and coverage builds use `build/nix/debug`, `build/nix/asan`
+and `build/nix/coverage`. Native builds keep their own CMake caches.
+After changing the toolchain pin, clear the affected Nix build directories
+before reconfiguring. Stage new source files so the Git-backed flake sees them.
+
+For automatic activation, copy `.envrc.example` to `.envrc` only if it
+does not already exist. Otherwise merge its lines into your local file.
+Review it before `direnv allow`. Keep secrets in ignored files. Run
+`nix run .#build` once, then point clangd at `build/nix/debug/compile_commands.json`.
+The shell exports `CLANGD_FLAGS` for editors that read it.
+
+Nix supplies Python, PyYAML, coverage and uv. `make visual-check-setup`
+installs the optional model comparison client from `uv.lock` in `.tmp/venv`.
+The deterministic `visual` command needs no API key. To update pins, run
+`nix flake update nixpkgs` or `nix develop -c uv lock --upgrade`, review
+the corresponding lockfile and run `make nix-check`.
+
+## Native build commands
+
+Run these outside the Nix shell so CMake selects the host toolchain.
 
 ```bash
 cmake --preset debug                          # Configure (build/, Debug)
@@ -71,6 +116,9 @@ Key targets:
 | `make asan-test` | Run ctest under ASan + UBSan |
 | `make run` | Build and run the game |
 | `make check` | Run every CI gate locally (see Quality Gates) |
+| `make dev-check` | Run source quality, debug and sanitizer checks |
+| `make native-check` | Run the native development and packaging checks without Nix |
+| `make nix-check` | Evaluate the platform matrix, test the flake build, check the Python lock and run Nix verification |
 | `make format` | Apply clang-format in-place |
 | `make format-check` | Check formatting without modifying |
 | `make cppcheck-src` | Static analysis on src/ |
@@ -105,7 +153,8 @@ Key targets:
 
 ## Quality Gates
 
-Run `make check` before every PR. It runs the scanner scope check, the
+Run `make check` outside the Nix shell on a Debian-family development host
+with Nix installed before every PR. It runs `make nix-check`, the scanner scope check, the
 Homebrew formula check when available, the script path tests and these gates:
 
 1. `format-check` — clang-format dry-run
@@ -119,8 +168,9 @@ Homebrew formula check when available, the script path tests and these gates:
 8. `apt-test` — isolated signed repository and upgrade test on amd64
 9. `lts-check` — amd64 package compatibility in Docker
 
-`deb-lint` needs Debian packaging tools, so on macOS run gates 1-6
-individually and let CI cover `deb-lint`, `apt-test` and `lts-check`.
+On macOS use `make nix-check` and let CI cover `deb-lint`, `apt-test`
+and `lts-check`. The Nix shell refuses `make deb` to prevent accidentally
+shipping a binary linked to the Nix store. `make lts-deb` builds inside Docker.
 
 Zero warnings, zero errors, all tests green. Never let CI catch
 something you could have caught locally.
@@ -159,4 +209,5 @@ safety net for a 30-year-old C codebase.
 |----------|-------------|
 | `lint.yml` | clang-format, cppcheck |
 | `test.yml` | Matrix build: Debug + ASan, ctest |
+| `nix.yml` | Pinned development environment on all three Nix platforms |
 | `docs.yml` | markdownlint |

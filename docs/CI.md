@@ -11,6 +11,7 @@ the why.
 |------|----------|---------|
 | `.github/workflows/lint.yml` | Push to master, PRs | `clang-format` + `cppcheck` static gates |
 | `.github/workflows/test.yml` | Push to master, PRs, nightly | Build matrix + install-deb + install-brew matrix |
+| `.github/workflows/nix.yml` | Push to master, PRs | `make nix-check` on x86-64 Linux, ARM64 Linux and Apple Silicon macOS |
 | `.github/workflows/docs.yml` | `**/*.md` on master + PRs | markdownlint |
 | `.github/workflows/release.yml` | `v*` tag push | Build .deb, publish Release, SLSA provenance, smoke-install both artifacts, build + upload Homebrew bottles, emit tap bump notes |
 | `.github/workflows/sonar.yml` | Push to master, PRs, manual | Check scan scope and analyze maintained and archived code separately |

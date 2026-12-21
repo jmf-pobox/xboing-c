@@ -102,8 +102,7 @@ int message_system_update(message_system_t *ctx, int frame)
     if (ctx->clear_frame >= 0 && frame >= ctx->clear_frame)
     {
         /* Revert to default message. */
-        strncpy(ctx->current, ctx->default_msg, MESSAGE_MAX_LEN - 1);
-        ctx->current[MESSAGE_MAX_LEN - 1] = '\0';
+        memcpy(ctx->current, ctx->default_msg, sizeof(ctx->current));
         ctx->clear_frame = -1;
         ctx->changed = 1;
     }

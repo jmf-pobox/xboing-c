@@ -47,6 +47,7 @@ debian/xboing-dbgsym/
 .claude/scheduled_tasks.lock
 
 # direnv
+.venv/
 .envrc
 .envrc.local
 .direnv

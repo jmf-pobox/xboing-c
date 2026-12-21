@@ -482,7 +482,8 @@ Targeted single-screen comparison:
     --screen preview
 ```
 
-Requires `ANTHROPIC_API_KEY`. Run `make visual-check-setup` once.
+Requires `ANTHROPIC_API_KEY`. Run `nix develop -c make visual-check-setup`
+to install the optional dependencies pinned in `uv.lock`.
 
 ### User verification
 

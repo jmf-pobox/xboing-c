@@ -156,6 +156,16 @@ static void test_parse_comments(void **state)
     assert_int_equal(d.start_level, 5);
 }
 
+static void test_nickname_limit(void **state)
+{
+    (void)state;
+    write_raw("nickname = \"01234567890123456789extra\"\nspeed = 7\n");
+    config_data_t data;
+    assert_int_equal(config_io_read(tmp_path, &data), CONFIG_IO_OK);
+    assert_string_equal(data.nickname, "01234567890123456789");
+    assert_int_equal(data.speed, 7);
+}
+
 static void test_parse_blank_lines(void **state)
 {
     (void)state;
@@ -334,6 +344,7 @@ int main(void)
                                         teardown_tmpfile),
         /* Group 3: TOML parsing */
         cmocka_unit_test_setup_teardown(test_parse_comments, setup_tmpfile, teardown_tmpfile),
+        cmocka_unit_test_setup_teardown(test_nickname_limit, setup_tmpfile, teardown_tmpfile),
         cmocka_unit_test_setup_teardown(test_parse_blank_lines, setup_tmpfile, teardown_tmpfile),
         cmocka_unit_test_setup_teardown(test_parse_extra_whitespace, setup_tmpfile,
                                         teardown_tmpfile),

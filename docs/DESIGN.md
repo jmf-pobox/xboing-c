@@ -4750,3 +4750,25 @@ the rules or adding a sound, shake for 70 ticks only if it clears blocks.
 editor play-tests and restored saves discard transient effects. The same
 frame drawing code supports pixel readback before presentation in
 `tests/test_gameplay_pixels.c`.
+
+## ADR-080: Pin development tools separately from distribution builds
+
+**Date:** 2026-12-20
+
+**Context.** CMake caches compiler and library paths. Mixing host, Nix
+and Homebrew paths led to incompatible glibc and SDL libraries. GCC 16
+also diagnosed bounded string copies that passed with the native compiler.
+
+**Decision.** `flake.nix` and `flake.lock` define the development shell
+and native CTest check for Linux x86-64, Linux ARM64 and Apple Silicon.
+The Makefile owns the commands. The shell selects Ninja and separate
+directories under `build/nix`. `pyproject.toml` and `uv.lock` pin the
+optional Python comparison environment. `.github/workflows/nix.yml`
+exercises the development setup alongside native CI.
+
+**Consequences.** On Linux only the sanitizer test process needs an
+explicit SDL3 library path for SDL2 compatibility. Coverage uses `-Og`
+because the fortified libc headers require optimization. Compare coverage
+with runs using the same compiler and flags. Keep Debian builds in their
+native environment and Homebrew bottles on their target platforms (ADR-078).
+Players need no Nix installation.

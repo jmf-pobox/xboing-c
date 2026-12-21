@@ -226,8 +226,8 @@ static int read_config_toml(FILE *fp, config_data_t *data)
         }
         else if (strcmp(key, "nickname") == 0 && val_type == 's')
         {
-            strncpy(data->nickname, val, CONFIG_IO_MAX_NICKNAME_LEN);
-            data->nickname[CONFIG_IO_MAX_NICKNAME_LEN] = '\0';
+            snprintf(data->nickname, sizeof(data->nickname), "%.*s", CONFIG_IO_MAX_NICKNAME_LEN,
+                     val);
         }
         /* Unknown keys are silently ignored (forward compatibility). */
     }

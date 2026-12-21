@@ -4,6 +4,10 @@ This project uses **bd** (beads) for issue tracking. Run `bd onboard` to get sta
 
 ## Quick Reference
 
+Use `nix run .#build`, `nix run .#test`, `nix run .#verify` and
+`nix run .#play` from the repository root. Run the full `make check`
+outside the Nix shell for native Debian packaging. See `docs/BUILDING.md`.
+
 ```bash
 bd ready              # Find available work
 bd show <id>          # View issue details

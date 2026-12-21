@@ -119,6 +119,21 @@ static void test_auto_clear_reverts_to_default(void **state)
     message_system_destroy(ctx);
 }
 
+static void test_long_default_after_clear(void **state)
+{
+    (void)state;
+    message_system_t *ctx = message_system_create();
+    char text[MESSAGE_MAX_LEN + 1];
+    memset(text, 'a', MESSAGE_MAX_LEN);
+    text[MESSAGE_MAX_LEN] = '\0';
+    message_system_set_default(ctx, text);
+    message_system_set(ctx, "temporary", 1, 0);
+    message_system_update(ctx, MESSAGE_CLEAR_DELAY);
+    text[MESSAGE_MAX_LEN - 1] = '\0';
+    assert_string_equal(message_system_get_text(ctx), text);
+    message_system_destroy(ctx);
+}
+
 static void test_auto_clear_only_fires_once(void **state)
 {
     (void)state;
@@ -204,6 +219,7 @@ int main(void)
         /* Group 3: Auto-clear behavior */
         cmocka_unit_test(test_auto_clear_fires),
         cmocka_unit_test(test_auto_clear_reverts_to_default),
+        cmocka_unit_test(test_long_default_after_clear),
         cmocka_unit_test(test_auto_clear_only_fires_once),
         /* Group 4: Default message */
         cmocka_unit_test(test_set_default),
