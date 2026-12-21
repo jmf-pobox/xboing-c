@@ -5,6 +5,7 @@
  */
 
 #include "highscore_io.h"
+#include "checked_input.h"
 #include "private_file.h"
 
 #include <errno.h>
@@ -36,17 +37,7 @@ static void sanitize_text_inplace(char *s)
     {
         return;
     }
-    char *w = s;
-    for (const char *r = s; *r; r++)
-    {
-        unsigned char c = (unsigned char)*r;
-        if (c < 0x20 || c == 0x7F || (c >= 0x80 && c <= 0x9F))
-        {
-            continue;
-        }
-        *w++ = (char)c;
-    }
-    *w = '\0';
+    single_line_copy(s, strlen(s) + 1, s);
 }
 
 /* =========================================================================
@@ -547,7 +538,7 @@ highscore_io_result_t highscore_io_read(const char *path, highscore_table_t *tab
 
     highscore_io_init_table(table);
 
-    FILE *fp = fopen(path, "r");
+    FILE *fp = private_file_read(path);
     if (!fp)
     {
         return HIGHSCORE_IO_ERR_OPEN;
@@ -578,8 +569,8 @@ highscore_io_result_t highscore_io_write(const char *path, const highscore_table
     }
 
     /* Only personal scores use rename. Global scores retain the root:games inode. */
-    char tmp_path[1024 + sizeof(".XXXXXX")];
-    FILE *fp = private_file_open(path, tmp_path, sizeof(tmp_path));
+    private_file_t file;
+    FILE *fp = private_file_open(&file, path);
     if (!fp)
     {
         return HIGHSCORE_IO_ERR_OPEN;
@@ -589,26 +580,10 @@ highscore_io_result_t highscore_io_write(const char *path, const highscore_table
     highscore_table_t sorted = *table;
     highscore_io_sort(&sorted);
 
-    if (write_table_json(fp, &sorted) < 0)
-    {
-        fclose(fp);
-        (void)remove(tmp_path);
+    private_result_t result = private_file_finish(&file, fp, write_table_json(fp, &sorted));
+    if (result == PRIVATE_WRITE_ERROR)
         return HIGHSCORE_IO_ERR_WRITE;
-    }
-
-    if (fclose(fp) != 0)
-    {
-        (void)remove(tmp_path);
-        return HIGHSCORE_IO_ERR_WRITE;
-    }
-
-    if (rename(tmp_path, path) != 0)
-    {
-        (void)remove(tmp_path);
-        return HIGHSCORE_IO_ERR_RENAME;
-    }
-
-    return HIGHSCORE_IO_OK;
+    return result == PRIVATE_OK ? HIGHSCORE_IO_OK : HIGHSCORE_IO_ERR_RENAME;
 }
 
 /*
@@ -717,7 +692,11 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
      * OPEN error instead — sysadmin can fix the install. */
     struct stat parent_st;
     char parent[1024];
-    snprintf(parent, sizeof(parent), "%s", path);
+    char checked[1024];
+    if (!checked_path_copy(checked, sizeof(checked), path))
+        return HIGHSCORE_IO_ERR_OPEN;
+    path = checked;
+    memcpy(parent, checked, strlen(checked) + 1);
     {
         char *slash = strrchr(parent, '/');
         if (slash && slash != parent)
@@ -743,8 +722,10 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
      * install or a test/dev path could still leave the directory
      * writable.  O_NOFOLLOW refuses to open a symlink at the leaf
      * in either case. */
-    char lock_path[1024];
-    snprintf(lock_path, sizeof(lock_path), "%s.lock", path);
+    char lock_path[sizeof(checked) + sizeof(".lock")];
+    size_t length = strlen(checked);
+    memcpy(lock_path, checked, length);
+    memcpy(lock_path + length, ".lock", sizeof(".lock"));
 
     /* O_RDONLY suffices for flock — we never write to the lock file,
      * only acquire/release the lock on its fd.  Opening O_RDWR would
@@ -773,10 +754,9 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
          * resolve before any further global writes. */
         flock(lock_fd, LOCK_UN);
         close(lock_fd);
-        fprintf(stderr,
-                "xboing: global high score file %s has unsupported version; "
-                "refusing to overwrite\n",
-                path);
+        fputs("xboing: global high score file ", stderr);
+        print_single_line(stderr, path);
+        fputs(" has unsupported version; refusing to overwrite\n", stderr);
         return HIGHSCORE_IO_ERR_VERSION;
     }
     if (rd != HIGHSCORE_IO_OK)

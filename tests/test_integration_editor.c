@@ -15,6 +15,7 @@
  * Requires: SDL_VIDEODRIVER=dummy, SDL_AUDIODRIVER=dummy
  */
 
+#include <fcntl.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stddef.h>
@@ -335,8 +336,7 @@ static void test_editor_draw_block(void **vstate)
 
     /* Draw a block at grid position via mouse button.
      * Cell (2, 3) center: col=3 → x≈3*55+27=192, row=2 → y≈2*32+16=80 */
-    editor_draw_action_t action =
-        editor_system_mouse_button(f->ctx->editor, 192, 80, 1, 1);
+    editor_draw_action_t action = editor_system_mouse_button(f->ctx->editor, 192, 80, 1, 1);
 
     /* Should have drawn */
     assert_int_equal(action, EDITOR_ACTION_DRAW);
@@ -485,10 +485,11 @@ typedef struct
 {
     game_ctx_t *ctx;
     char tmp_levels_dir[300];
+    int levels_fd;
     char *prev_levels_dir; /* heap-owned strdup of caller's prior value, or NULL */
 } save_fixture_t;
 
-static int setup_edit_save(void **vstate)
+static int setup_pre_edit_save(void **vstate)
 {
     save_fixture_t *f = calloc(1, sizeof(*f));
     assert_non_null(f);
@@ -498,15 +499,36 @@ static int setup_edit_save(void **vstate)
     const char *existing = getenv("XBOING_LEVELS_DIR");
     f->prev_levels_dir = existing ? strdup(existing) : NULL;
 
-    snprintf(f->tmp_levels_dir, sizeof(f->tmp_levels_dir),
-             ".tmp/test_integration_editor_levels_%d", (int)getpid());
+    assert_true(!existing || f->prev_levels_dir != NULL);
+    memcpy(f->tmp_levels_dir, ".tmp/editor-save-XXXXXX", sizeof(".tmp/editor-save-XXXXXX"));
     (void)mkdir(".tmp", 0700);
-    (void)mkdir(f->tmp_levels_dir, 0700);
-    setenv("XBOING_LEVELS_DIR", f->tmp_levels_dir, 1);
+    assert_non_null(mkdtemp(f->tmp_levels_dir));
+    f->levels_fd = open(f->tmp_levels_dir, O_DIRECTORY | O_RDONLY | O_NOFOLLOW);
+    assert_true(f->levels_fd >= 0);
+    assert_int_equal(setenv("XBOING_LEVELS_DIR", f->tmp_levels_dir, 1), 0);
 
     char *argv[] = {arg_prog, NULL};
     f->ctx = game_create(1, argv);
     assert_non_null(f->ctx);
+
+    *vstate = f;
+    return 0;
+}
+
+static FILE *open_saved_level(const save_fixture_t *f)
+{
+    int fd = openat(f->levels_fd, "level80.data", O_RDONLY | O_NOFOLLOW);
+    assert_true(fd >= 0);
+    FILE *fp = fdopen(fd, "r");
+    if (!fp)
+        close(fd);
+    return fp;
+}
+
+static int setup_edit_save(void **vstate)
+{
+    assert_int_equal(setup_pre_edit_save(vstate), 0);
+    save_fixture_t *f = *vstate;
 
     /* Enter EDIT mode; the LEVEL->NONE auto-load looks for
      * <tmp>/editor.data, which doesn't exist -- on_load_level fails
@@ -523,11 +545,12 @@ static int teardown_edit_save(void **vstate)
 {
     save_fixture_t *f = (save_fixture_t *)*vstate;
 
-    char saved_path[512];
-    snprintf(saved_path, sizeof(saved_path), "%s/level80.data", f->tmp_levels_dir);
-    (void)unlink(saved_path);
-
     game_destroy(f->ctx);
+    (void)unlinkat(f->levels_fd, "level80.data", 0);
+    (void)unlinkat(f->levels_fd, "sentinel", 0);
+    (void)unlinkat(f->levels_fd, "editor.data", 0);
+    close(f->levels_fd);
+
     (void)rmdir(f->tmp_levels_dir);
 
     if (f->prev_levels_dir)
@@ -541,6 +564,23 @@ static int teardown_edit_save(void **vstate)
     }
     free(f);
     return 0;
+}
+
+static void test_save_preserves_link_target(void **vstate)
+{
+    save_fixture_t *f = *vstate;
+    int fd = openat(f->levels_fd, "sentinel", O_CREAT | O_EXCL | O_WRONLY, 0600);
+    assert_true(fd >= 0);
+    assert_int_equal(close(fd), 0);
+    assert_int_equal(symlinkat("sentinel", f->levels_fd, "level80.data"), 0);
+    editor_system_key_input(f->ctx->editor, EDITOR_KEY_SAVE);
+    resolve_dialogue_submit(f->ctx, "80");
+    struct stat st;
+    assert_int_equal(fstatat(f->levels_fd, "sentinel", &st, 0), 0);
+    assert_int_equal(st.st_size, 0);
+    assert_int_equal(fstatat(f->levels_fd, "level80.data", &st, AT_SYMLINK_NOFOLLOW), 0);
+    assert_true(S_ISREG(st.st_mode));
+    assert_true(st.st_size > 0);
 }
 
 static void test_editor_save_writes_real_time_bonus(void **vstate)
@@ -574,10 +614,7 @@ static void test_editor_save_writes_real_time_bonus(void **vstate)
     resolve_dialogue_submit(ctx, "80");
     assert_int_equal(sdl2_state_current(ctx->state), SDL2ST_EDIT);
 
-    char saved_path[512];
-    snprintf(saved_path, sizeof(saved_path), "%s/level80.data", f->tmp_levels_dir);
-
-    FILE *fp = fopen(saved_path, "r");
+    FILE *fp = open_saved_level(f);
     assert_non_null(fp);
 
     char line1[256];
@@ -629,8 +666,8 @@ static void test_editor_save_preserves_counter_and_random(void **vstate)
     /* Confirm the seed actually set counter_slide/random before saving --
      * otherwise a passing test would prove nothing about the save path. */
     block_system_render_info_t info;
-    assert_int_equal(
-        block_system_get_render_info(ctx->block, counter_row, counter_col, &info), BLOCK_SYS_OK);
+    assert_int_equal(block_system_get_render_info(ctx->block, counter_row, counter_col, &info),
+                     BLOCK_SYS_OK);
     assert_true(info.occupied);
     assert_int_equal(info.block_type, COUNTER_BLK);
     assert_int_equal(info.counter_slide, counter_slide);
@@ -649,10 +686,7 @@ static void test_editor_save_preserves_counter_and_random(void **vstate)
     assert_int_equal(editor_system_get_state(ctx->editor), EDITOR_STATE_DIALOGUE);
     resolve_dialogue_submit(ctx, "80");
 
-    char saved_path[512];
-    snprintf(saved_path, sizeof(saved_path), "%s/level80.data", f->tmp_levels_dir);
-
-    FILE *fp = fopen(saved_path, "r");
+    FILE *fp = open_saved_level(f);
     assert_non_null(fp);
 
     /* Lines 1-2 are title + time bonus; grid rows start at line 3 and
@@ -691,66 +725,9 @@ static void test_editor_save_preserves_counter_and_random(void **vstate)
  * pinning the actual bug fix rather than a title set some other way.
  * ========================================================================= */
 
-typedef struct
-{
-    game_ctx_t *ctx;
-    char tmp_levels_dir[300];
-    char *prev_levels_dir; /* heap-owned strdup of caller's prior value, or NULL */
-} pre_edit_save_fixture_t;
-
-static int setup_pre_edit_save(void **vstate)
-{
-    pre_edit_save_fixture_t *f = calloc(1, sizeof(*f));
-    assert_non_null(f);
-
-    const char *existing = getenv("XBOING_LEVELS_DIR");
-    f->prev_levels_dir = existing ? strdup(existing) : NULL;
-
-    snprintf(f->tmp_levels_dir, sizeof(f->tmp_levels_dir),
-             ".tmp/test_integration_editor_preedit_%d", (int)getpid());
-    (void)mkdir(".tmp", 0700);
-    (void)mkdir(f->tmp_levels_dir, 0700);
-    setenv("XBOING_LEVELS_DIR", f->tmp_levels_dir, 1);
-
-    /* No SDL2ST_EDIT transition here -- the test drives it itself, after
-     * seeding ctx->level's title, so mode_edit_enter's seed line sees a
-     * real title instead of the empty string a fresh level_system starts
-     * with. */
-    char *argv[] = {arg_prog, NULL};
-    f->ctx = game_create(1, argv);
-    assert_non_null(f->ctx);
-
-    *vstate = f;
-    return 0;
-}
-
-static int teardown_pre_edit_save(void **vstate)
-{
-    pre_edit_save_fixture_t *f = (pre_edit_save_fixture_t *)*vstate;
-
-    char saved_path[512];
-    snprintf(saved_path, sizeof(saved_path), "%s/level80.data", f->tmp_levels_dir);
-    (void)unlink(saved_path);
-
-    game_destroy(f->ctx);
-    (void)rmdir(f->tmp_levels_dir);
-
-    if (f->prev_levels_dir)
-    {
-        setenv("XBOING_LEVELS_DIR", f->prev_levels_dir, 1);
-        free(f->prev_levels_dir);
-    }
-    else
-    {
-        unsetenv("XBOING_LEVELS_DIR");
-    }
-    free(f);
-    return 0;
-}
-
 static void test_editor_save_preserves_real_level_title(void **vstate)
 {
-    pre_edit_save_fixture_t *f = (pre_edit_save_fixture_t *)*vstate;
+    save_fixture_t *f = *vstate;
     game_ctx_t *ctx = f->ctx;
 
     /* Seed ctx->level with a real level file's real title.
@@ -783,10 +760,7 @@ static void test_editor_save_preserves_real_level_title(void **vstate)
     resolve_dialogue_submit(ctx, "80");
     assert_int_equal(sdl2_state_current(ctx->state), SDL2ST_EDIT);
 
-    char saved_path[512];
-    snprintf(saved_path, sizeof(saved_path), "%s/level80.data", f->tmp_levels_dir);
-
-    FILE *fp = fopen(saved_path, "r");
+    FILE *fp = open_saved_level(f);
     assert_non_null(fp);
 
     char line1[256];
@@ -1226,6 +1200,8 @@ int main(void)
         cmocka_unit_test_setup_teardown(test_editor_clear_grid, setup_edit_mode, teardown),
         cmocka_unit_test_setup_teardown(test_editor_playtest_transition, setup_edit_mode, teardown),
         cmocka_unit_test_setup_teardown(test_editor_set_level_name, setup_edit_mode, teardown),
+        cmocka_unit_test_setup_teardown(test_save_preserves_link_target, setup_edit_save,
+                                        teardown_edit_save),
         cmocka_unit_test_setup_teardown(test_editor_save_writes_real_time_bonus, setup_edit_save,
                                         teardown_edit_save),
         cmocka_unit_test_setup_teardown(test_editor_save_preserves_counter_and_random,
@@ -1233,7 +1209,7 @@ int main(void)
 
         /* Level-title seeding on save/rename (bead xboing-dr1) */
         cmocka_unit_test_setup_teardown(test_editor_save_preserves_real_level_title,
-                                        setup_pre_edit_save, teardown_pre_edit_save),
+                                        setup_pre_edit_save, teardown_edit_save),
         cmocka_unit_test_setup_teardown(test_editor_rename_propagates_to_level_system,
                                         setup_edit_save, teardown_edit_save),
 

@@ -9,6 +9,7 @@
  */
 
 #include "game_modes.h"
+#include "checked_input.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -993,8 +994,9 @@ static const char *get_player_name(const game_ctx_t *ctx, char *fullname, size_t
     const char *user = getenv("USER");
     if (user != NULL && user[0] != '\0')
     {
-        snprintf(fullname, capacity, "%s", user);
-        return fullname;
+        single_line_copy(fullname, capacity, user);
+        if (fullname[0])
+            return fullname;
     }
     return "Player";
 }
@@ -1057,8 +1059,9 @@ static int submit_score(game_ctx_t *ctx, unsigned long score, unsigned long game
             highscore_io_result_t pwr = highscore_io_write(score_path, &ctx->hs_personal);
             if (pwr != HIGHSCORE_IO_OK)
             {
-                fprintf(stderr, "xboing: personal high score write to %s failed (code %d)\n",
-                        score_path, (int)pwr);
+                fputs("xboing: personal high score write to ", stderr);
+                print_single_line(stderr, score_path);
+                fprintf(stderr, " failed (code %d)\n", (int)pwr);
             }
         }
     }
@@ -1119,8 +1122,9 @@ static int submit_score(game_ctx_t *ctx, unsigned long score, unsigned long game
         }
         else if (gres != HIGHSCORE_IO_ERR_NOT_RANKED)
         {
-            fprintf(stderr, "xboing: global high score insert to %s failed (code %d)\n",
-                    global_path, (int)gres);
+            fputs("xboing: global high score insert to ", stderr);
+            print_single_line(stderr, global_path);
+            fprintf(stderr, " failed (code %d)\n", (int)gres);
         }
     }
 

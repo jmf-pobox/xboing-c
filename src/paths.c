@@ -16,32 +16,17 @@
 #include <sys/stat.h> /* struct stat, stat() */
 #include <unistd.h>   /* issetugid (macOS/BSD secure-env fallback) */
 
+#include "checked_input.h"
 #include "xboing_paths.h"
 
 /* --- Internal helpers ----------------------------------------------------- */
 
 /*
- * Safe string copy into a fixed buffer.  Returns 0 on success,
- * -1 if the source was truncated.
+ * Preserve the path API's zero-on-success convention.
  */
 static int safe_copy(char *dst, size_t dstsize, const char *src)
 {
-    if (dstsize == 0)
-        return -1;
-    if (src == NULL)
-    {
-        dst[0] = '\0';
-        return 0;
-    }
-    size_t len = strlen(src);
-    if (len >= dstsize)
-    {
-        memcpy(dst, src, dstsize - 1);
-        dst[dstsize - 1] = '\0';
-        return -1;
-    }
-    memcpy(dst, src, len + 1);
-    return 0;
+    return checked_path_copy(dst, dstsize, src) ? 0 : -1;
 }
 
 /*
@@ -52,10 +37,23 @@ static int safe_copy(char *dst, size_t dstsize, const char *src)
 static paths_status_t build_path(char *buf, size_t bufsize, const char *base, const char *a,
                                  const char *b, const char *c)
 {
-    int n = snprintf(buf, bufsize, "%s%s%s%s%s%s%s", base, a ? "/" : "", a ? a : "", b ? "/" : "",
-                     b ? b : "", c ? "/" : "", c ? c : "");
-    if (n < 0 || (size_t)n >= bufsize)
+    if (!checked_path_copy(buf, bufsize, base))
         return PATHS_TRUNCATED;
+    const char *parts[] = {a, b, c};
+    size_t used = strlen(buf);
+    for (size_t i = 0; i < 3; ++i)
+    {
+        if (!parts[i])
+            continue;
+        if (!safe_leaf(parts[i]))
+            return PATHS_NOT_FOUND;
+        if (bufsize - used < 2)
+            return PATHS_TRUNCATED;
+        buf[used++] = '/';
+        if (!checked_path_copy(buf + used, bufsize - used, parts[i]))
+            return PATHS_TRUNCATED;
+        used += strlen(buf + used);
+    }
     return PATHS_OK;
 }
 
@@ -90,7 +88,7 @@ static void parse_data_dirs(paths_config_t *cfg, const char *dirs)
     char tmp[PATHS_MAX_PATH * PATHS_MAX_DATA_DIRS];
     size_t len = strlen(dirs);
     if (len >= sizeof(tmp))
-        len = sizeof(tmp) - 1;
+        return;
     memcpy(tmp, dirs, len);
     tmp[len] = '\0';
 
@@ -98,9 +96,8 @@ static void parse_data_dirs(paths_config_t *cfg, const char *dirs)
     const char *tok = strtok_r(tmp, ":", &saveptr);
     while (tok != NULL && cfg->xdg_data_dirs_count < PATHS_MAX_DATA_DIRS)
     {
-        if (tok[0] != '\0')
+        if (checked_path_copy(cfg->xdg_data_dirs[cfg->xdg_data_dirs_count], PATHS_MAX_PATH, tok))
         {
-            safe_copy(cfg->xdg_data_dirs[cfg->xdg_data_dirs_count], PATHS_MAX_PATH, tok);
             strip_trailing_slash(cfg->xdg_data_dirs[cfg->xdg_data_dirs_count]);
             cfg->xdg_data_dirs_count++;
         }
@@ -170,8 +167,8 @@ paths_status_t paths_init_explicit(paths_config_t *cfg, const char *home, const 
     }
     else
     {
-        int n = snprintf(cfg->xdg_data_home, PATHS_MAX_PATH, "%s/.local/share", cfg->home);
-        if (n < 0 || (size_t)n >= PATHS_MAX_PATH)
+        if (build_path(cfg->xdg_data_home, PATHS_MAX_PATH, cfg->home, ".local", "share", NULL) !=
+            PATHS_OK)
             return PATHS_TRUNCATED;
     }
     strip_trailing_slash(cfg->xdg_data_home);
@@ -184,8 +181,8 @@ paths_status_t paths_init_explicit(paths_config_t *cfg, const char *home, const 
     }
     else
     {
-        int n = snprintf(cfg->xdg_config_home, PATHS_MAX_PATH, "%s/.config", cfg->home);
-        if (n < 0 || (size_t)n >= PATHS_MAX_PATH)
+        if (build_path(cfg->xdg_config_home, PATHS_MAX_PATH, cfg->home, ".config", NULL, NULL) !=
+            PATHS_OK)
             return PATHS_TRUNCATED;
     }
     strip_trailing_slash(cfg->xdg_config_home);
@@ -238,7 +235,7 @@ static paths_status_t resolve_asset(const paths_config_t *cfg, const char *subdi
                                     const char *filename, const char *legacy_dir, char *buf,
                                     size_t bufsize)
 {
-    if (filename == NULL || filename[0] == '\0')
+    if (!safe_leaf(filename))
         return PATHS_NOT_FOUND;
 
     paths_status_t st;
@@ -471,7 +468,7 @@ paths_status_t paths_user_data_dir(const paths_config_t *cfg, char *buf, size_t 
 paths_status_t paths_install_data_dir(const paths_config_t *cfg, const char *subdir, char *buf,
                                       size_t bufsize)
 {
-    if (cfg == NULL || subdir == NULL || buf == NULL || bufsize == 0)
+    if (cfg == NULL || !safe_leaf(subdir) || buf == NULL || bufsize == 0)
         return PATHS_NOT_FOUND;
 
     for (int i = 0; i < cfg->xdg_data_dirs_count; i++)

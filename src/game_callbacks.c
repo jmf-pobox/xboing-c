@@ -33,6 +33,7 @@
 #include "paddle_system.h"
 #include "paths.h"
 #include "presents_system.h"
+#include "private_file.h"
 #include "savegame_system.h"
 #include "score_logic.h"
 #include "score_system.h"
@@ -1024,7 +1025,8 @@ static char resolve_save_char(const game_ctx_t *ctx, int row, int col)
 static int editor_cb_save_level(const char *path, void *ud)
 {
     const game_ctx_t *ctx = ud;
-    FILE *fp = fopen(path, "w");
+    private_file_t file;
+    FILE *fp = private_file_open(&file, path);
     if (!fp)
         return 0;
 
@@ -1045,8 +1047,7 @@ static int editor_cb_save_level(const char *path, void *ud)
         fputc('\n', fp);
     }
 
-    fclose(fp);
-    return 1;
+    return private_file_finish(&file, fp, ferror(fp) ? -1 : 0) == PRIVATE_OK;
 }
 
 /*

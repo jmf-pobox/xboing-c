@@ -1,19 +1,41 @@
 /* Create private files next to their destinations so rename stays atomic. */
 #include "private_file.h"
+#include "checked_input.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
-FILE *private_file_open(const char *path, char *temporary, size_t size)
+FILE *private_file_read(const char *path)
 {
-    int n = snprintf(temporary, size, "%s.XXXXXX", path);
-    if (n < 0 || (size_t)n >= size)
+    char checked[1024];
+    if (!checked_path_copy(checked, sizeof(checked), path))
+        return NULL;
+    int fd = open(checked, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (fd < 0)
+        return NULL;
+    struct stat st;
+    FILE *fp = NULL;
+    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode))
+        fp = fdopen(fd, "r");
+    if (!fp)
+        close(fd);
+    return fp;
+}
+
+FILE *private_file_open(private_file_t *file, const char *path)
+{
+    if (!checked_path_copy(file->destination, sizeof(file->destination), path))
     {
         return NULL;
     }
+    char *temporary = file->temporary;
+    size_t length = strlen(file->destination);
+    memcpy(temporary, file->destination, length);
+    memcpy(temporary + length, ".XXXXXX", sizeof(".XXXXXX"));
 
     /* Attempt creation directly. Existing XDG directories keep their modes.
      * A non-directory component will fail the next mkdir or mkstemp. */
@@ -44,4 +66,17 @@ FILE *private_file_open(const char *path, char *temporary, size_t size)
         unlink(temporary);
     }
     return fp;
+}
+
+private_result_t private_file_finish(const private_file_t *file, FILE *fp, int write_result)
+{
+    private_result_t result = PRIVATE_WRITE_ERROR;
+    if (fclose(fp) == 0 && write_result >= 0)
+    {
+        if (rename(file->temporary, file->destination) == 0)
+            return PRIVATE_OK;
+        result = PRIVATE_RENAME_ERROR;
+    }
+    (void)unlink(file->temporary);
+    return result;
 }

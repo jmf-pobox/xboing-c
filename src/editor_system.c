@@ -8,6 +8,7 @@
  */
 
 #include "editor_system.h"
+#include "checked_input.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -214,12 +215,16 @@ editor_system_t *editor_system_create(const editor_system_callbacks_t *callbacks
     ctx->level_number = 0;
     ctx->no_sound = no_sound;
 
-    if (levels_dir_readable != NULL)
-        snprintf(ctx->levels_dir_readable, sizeof(ctx->levels_dir_readable), "%s",
-                 levels_dir_readable);
-    if (levels_dir_writable != NULL)
-        snprintf(ctx->levels_dir_writable, sizeof(ctx->levels_dir_writable), "%s",
-                 levels_dir_writable);
+    if ((levels_dir_readable &&
+         !checked_path_copy(ctx->levels_dir_readable, sizeof(ctx->levels_dir_readable),
+                            levels_dir_readable)) ||
+        (levels_dir_writable &&
+         !checked_path_copy(ctx->levels_dir_writable, sizeof(ctx->levels_dir_writable),
+                            levels_dir_writable)))
+    {
+        free(ctx);
+        return NULL;
+    }
 
     return ctx;
 }
@@ -943,7 +948,7 @@ static void finish_set_name(editor_system_t *ctx, int cancelled, const char *inp
         return;
     }
 
-    snprintf(ctx->level_title, sizeof(ctx->level_title), "%s", input);
+    editor_system_set_level_title(ctx, input);
     if (ctx->cb.on_set_name != NULL)
         ctx->cb.on_set_name(ctx->level_title, ctx->user_data);
     show_message(ctx, "Level name adjusted", 1);
@@ -1170,5 +1175,5 @@ void editor_system_set_level_title(editor_system_t *ctx, const char *title)
 {
     if (ctx == NULL || title == NULL)
         return;
-    snprintf(ctx->level_title, sizeof(ctx->level_title), "%s", title);
+    single_line_copy(ctx->level_title, sizeof(ctx->level_title), title);
 }

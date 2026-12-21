@@ -6,6 +6,7 @@
  */
 
 #include "sdl2_texture.h"
+#include "checked_input.h"
 
 #include <dirent.h>
 #include <stdbool.h>
@@ -253,7 +254,10 @@ static bool derive_key(const char *path, size_t base_dir_len, char *key_buf)
  */
 static int scan_directory(sdl2_texture_t *ctx, const char *dir_path, size_t base_dir_len)
 {
-    DIR *dir = opendir(dir_path);
+    char checked[1024];
+    if (!checked_path_copy(checked, sizeof(checked), dir_path))
+        return -1;
+    DIR *dir = opendir(checked);
     if (dir == NULL)
     {
         return -1;
@@ -272,8 +276,7 @@ static int scan_directory(sdl2_texture_t *ctx, const char *dir_path, size_t base
 
         /* Build full path. */
         char full_path[1024];
-        int n = snprintf(full_path, sizeof(full_path), "%s/%s", dir_path, entry->d_name);
-        if (n < 0 || (size_t)n >= sizeof(full_path))
+        if (!checked_child_path(full_path, sizeof(full_path), checked, entry->d_name))
         {
             failures++;
             continue;

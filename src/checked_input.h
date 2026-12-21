@@ -1,0 +1,114 @@
+/* Common boundaries for POSIX paths and single-line display text. */
+#ifndef XBOING_CHECKED_INPUT_H
+#define XBOING_CHECKED_INPUT_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
+
+/* Keep complete UTF-8 sequences together, including continuation bytes that
+ * look like C1 controls in isolation. Reject malformed and overlong encodings. */
+static inline size_t printable_width(const char *s)
+{
+    const unsigned char *p = (const unsigned char *)s;
+    if (p[0] < 0x80)
+        return p[0] >= 0x20 && p[0] != 0x7f ? 1 : 0;
+    if (p[0] < 0xc2 || p[0] > 0xf4)
+        return 0;
+    size_t width = p[0] < 0xe0 ? 2 : (p[0] < 0xf0 ? 3 : 4);
+    for (size_t i = 1; i < width; ++i)
+        if ((p[i] & 0xc0) != 0x80)
+            return 0;
+    if ((p[0] == 0xc2 && p[1] < 0xa0) || (p[0] == 0xe0 && p[1] < 0xa0) ||
+        (p[0] == 0xed && p[1] >= 0xa0) || (p[0] == 0xf0 && p[1] < 0x90) ||
+        (p[0] == 0xf4 && p[1] >= 0x90) ||
+        (p[0] == 0xe2 && p[1] == 0x80 && (p[2] == 0xa8 || p[2] == 0xa9)))
+        return 0;
+    return width;
+}
+
+/* May compact in place. Never emit half a character at the size limit. */
+static inline const char *single_line_copy(char *dst, size_t size, const char *src)
+{
+    size_t used = 0;
+    if (size == 0)
+        return "";
+    while (*src)
+    {
+        size_t width = printable_width(src);
+        if (!width)
+        {
+            ++src;
+            continue;
+        }
+        if (width >= size - used)
+            break;
+        for (size_t i = 0; i < width; ++i)
+            dst[used++] = *src++;
+    }
+    dst[used] = '\0';
+    return dst;
+}
+
+/* Terminal output must remain single-line even for data from older files. */
+static inline size_t print_single_line(FILE *stream, const char *text)
+{
+    size_t bytes = 0;
+    while (*text)
+    {
+        size_t width = printable_width(text);
+        if (width)
+        {
+            bytes += fwrite(text, 1, width, stream);
+            text += width;
+        }
+        else
+            ++text;
+    }
+    return bytes;
+}
+
+/* A path must be used verbatim or rejected. Never remove bytes or silently
+ * shorten a path: that could select a different file. Keep ./ for dev trees. */
+static inline bool checked_path_copy(char *dst, size_t size, const char *src)
+{
+    if (!size)
+        return false;
+    dst[0] = '\0';
+    if (!src || !*src)
+        return false;
+    size_t used = 0;
+    while (src[used])
+    {
+        const char *p = src + used;
+        if ((used == 0 || p[-1] == '/') && p[0] == '.' && p[1] == '.' &&
+            (p[2] == '/' || p[2] == '\0'))
+            return false;
+        size_t width = printable_width(p);
+        if (width == 0 || width >= size - used)
+            return false;
+        for (size_t i = 0; i < width; ++i)
+            dst[used++] = p[i];
+        dst[used] = '\0';
+    }
+    return true;
+}
+
+static inline bool safe_leaf(const char *name)
+{
+    return name && *name && !strchr(name, '/') && strcmp(name, ".") && strcmp(name, "..");
+}
+
+static inline bool checked_child_path(char *dst, size_t size, const char *dir, const char *leaf)
+{
+    if (!safe_leaf(leaf) || !checked_path_copy(dst, size, dir))
+        return false;
+    size_t n = strlen(dst);
+    if (size - n < 2)
+        return false;
+    dst[n++] = '/';
+    return checked_path_copy(dst + n, size - n, leaf);
+}
+
+#endif

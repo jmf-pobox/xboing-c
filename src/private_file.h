@@ -4,7 +4,23 @@
 
 #include <stdio.h>
 
-/* The caller owns the stream and must rename or remove the returned path. */
-FILE *private_file_open(const char *path, char *temporary, size_t size);
+typedef struct
+{
+    char destination[1024];
+    char temporary[1024 + sizeof(".XXXXXX")];
+} private_file_t;
+
+typedef enum
+{
+    PRIVATE_OK,
+    PRIVATE_WRITE_ERROR,
+    PRIVATE_RENAME_ERROR
+} private_result_t;
+
+/* Read regular files only. Refuse symlinks at the final component. */
+FILE *private_file_read(const char *path);
+/* Finish every successful open, including when the serializer failed. */
+FILE *private_file_open(private_file_t *file, const char *path);
+private_result_t private_file_finish(const private_file_t *file, FILE *fp, int write_result);
 
 #endif

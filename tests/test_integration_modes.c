@@ -404,8 +404,7 @@ static int setup_cheat(void **vstate)
 
     /* Paths are resolved inside game_create, so XDG_DATA_HOME must be
      * redirected BEFORE that call, not after. */
-    snprintf(f->tmp_xdg, sizeof(f->tmp_xdg), ".tmp/test_integration_modes_xdg_%d",
-             (int)getpid());
+    snprintf(f->tmp_xdg, sizeof(f->tmp_xdg), ".tmp/test_integration_modes_xdg_%d", (int)getpid());
     (void)mkdir(".tmp", 0700);
     (void)mkdir(f->tmp_xdg, 0700);
     setenv("XDG_DATA_HOME", f->tmp_xdg, 1);
@@ -657,19 +656,8 @@ static void test_game_aborts_on_level_load_failure(void **vstate)
     fputs("not a valid xboing level file\n", fp);
     fclose(fp);
 
-    /* strdup so a long pre-existing value round-trips exactly on restore
-     * (a fixed buffer would truncate it and corrupt the env for later tests). */
-    const char *prev = getenv("XBOING_LEVELS_DIR");
-    char *saved = prev ? strdup(prev) : NULL;
-    int set_rc = setenv("XBOING_LEVELS_DIR", dir, 1);
-
     char *argv[] = {arg_prog, NULL};
     game_ctx_t *ctx = game_create(1, argv);
-    /* Paths are resolved at create; restore the environment immediately.
-     * Capture the return code and assert at the end so a restore failure
-     * doesn't leak the temp dir via longjmp. */
-    int restore_rc = saved ? setenv("XBOING_LEVELS_DIR", saved, 1) : unsetenv("XBOING_LEVELS_DIR");
-    free(saved);
     if (ctx == NULL)
     {
         unlink(lvl_path); /* clean up before the assert longjmps out */
@@ -678,6 +666,8 @@ static void test_game_aborts_on_level_load_failure(void **vstate)
         return;
     }
 
+    /* Inject the per-game directory without modifying the process environment. */
+    memcpy(ctx->paths.xboing_levels_dir, dir, sizeof(dir));
     ctx->start_level = 1; /* pin to level01.data regardless of on-disk config */
     ctx->level_number = 1;
 
@@ -696,11 +686,8 @@ static void test_game_aborts_on_level_load_failure(void **vstate)
     unlink(lvl_path);
     rmdir(dir);
 
-    /* Env/mkdir bookkeeping asserted here (post-cleanup) so a failure can't
-     * silently make the test use the wrong levels dir or leak the temp dir. */
+    /* Assert after cleanup so the fixture directory never leaks. */
     assert_true(tmp_ok);
-    assert_int_equal(set_rc, 0);
-    assert_int_equal(restore_rc, 0);
 
     /* Must not corrupt into an empty-grid BONUS; refuse the game and return
      * to the title with no active session. */
@@ -756,9 +743,9 @@ static void test_rapid_transitions(void **vstate)
 
     /* Rapidly cycle through all modes — stress test transition logic */
     sdl2_state_mode_t modes[] = {
-        SDL2ST_PRESENTS, SDL2ST_INTRO,     SDL2ST_INSTRUCT, SDL2ST_DEMO,
-        SDL2ST_PREVIEW,  SDL2ST_KEYS,      SDL2ST_KEYSEDIT, SDL2ST_HIGHSCORE,
-        SDL2ST_BONUS,    SDL2ST_GAME,      SDL2ST_EDIT,     SDL2ST_PAUSE,
+        SDL2ST_PRESENTS, SDL2ST_INTRO, SDL2ST_INSTRUCT, SDL2ST_DEMO,
+        SDL2ST_PREVIEW,  SDL2ST_KEYS,  SDL2ST_KEYSEDIT, SDL2ST_HIGHSCORE,
+        SDL2ST_BONUS,    SDL2ST_GAME,  SDL2ST_EDIT,     SDL2ST_PAUSE,
     };
     int mode_count = (int)(sizeof(modes) / sizeof(modes[0]));
 
@@ -810,7 +797,8 @@ int main(void)
                                         teardown_cheat),
         cmocka_unit_test_setup_teardown(test_highscore_uses_login_for_empty_name, setup_cheat,
                                         teardown_cheat),
-        cmocka_unit_test_setup_teardown(test_highscore_missing_account, setup_cheat, teardown_cheat),
+        cmocka_unit_test_setup_teardown(test_highscore_missing_account, setup_cheat,
+                                        teardown_cheat),
         cmocka_unit_test_setup_teardown(test_uncheated_session_records_highscore, setup_cheat,
                                         teardown_cheat),
         cmocka_unit_test(test_grab_flag_applied),

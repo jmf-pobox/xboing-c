@@ -15,6 +15,7 @@
  */
 
 #include "game_init.h"
+#include "checked_input.h"
 #include "game_callbacks.h"
 #include "game_modes.h"
 #include "game_render.h"
@@ -131,32 +132,39 @@ static void print_usage(FILE *out)
                  "  -scores             Show high scores (personal + global)\n");
 }
 
+static void print_setting(const char *label, const char *value)
+{
+    fputs(label, stdout);
+    print_single_line(stdout, value);
+    putchar('\n');
+}
+
 static void print_setup_info(const paths_config_t *cfg)
 {
     char buf[PATHS_MAX_PATH];
     printf("xboing %s configuration:\n\n", XBOING_VERSION);
-    printf("  HOME              = %s\n", cfg->home);
-    printf("  XDG_DATA_HOME     = %s\n", cfg->xdg_data_home);
-    printf("  XDG_CONFIG_HOME   = %s\n", cfg->xdg_config_home);
+    print_setting("  HOME              = ", cfg->home);
+    print_setting("  XDG_DATA_HOME     = ", cfg->xdg_data_home);
+    print_setting("  XDG_CONFIG_HOME   = ", cfg->xdg_config_home);
     if (cfg->xboing_levels_dir[0])
-        printf("  XBOING_LEVELS_DIR = %s\n", cfg->xboing_levels_dir);
+        print_setting("  XBOING_LEVELS_DIR = ", cfg->xboing_levels_dir);
     if (cfg->xboing_sound_dir[0])
-        printf("  XBOING_SOUND_DIR  = %s\n", cfg->xboing_sound_dir);
+        print_setting("  XBOING_SOUND_DIR  = ", cfg->xboing_sound_dir);
     if (cfg->xboing_score_file[0])
-        printf("  XBOING_SCORE_FILE = %s\n", cfg->xboing_score_file);
+        print_setting("  XBOING_SCORE_FILE = ", cfg->xboing_score_file);
     printf("\nResolved paths:\n");
     if (paths_levels_dir_readable(cfg, buf, sizeof(buf)) == PATHS_OK)
-        printf("  Levels dir            = %s\n", buf);
+        print_setting("  Levels dir            = ", buf);
     if (paths_levels_dir_writable(cfg, buf, sizeof(buf)) == PATHS_OK)
-        printf("  Levels dir (editor)   = %s\n", buf);
+        print_setting("  Levels dir (editor)   = ", buf);
     if (paths_sounds_dir_readable(cfg, buf, sizeof(buf)) == PATHS_OK)
-        printf("  Sounds dir            = %s\n", buf);
+        print_setting("  Sounds dir            = ", buf);
     if (paths_score_file_global(cfg, buf, sizeof(buf)) == PATHS_OK)
-        printf("  Score file (global)   = %s\n", buf);
+        print_setting("  Score file (global)   = ", buf);
     if (paths_score_file_personal(cfg, buf, sizeof(buf)) == PATHS_OK)
-        printf("  Score file (personal) = %s\n", buf);
+        print_setting("  Score file (personal) = ", buf);
     if (paths_user_data_dir(cfg, buf, sizeof(buf)) == PATHS_OK)
-        printf("  User data dir         = %s\n", buf);
+        print_setting("  User data dir         = ", buf);
 }
 
 /* Read and print one high-score table.  Returns false when the file could
@@ -172,20 +180,33 @@ static bool print_one_score_table(const char *label, const char *path)
         return false;
     if (r != HIGHSCORE_IO_OK)
     {
-        fprintf(stderr, "xboing -scores: failed to read %s (code %d)\n", path, (int)r);
+        fputs("xboing -scores: failed to read ", stderr);
+        print_single_line(stderr, path);
+        fprintf(stderr, " (code %d)\n", (int)r);
         return true;
     }
 
-    printf("%s (%s):\n\n", label, path);
+    printf("%s (", label);
+    print_single_line(stdout, path);
+    fputs("):\n\n", stdout);
     if (table.master_name[0])
-        printf("  Master: %s — \"%s\"\n\n", table.master_name, table.master_text);
+    {
+        fputs("  Master: ", stdout);
+        print_single_line(stdout, table.master_name);
+        fputs(" — \"", stdout);
+        print_single_line(stdout, table.master_text);
+        fputs("\"\n\n", stdout);
+    }
     int shown = 0;
     for (int i = 0; i < HIGHSCORE_NUM_ENTRIES; i++)
     {
         if (table.entries[i].score == 0)
             continue;
-        printf("  %2d. %-20s %10lu  level %2lu\n", i + 1, table.entries[i].name,
-               table.entries[i].score, table.entries[i].level);
+        printf("  %2d. ", i + 1);
+        size_t n = print_single_line(stdout, table.entries[i].name);
+        while (n++ < 20)
+            putchar(' ');
+        printf(" %10lu  level %2lu\n", table.entries[i].score, table.entries[i].level);
         shown++;
     }
     if (shown == 0)
@@ -202,9 +223,11 @@ static void print_scores(const paths_config_t *cfg)
     if (paths_score_file_personal(cfg, path, sizeof(path)) != PATHS_OK)
         fprintf(stderr, "xboing -scores: cannot resolve the personal score file path\n");
     else if (!print_one_score_table("Personal high scores", path))
-        printf("No personal scores to show: could not open %s "
-               "(none recorded yet, or it is unreadable).\n\n",
-               path);
+    {
+        fputs("No personal scores to show: could not open ", stdout);
+        print_single_line(stdout, path);
+        fputs(" (none recorded yet, or it is unreadable).\n\n", stdout);
+    }
 
     /* The shared/global ("roll of honour") table exists only on the setgid
      * Debian install or when an explicit XBOING_SCORE_FILE is configured.
@@ -216,9 +239,11 @@ static void print_scores(const paths_config_t *cfg)
         if (paths_score_file_global(cfg, path, sizeof(path)) != PATHS_OK)
             fprintf(stderr, "xboing -scores: cannot resolve the global score file path\n");
         else if (!print_one_score_table("Global high scores", path))
-            printf("No global scores to show: could not open %s "
-                   "(none recorded yet, or it is unreadable).\n",
-                   path);
+        {
+            fputs("No global scores to show: could not open ", stdout);
+            print_single_line(stdout, path);
+            fputs(" (none recorded yet, or it is unreadable).\n", stdout);
+        }
     }
 }
 
@@ -289,12 +314,12 @@ game_ctx_t *game_create(int argc, char *argv[])
     }
 
     /* Load config file (or defaults if not found) */
+    char config_dir[PATHS_MAX_PATH];
     char config_path[PATHS_MAX_PATH];
-    paths_status_t ps = paths_user_data_dir(&ctx->paths, config_path, sizeof(config_path));
-    if (ps == PATHS_OK)
+    paths_status_t ps = paths_user_data_dir(&ctx->paths, config_dir, sizeof(config_dir));
+    if (ps == PATHS_OK &&
+        checked_child_path(config_path, sizeof(config_path), config_dir, "config.toml"))
     {
-        size_t len = strlen(config_path);
-        snprintf(config_path + len, sizeof(config_path) - len, "/config.toml");
         config_io_read(config_path, &ctx->config);
     }
     else
@@ -312,7 +337,7 @@ game_ctx_t *game_create(int argc, char *argv[])
     if (cli.start_level > 1)
         ctx->config.start_level = cli.start_level;
     if (cli.nickname[0] != '\0')
-        memcpy(ctx->config.nickname, cli.nickname, sizeof(ctx->config.nickname));
+        single_line_copy(ctx->config.nickname, sizeof(ctx->config.nickname), cli.nickname);
 
     /* Set initial game state */
     ctx->level_number = ctx->config.start_level;
@@ -609,8 +634,13 @@ game_ctx_t *game_create(int argc, char *argv[])
         editor_system_callbacks_t ecb = game_callbacks_editor();
         char levels_dir_r[PATHS_MAX_PATH] = "levels";
         char levels_dir_w[PATHS_MAX_PATH] = "levels";
-        paths_levels_dir_readable(&ctx->paths, levels_dir_r, sizeof(levels_dir_r));
-        paths_levels_dir_writable(&ctx->paths, levels_dir_w, sizeof(levels_dir_w));
+        if (paths_levels_dir_readable(&ctx->paths, levels_dir_r, sizeof(levels_dir_r)) !=
+                PATHS_OK ||
+            paths_levels_dir_writable(&ctx->paths, levels_dir_w, sizeof(levels_dir_w)) != PATHS_OK)
+        {
+            fprintf(stderr, "game_create: cannot resolve editor directories\n");
+            goto fail;
+        }
         ctx->editor =
             editor_system_create(&ecb, ctx, levels_dir_r, levels_dir_w, !ctx->config.sound);
         if (!ctx->editor)
