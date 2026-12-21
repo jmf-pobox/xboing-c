@@ -108,7 +108,12 @@ asan-build: $(ASAN_BUILD_DIR)/CMakeCache.txt
 
 asan-test: asan-build ## Run ctest under ASan + UBSan.
 	if test -n "$$XBOING_SDL3_LIB"; then export LD_LIBRARY_PATH="$$XBOING_SDL3_LIB"; fi; \
-	ctest --test-dir $(ASAN_BUILD_DIR) --output-on-failure
+	if test -n "$$XBOING_DYLD_SDL3_LIB"; then \
+		export DYLD_LIBRARY_PATH="$$XBOING_DYLD_SDL3_LIB"; \
+		ctest --test-dir $(ASAN_BUILD_DIR) --output-on-failure --timeout 120 --stop-on-failure; \
+	else \
+		ctest --test-dir $(ASAN_BUILD_DIR) --output-on-failure; \
+	fi
 
 # --- Install / packaging ---------------------------------------------------
 

@@ -73,12 +73,15 @@
               export CMAKE_PREFIX_PATH="${lib.makeSearchPathOutput "dev" "" buildInputs}"
               export CC=${stdenv.cc}/bin/cc
               export CLANGD_FLAGS="--compile-commands-dir=$(git rev-parse --show-toplevel)/$BUILD_DIR"
-            '' + lib.optionalString linux ''
+            '' + (if linux then ''
               # The sanitizer intercepts sdl2-compat's dlopen of SDL3.
               export XBOING_SDL3_LIB=${lib.getLib pkgs.sdl3}/lib
               # Nix's fortified libc headers require optimization.
               export COVERAGE_OPT=-Og
-            '';
+            '' else ''
+              # Match sdl2-compat's private SDL3 build for intercepted dlopen calls.
+              export XBOING_DYLD_SDL3_LIB=${lib.getLib (pkgs.sdl3.override { traySupport = false; })}/lib
+            '');
           };
           apps = lib.mapAttrs (name: target: app name "make ${target}") commands // {
             play = app "play" ''bash -ec 'make build; exec "$BUILD_DIR/xboing" "$@"' xboing'';
