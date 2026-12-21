@@ -387,8 +387,8 @@ static void test_atomic_tie_does_not_displace_existing(void **state)
     assert_int_equal(highscore_io_insert_global_atomic(tmp_path, 5000, 3, 120, 1700000000UL, 999,
                                                        "Other", "Their wisdom"),
                      HIGHSCORE_IO_OK);
-    highscore_io_result_t r = highscore_io_insert_global_atomic(
-        tmp_path, 5000, 3, 120, 1700000100UL, 1000, "Us", NULL);
+    highscore_io_result_t r =
+        highscore_io_insert_global_atomic(tmp_path, 5000, 3, 120, 1700000100UL, 1000, "Us", NULL);
     assert_int_equal(r, HIGHSCORE_IO_OK);
 
     highscore_table_t out;
@@ -556,8 +556,8 @@ static void test_atomic_dedup_keeps_higher_score(void **state)
     assert_int_equal(highscore_io_insert_global_atomic(tmp_path, 5000, 3, 120, 1700000000UL, 1000,
                                                        "Alice", "Wisdom 1"),
                      HIGHSCORE_IO_OK);
-    highscore_io_result_t r = highscore_io_insert_global_atomic(
-        tmp_path, 3000, 2, 60, 1700000100UL, 1000, "Alice", "Wisdom 2");
+    highscore_io_result_t r = highscore_io_insert_global_atomic(tmp_path, 3000, 2, 60, 1700000100UL,
+                                                                1000, "Alice", "Wisdom 2");
     assert_int_equal(r, HIGHSCORE_IO_ERR_NOT_RANKED);
 
     highscore_table_t out;
@@ -621,7 +621,8 @@ static void test_read_empty_entries_array_parses(void **state)
     (void)state;
     FILE *fp = fopen(tmp_path, "w");
     assert_non_null(fp);
-    fprintf(fp, "{\"version\": 1, \"master_name\": \"M\", \"master_text\": \"T\", \"entries\": []}");
+    fprintf(fp,
+            "{\"version\": 1, \"master_name\": \"M\", \"master_text\": \"T\", \"entries\": []}");
     fclose(fp);
 
     highscore_table_t t;
@@ -630,6 +631,32 @@ static void test_read_empty_entries_array_parses(void **state)
     assert_string_equal(t.master_name, "M");
     assert_string_equal(t.master_text, "T");
     assert_int_equal((int)t.entries[0].score, 0);
+}
+
+static void test_escaped_keys_are_distinct(void **state)
+{
+    (void)state;
+    const char *keys[] = {"ver\\nsion", "ver\\u000Asion", "version\\u0000suffix", "ver\\u202Esion"};
+    for (size_t i = 0; i < sizeof(keys) / sizeof(*keys); ++i)
+    {
+        FILE *fp = fopen(tmp_path, "w");
+        assert_non_null(fp);
+        fprintf(fp, "{\"version\":2,\"%s\":1,\"entries\":[]}", keys[i]);
+        fclose(fp);
+        highscore_io_result_t r = highscore_io_insert_global_atomic(
+            tmp_path, 9000, 7, 300, 1700000100UL, 1000, "Player", "Quote");
+        cleanup_atomic_artifacts();
+        assert_int_equal(r, HIGHSCORE_IO_ERR_VERSION);
+        highscore_table_t table;
+        assert_int_equal(highscore_io_read(tmp_path, &table), HIGHSCORE_IO_ERR_VERSION);
+        fp = fopen(tmp_path, "w");
+        assert_non_null(fp);
+        fprintf(fp, "{\"v\\u0065rsion\":1,\"%s\":2,\"master_name\":\"A\\u0000B\",\"entries\":[]}",
+                keys[i]);
+        fclose(fp);
+        assert_int_equal(highscore_io_read(tmp_path, &table), HIGHSCORE_IO_OK);
+        assert_string_equal(table.master_name, "AB");
+    }
 }
 
 static void test_atomic_does_not_clobber_wrong_version(void **state)
@@ -649,8 +676,9 @@ static void test_atomic_does_not_clobber_wrong_version(void **state)
     fprintf(fp, "  \"entries\": [\n");
     for (int i = 0; i < 10; i++)
     {
-        fprintf(fp, "    {\"score\": 0, \"level\": 0, \"game_time\": 0, "
-                    "\"timestamp\": 0, \"user_id\": 0, \"name\": \"\"}%s\n",
+        fprintf(fp,
+                "    {\"score\": 0, \"level\": 0, \"game_time\": 0, "
+                "\"timestamp\": 0, \"user_id\": 0, \"name\": \"\"}%s\n",
                 i == 9 ? "" : ",");
     }
     fprintf(fp, "  ]\n");
@@ -705,9 +733,8 @@ static void test_insert_strips_control_bytes_from_name(void **state)
     (void)state;
     highscore_table_t t;
     highscore_io_init_table(&t);
-    assert_int_equal(
-        highscore_io_insert(&t, 5000, 3, 120, 1700000000UL, "Eve\x1b]2;x\x07il"),
-        HIGHSCORE_IO_OK);
+    assert_int_equal(highscore_io_insert(&t, 5000, 3, 120, 1700000000UL, "Eve\x1b]2;x\x07il"),
+                     HIGHSCORE_IO_OK);
     assert_string_equal(t.entries[0].name, "Eve]2;xil");
     assert_string_equal(t.master_name, "Eve]2;xil");
 }
@@ -800,6 +827,8 @@ int main(void)
         cmocka_unit_test_setup_teardown(test_atomic_master_text_default_when_null, setup_tmpfile,
                                         teardown_tmpfile),
         cmocka_unit_test_setup_teardown(test_read_empty_entries_array_parses, setup_tmpfile,
+                                        teardown_tmpfile),
+        cmocka_unit_test_setup_teardown(test_escaped_keys_are_distinct, setup_tmpfile,
                                         teardown_tmpfile),
         cmocka_unit_test_setup_teardown(test_atomic_does_not_clobber_wrong_version, setup_tmpfile,
                                         teardown_tmpfile),

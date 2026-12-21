@@ -208,8 +208,7 @@ static int read_hex_quad(FILE *fp)
     return value;
 }
 
-/* JSON escapes encode UTF-16 units. Combine pairs before applying the same
- * single-line policy as literal UTF-8. */
+/* JSON escapes encode UTF-16 units. Decode to UTF-8 without modifying keys. */
 static int read_unicode_escape(FILE *fp, char bytes[4])
 {
     int value = read_hex_quad(fp);
@@ -232,7 +231,7 @@ static int read_unicode_escape(FILE *fp, char bytes[4])
         value >>= 6;
     }
     bytes[0] = (char)(prefix[width] | value);
-    return (int)printable_width(bytes);
+    return width;
 }
 
 /* Read a JSON string (after opening '"'). Returns length or -1. */
@@ -264,20 +263,24 @@ static int read_json_string(FILE *fp, char *buf, int buf_size)
             }
             if (c == 'u')
             {
-                char bytes[4];
+                char bytes[4] = {0};
                 int width = read_unicode_escape(fp, bytes);
                 if (width < 0)
                     return -1;
                 if (width >= buf_size - len)
                     buf_size = len + 1;
                 else
-                    for (int i = 0; i < width; ++i)
-                        buf[len++] = bytes[i];
+                {
+                    memcpy(buf + len, bytes, (size_t)width);
+                    len += width;
+                }
                 continue;
             }
-            if (strchr("bfnrt", c))
-                continue;
-            /* \" or \\ — store the escaped char. */
+            const char escapes[] = "bfnrt\"\\/";
+            const char *match = strchr(escapes, c);
+            if (c == 0 || !match)
+                return -1;
+            c = "\b\f\n\r\t\"\\/"[match - escapes];
         }
         if (len < buf_size - 1)
         {
@@ -285,6 +288,30 @@ static int read_json_string(FILE *fp, char *buf, int buf_size)
         }
     }
     return -1; /* unterminated string */
+}
+
+/* A decoded NUL must never make an unknown key match a known prefix. */
+static int read_json_key(FILE *fp, char *key, int capacity)
+{
+    int length = read_json_string(fp, key, capacity);
+    if (length >= 0 && memchr(key, '\0', (size_t)length))
+        key[0] = '\0';
+    return length;
+}
+
+static bool read_display_text(FILE *fp, char *text)
+{
+    int length = read_json_string(fp, text, HIGHSCORE_NAME_LEN);
+    if (length < 0)
+        return false;
+    /* Treat embedded NUL like any other control, keeping the suffix. */
+    int used = 0;
+    for (int i = 0; i < length; ++i)
+        if (text[i] != '\0')
+            text[used++] = text[i];
+    text[used] = '\0';
+    sanitize_text_inplace(text);
+    return true;
 }
 
 /* Read unsigned long after skipping to digits. Returns 0 on error. */
@@ -374,7 +401,7 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
             return -1;
         }
 
-        if (read_json_string(fp, key, (int)sizeof(key)) < 0)
+        if (read_json_key(fp, key, (int)sizeof(key)) < 0)
         {
             return -1;
         }
@@ -385,7 +412,10 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
 
         if (strcmp(key, "version") == 0)
         {
-            version = (int)read_ulong(fp);
+            /* Refuse unsupported files before reading version-specific fields. */
+            if (read_ulong(fp) != HIGHSCORE_IO_VERSION)
+                return -2;
+            version = HIGHSCORE_IO_VERSION;
         }
         else if (strcmp(key, "master_name") == 0)
         {
@@ -394,9 +424,8 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
             {
                 return -1;
             }
-            if (read_json_string(fp, table->master_name, HIGHSCORE_NAME_LEN) < 0)
+            if (!read_display_text(fp, table->master_name))
                 return -1;
-            sanitize_text_inplace(table->master_name);
         }
         else if (strcmp(key, "master_text") == 0)
         {
@@ -405,9 +434,8 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
             {
                 return -1;
             }
-            if (read_json_string(fp, table->master_text, HIGHSCORE_NAME_LEN) < 0)
+            if (!read_display_text(fp, table->master_text))
                 return -1;
-            sanitize_text_inplace(table->master_text);
         }
         else if (strcmp(key, "entries") == 0)
         {
@@ -465,7 +493,7 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
                     }
 
                     char ekey[32];
-                    if (read_json_string(fp, ekey, (int)sizeof(ekey)) < 0)
+                    if (read_json_key(fp, ekey, (int)sizeof(ekey)) < 0)
                     {
                         return -1;
                     }
@@ -501,9 +529,8 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
                         {
                             return -1;
                         }
-                        if (read_json_string(fp, e->name, HIGHSCORE_NAME_LEN) < 0)
+                        if (!read_display_text(fp, e->name))
                             return -1;
-                        sanitize_text_inplace(e->name);
                     }
                     else
                     {
