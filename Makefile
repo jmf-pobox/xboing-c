@@ -107,8 +107,13 @@ asan-build: $(ASAN_BUILD_DIR)/CMakeCache.txt
 	cmake --build $(ASAN_BUILD_DIR) -j$(JOBS)
 
 asan-test: asan-build ## Run ctest under ASan + UBSan.
-	if test -n "$$XBOING_SDL3_LIB"; then export LD_LIBRARY_PATH="$$XBOING_SDL3_LIB"; fi; \
-	if test -n "$$XBOING_DYLD_SDL3_LIB"; then export DYLD_LIBRARY_PATH="$$XBOING_DYLD_SDL3_LIB"; fi; \
+	# Only library discovery depends on Nix. Bound every sanitizer run, including native builds.
+	if test -n "$$XBOING_SDL3_LIB"; then \
+		export LD_LIBRARY_PATH="$$XBOING_SDL3_LIB$${LD_LIBRARY_PATH:+:$$LD_LIBRARY_PATH}"; \
+	fi; \
+	if test -n "$$XBOING_DYLD_SDL3_LIB"; then \
+		export DYLD_LIBRARY_PATH="$$XBOING_DYLD_SDL3_LIB$${DYLD_LIBRARY_PATH:+:$$DYLD_LIBRARY_PATH}"; \
+	fi; \
 	ctest --test-dir $(ASAN_BUILD_DIR) --output-on-failure --timeout 120 --stop-on-failure
 
 # --- Install / packaging ---------------------------------------------------
