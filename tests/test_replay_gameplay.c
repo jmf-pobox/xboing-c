@@ -268,19 +268,19 @@ static void test_extended_scripted_session(void **vstate)
  * Test runner
  * ========================================================================= */
 
-/* Test-only entry point for external replay. Never overwrite a player's save:
- * require a fresh, explicitly supplied data directory and reserve it first. */
+/* The runner starts us in a temporary directory. Reserve a new profile even
+ * on direct invocation: paths_save_* prefers legacy files in HOME over XDG. */
 static int scenario(const char *seed_arg, const char *move_arg)
 {
     int seed, move;
-    const char *home = getenv("XDG_DATA_HOME");
-    if (!home || home[0] != '/' || !parse_int_in_range(seed_arg, 0, 65535, &seed) ||
+    if (!parse_int_in_range(seed_arg, 0, 65535, &seed) ||
         !parse_int_in_range(move_arg, -100, 100, &move) || move == 0)
         return EXIT_FAILURE;
 
-    char dir[PATHS_MAX_PATH];
-    int len = snprintf(dir, sizeof(dir), "%s/xboing", home);
-    if (len < 0 || (size_t)len >= sizeof(dir) || mkdir(dir, 0700) != 0)
+    if (mkdir("scenario-data", 0700) != 0 || mkdir("scenario-data/xboing", 0700) != 0 ||
+        setenv("HOME", "scenario-data", 1) != 0 ||
+        setenv("XDG_DATA_HOME", "scenario-data", 1) != 0 ||
+        setenv("XDG_CONFIG_HOME", "scenario-data", 1) != 0 || unsetenv("XBOING_SCORE_FILE") != 0)
         return EXIT_FAILURE;
 
     srand((unsigned)seed);

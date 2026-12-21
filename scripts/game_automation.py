@@ -4,6 +4,7 @@ import argparse
 import json
 import subprocess
 import tempfile
+import time
 from contextlib import suppress
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -34,7 +35,13 @@ class Scenario:
         ]
         with (out / "driver.log").open("w") as log:
             subprocess.run(
-                command, env=env, stdout=log, stderr=log, timeout=20, check=True
+                command,
+                cwd=env["HOME"],
+                env=env,
+                stdout=log,
+                stderr=log,
+                timeout=20,
+                check=True,
             )
         steps = [
             line
@@ -56,6 +63,16 @@ class Scenario:
         return steps
 
 
+def wait_message(
+    window: Window, name: str, geometry: str, paused: str, match: bool
+) -> None:
+    deadline = time.monotonic() + 5
+    while (window.region(name, geometry) == paused) != match:
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"pause message did not redraw: {name}")
+        time.sleep(0.05)
+
+
 def check_pause(window: Window) -> None:
     # The message area on the 1280x1024 virtual screen excludes the animated playfield.
     message = "260x58+35+924"
@@ -63,12 +80,12 @@ def check_pause(window: Window) -> None:
     window.key("p")
     window.expect_region("paused", message, REFERENCES / "paused.png")
     paused = window.region("paused", message)
+    if paused == restored:
+        raise AssertionError("pause message already present before pause")
     window.key("p")
-    resumed = window.region("resumed", message)
+    wait_message(window, "resumed", message, paused, False)
     window.key("p")
-    again = window.region("paused-again", message)
-    if paused in (restored, resumed) or paused != again:
-        raise AssertionError("pause message did not disappear and return")
+    wait_message(window, "paused-again", message, paused, True)
     window.key("p")
 
 
@@ -121,6 +138,8 @@ def exercise(
             record["steps"] = steps
             trace.write_text(json.dumps(record) + "\n")
             if mode != "properties":
+                if mode == "gameplay":
+                    env["XDG_DATA_HOME"] = str(Path(home).resolve() / "scenario-data")
                 launch(build, env, out, mode == "gameplay")
             return steps
     except Exception as error:
@@ -130,9 +149,20 @@ def exercise(
 
 
 def replay(build: Path, path: Path) -> None:
-    if path.suffix != ".json" or not path.is_file() or path.stat().st_size > 4096:
+    # Select an existing recording from the evidence directory. Never open a
+    # caller-supplied path or follow links to a different profile.
+    for trace in OUTPUT.glob("*/scenario.json"):
+        if (
+            trace.absolute() == path.absolute()
+            and not trace.parent.is_symlink()
+            and not trace.is_symlink()
+        ):
+            break
+    else:
+        raise ValueError("expected build/automation/<run>/scenario.json")
+    if not trace.is_file() or trace.stat().st_size > 4096:
         raise ValueError("expected a small scenario JSON file")
-    data = json.loads(path.read_text())
+    data = json.loads(trace.read_text())
     if (
         not isinstance(data, dict)
         or set(data) - {"version", "mode", "seed", "move", "steps"}

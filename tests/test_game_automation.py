@@ -2,6 +2,7 @@
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -18,7 +19,8 @@ class GameAutomation(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.enterContext(patch.object(game, "OUTPUT", self.root / "evidence"))
-        self.trace = self.root / "scenario.json"
+        self.trace = game.OUTPUT / "gameplay-test" / "scenario.json"
+        self.trace.parent.mkdir(parents=True)
         self.data = dict(version=1, mode="gameplay", seed=42, move=-20)
 
     def test_invalid_record_does_not_start_a_process(self):
@@ -41,6 +43,44 @@ class GameAutomation(unittest.TestCase):
             with self.assertRaises(ValueError):
                 game.replay(self.root, self.trace)
             run.assert_not_called()
+
+    def test_reject_external_and_linked_record(self):
+        other = self.root / "scenario.json"
+        other.write_text(json.dumps(self.data))
+        self.trace.symlink_to(other)
+        with patch.object(game, "exercise") as run:
+            for name in (other, self.trace):
+                with self.assertRaises(ValueError):
+                    game.replay(self.root, name)
+            run.assert_not_called()
+
+    def test_checkout_resources(self):
+        env = game.isolated_env(self.root)
+        share = Path(env["XDG_DATA_DIRS"]) / "xboing"
+        self.assertEqual(share.resolve(), Path("assets").resolve())
+        self.assertEqual(Path(env["XBOING_LEVELS_DIR"]), Path("levels").resolve())
+        self.assertEqual(Path(env["XBOING_SOUND_DIR"]), Path("sounds").resolve())
+
+    @unittest.skipUnless(
+        os.getenv("XBOING_TEST_BUILD"), "requires Linux Nix test binaries"
+    )
+    def test_driver_never_uses_inherited_saves(self):
+        driver = (
+            Path(os.environ["XBOING_TEST_BUILD"]).resolve()
+            / "tests/test_replay_gameplay"
+        )
+        env = game.isolated_env(self.root)
+        for name in (".xboing-savinf", ".xboing-savlev"):
+            (self.root / name).write_text("sentinel")
+        subprocess.run(
+            [driver, "--scenario", "42", "10"],
+            cwd=self.root,
+            env=env,
+            check=True,
+            timeout=20,
+        )
+        for name in (".xboing-savinf", ".xboing-savlev"):
+            self.assertEqual((self.root / name).read_text(), "sentinel")
 
     def test_divergence_preserves_expected_record_and_cleans_home(self):
         self.trace.write_text(json.dumps(self.data | dict(steps=["expected"])))
@@ -83,8 +123,24 @@ class GameAutomation(unittest.TestCase):
         for frames in [(1, 1, 2, 1), (1, 2, 2, 2), (1, 2, 3, 4)]:
             window = Mock()
             window.region.side_effect = frames
-            with self.assertRaisesRegex(AssertionError, "pause message"):
+            with (
+                patch("game_automation.time.monotonic", side_effect=[0, 6, 12]),
+                self.assertRaisesRegex(AssertionError, "pause message"),
+            ):
                 game.check_pause(window)
+
+    def test_slow_redraw(self):
+        window = Mock()
+        window.region.side_effect = [
+            "restored",
+            "paused",
+            "paused",
+            "resumed",
+            "resumed",
+            "paused",
+        ]
+        game.check_pause(window)
+        self.assertEqual(window.region.call_count, 6)
 
     def test_reference_mismatch_is_bounded_and_keeps_the_difference(self):
         window = Mock(out=self.root)
@@ -110,7 +166,9 @@ class GameAutomation(unittest.TestCase):
                 patch.object(game.subprocess, "run", side_effect=emit),
                 self.assertRaises(AssertionError),
             ):
-                game.Scenario(42, -20).drive(self.root, {}, self.root)
+                game.Scenario(42, -20).drive(
+                    self.root, {"HOME": str(self.root)}, self.root
+                )
 
     @unittest.skipUnless(
         os.getenv("XBOING_TEST_BUILD"), "requires Linux Nix test binaries"

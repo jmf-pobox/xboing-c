@@ -36,12 +36,18 @@ def child(
 
 
 def isolated_env(home: Path) -> dict[str, str]:
+    share = home / "share"
+    share.mkdir()
+    (share / "xboing").symlink_to(Path("assets").resolve(), target_is_directory=True)
     return dict(
         PATH=os.environ["PATH"],
         HOME=str(home),
         XDG_DATA_HOME=str(home),
         XDG_CONFIG_HOME=str(home),
         XDG_CACHE_HOME=str(home),
+        XDG_DATA_DIRS=str(share),
+        XBOING_LEVELS_DIR=str(Path("levels").resolve()),
+        XBOING_SOUND_DIR=str(Path("sounds").resolve()),
         TMPDIR=str(home),
         SDL_AUDIODRIVER="dummy",
         SDL_VIDEODRIVER="dummy",

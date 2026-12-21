@@ -196,7 +196,7 @@ live tests use their own Xvfb display, authentication cookie and dummy audio.
 | `nix run .#gameplay` | Replay fixed ticks, save and reload a moving ball, then launch `xboing -load` and compare the pause message across two pauses and a resume. |
 | `nix run .#properties` | Generate 16 combinations of seed and signed paddle movement with Hypothesis. Check direction, pause, score, paddle and ball restoration. |
 | `nix run .#stress` | Repeat the live gameplay scenario five times and compare checkpoints with the first run. |
-| `nix run .#replay -- path/to/scenario.json` | Repeat a recorded case and compare the recorded checkpoints, if present. |
+| `nix run .#replay -- build/automation/<run>/scenario.json` | Repeat a recorded case and compare the recorded checkpoints, if present. |
 | `nix run .#automation` | Run smoke, gameplay, properties and the original gameplay pixel comparisons. |
 
 `/nix/automation` runs the combined suite in OpenCode. Use `/xboing/smoke`,
@@ -204,6 +204,9 @@ live tests use their own Xvfb display, authentication cookie and dummy audio.
 for a single operation. The stress run is opt-in.
 
 Each invocation prints a unique directory under `build/automation/`.
+For downloaded traces, copy the run directory under `build/automation/`
+before replay. The runner accepts only a regular `scenario.json` in a
+direct child directory and rejects symlinked recordings.
 Keep `scenario.json`, the logs and any PNGs together. A failure adds
 `failure.json` and prints the replay command. A replay writes to a new
 directory. Version 1 records the scenario, seed, signed number of movement
