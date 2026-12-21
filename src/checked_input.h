@@ -81,11 +81,13 @@ static inline bool checked_path_copy(char *dst, size_t size, const char *src)
     if (!src || !*src)
         return false;
     size_t used = 0;
+    bool component_start = true;
     while (src[used])
     {
         const char *p = src + used;
-        if ((used == 0 || p[-1] == '/') && strcspn(p, "/") == 2 && strncmp(p, "..", 2) == 0)
+        if (component_start && strcspn(p, "/") == 2 && strncmp(p, "..", 2) == 0)
             return false;
+        component_start = *p == '/';
         size_t width = printable_width(p);
         if (width == 0 || width >= size - used)
             return false;
