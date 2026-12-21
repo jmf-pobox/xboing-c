@@ -10,7 +10,9 @@
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (pkgs) lib;
           linux = pkgs.stdenv.hostPlatform.isLinux;
-          stdenv = if linux then pkgs.gcc16Stdenv else pkgs.stdenv;
+          # LLVM 21's ASan can deadlock before main on macOS 26.4+.
+          # LLVM 22.1.8 includes the dyld fix (llvm/llvm-project#188913).
+          stdenv = if linux then pkgs.gcc16Stdenv else pkgs.llvmPackages_22.stdenv;
           python = pkgs.python3.withPackages (ps: [ ps.pyyaml ps.coverage ]);
           nativeBuildInputs = with pkgs; [ cmake ninja pkg-config gnumake ];
           # SDL2_image and SDL2_mixer use private pkg-config dependencies.
