@@ -15,7 +15,7 @@ check_tree
 mkdir -p "$out"
 rm -f "$out"/changed.{md,json} "$out"/sonar-{c,python}.xml
 find "$out" -name '*.gcda' -type f -delete
-make sonar-coverage COVERAGE_DIR="$out"
+XBOING_TEST_BUILD="$out" make sonar-coverage COVERAGE_DIR="$out"
 jq -e 'length > 0 and any(.[]; .file | endswith("/tools/capture_gameplay.c"))' "$out/compile_commands.json" >/dev/null
 grep -q '<lineToCover ' "$out/sonar-c.xml"
 grep -q '<line ' "$out/sonar-python.xml"

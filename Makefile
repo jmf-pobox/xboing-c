@@ -285,6 +285,18 @@ golden-gameplay: ## Regenerate gameplay reference PNGs from the archived X11 gam
 	out="$(CURDIR)/tests/golden/original/gameplay"; mkdir -p "$$out"; \
 	for f in *.ppm; do convert "$$f" -strip "PNG24:$$out/$${f%.ppm}.png"; done
 
+.PHONY: smoke gameplay properties stress replay automation capture-window
+capture-window: ## Stream a live X11 window as PNG for the automation runner.
+	scripts/visual_capture.sh window "$${XBOING_WINDOW_ID:?Specify a numeric X11 window ID}"
+
+smoke gameplay properties stress: build ## Run an isolated Linux game scenario or generated tests.
+	python3 -B scripts/game_automation.py "$(BUILD_DIR)" $@
+
+replay: build ## Replay XBOING_REPLAY, a recorded scenario JSON file.
+	python3 -B scripts/game_automation.py "$(BUILD_DIR)" replay "$${XBOING_REPLAY:?Specify a scenario JSON file}"
+
+automation: smoke gameplay properties gameplay-pixels ## Check live launches, saves, generated scenarios and original pixels.
+
 gameplay-pixels: configure ## Compare SDL gameplay under Xvfb against the original pixel captures.
 	cmake -S . -B $(BUILD_DIR)
 	cmake --build $(BUILD_DIR) --target gameplay-pixels -j$(JOBS)
@@ -459,6 +471,7 @@ audio-literals: ## Print sorted unique sound names passed to sdl2_audio_play() i
 
 script-paths: ## Verify developer tools reject paths outside the repository.
 	python3 -B tests/test_script_paths.py
+	python3 -B tests/test_game_automation.py
 
 audio-literals-check: ## Verify k_known_literals[] in tests matches source call sites.
 	scripts/audio-literals-check.sh
@@ -480,8 +493,8 @@ sonar-coverage: coverage-test ## Build coverage reports for the maintained Sonar
 	if test -f "$(COVERAGE_DIR)/build.ninja"; then \
 		cmake --build "$(COVERAGE_DIR)" --target CMakeFiles/capture_gameplay.dir/tools/capture_gameplay.c.o; \
 	fi
-	gcovr --root . --filter '^(src|include|tools|tests)/' --sonarqube $(COVERAGE_DIR)/sonar-c.xml $(COVERAGE_DIR)
 	python3 -B -m coverage run --branch --source=scripts --data-file=$(COVERAGE_DIR)/.coverage -m unittest discover -s tests -p 'test_*.py'
+	gcovr --root . --filter '^(src|include|tools|tests)/' --sonarqube $(COVERAGE_DIR)/sonar-c.xml $(COVERAGE_DIR)
 	python3 -m coverage xml --data-file=$(COVERAGE_DIR)/.coverage -o $(COVERAGE_DIR)/sonar-python.xml
 
 changed-coverage: ## Measure C and Python coverage against COVERAGE_BASE (default origin/master).
@@ -508,6 +521,7 @@ nix-check: ## Evaluate all platforms, run sandboxed tests and exercise the devel
 	nix flake check --no-write-lock-file -L --cores 4
 	nix develop --command uv lock --check --offline
 	nix run '.#verify'
+	if test "$$(uname -s)" = Linux; then nix run '.#automation'; fi
 
 native-check: dev-check ## Run native checks including Debian packaging, without Nix.
 	if command -v brew >/dev/null 2>&1; then \

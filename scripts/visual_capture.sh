@@ -8,10 +8,21 @@
 # Usage:
 #   scripts/visual_capture.sh original <mode|all> <output-dir>
 #   scripts/visual_capture.sh modern   <mode|all> <output-dir>
+#   scripts/visual_capture.sh window   <decimal-window-id>  (PNG on stdout)
 #
 # Prereqs: imagemagick (import), x11-utils (xwininfo, xprop)
 
 set -euo pipefail
+
+capture_window() {
+    import -window "$1" png:-
+}
+
+if [[ ${1:-} == window ]]; then
+    [[ $# == 2 && $2 =~ ^[1-9][0-9]*$ ]] || exit 2
+    capture_window "$2"
+    exit 0
+fi
 
 VARIANT="${1:?Usage: visual_capture.sh <original|modern> <mode|all> <output-dir>}"
 MODE="${2:?Usage: visual_capture.sh <original|modern> <mode|all> <output-dir>}"
@@ -126,7 +137,7 @@ while IFS= read -r -t 300 line; do
                 [[ "$PWD" == "$OUT_DIR/$mode_dir" ]] || die "Unsafe snapshot directory"
                 temporary=$(mktemp .capture.XXXXXX) || exit 1
                 trap 'rm -f "$temporary"' EXIT
-                import -window "$WIN_ID" png:- > "$temporary" || exit 1
+                capture_window "$WIN_ID" > "$temporary" || exit 1
                 [[ ! -L "$filename" && ! -d "$filename" ]] || die "Unsafe snapshot destination"
                 mv -f -- "$temporary" "$filename" || exit 1
                 wc -c < "$filename"

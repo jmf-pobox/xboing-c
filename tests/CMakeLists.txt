@@ -738,6 +738,9 @@ if(SDL2_FOUND AND SDL2_image_FOUND AND SDL2_mixer_FOUND AND SDL2_ttf_FOUND)
     # Scripted gameplay session: game start, paddle movement, shooting,
     # pause/unpause, extended play — all via input replay.
     xboing_add_integration_test(test_replay_gameplay test_replay.c)
+    target_compile_definitions(test_replay_gameplay PRIVATE
+        XBOING_DATA_DIR="${CMAKE_SOURCE_DIR}/assets"
+        XBOING_TEST_ROOT="${CMAKE_SOURCE_DIR}")
 
     # All-levels verification test (bead xboing-imr.6.3)
     # Loads all 80 level files, verifies parse success, block count,
