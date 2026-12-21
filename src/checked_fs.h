@@ -8,8 +8,14 @@
 
 int checked_parent(const char *path, char *leaf, size_t size, bool create);
 DIR *checked_directory(const char *path);
-/* Update mode is only for the locked global leaderboard. */
-FILE *checked_regular_at(int parent, const char *leaf, bool update);
+typedef enum
+{
+    CHECKED_READ,
+    CHECKED_WRITE,
+    CHECKED_UPDATE
+} checked_access_t;
+/* Writable streams require a regular file with one link and reject symbolic links. */
+FILE *checked_regular_at(int parent, const char *leaf, checked_access_t access_mode);
 FILE *checked_regular_read(const char *path);
 
 #endif

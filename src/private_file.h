@@ -20,6 +20,8 @@ typedef enum
 
 /* Finish every successful open, including when the serializer failed. */
 FILE *private_file_open(private_file_t *file, const char *path);
+/* Preserve permissions and ownership of existing shared editor levels. */
+FILE *shared_level_open(private_file_t *file, const char *path);
 private_result_t private_file_finish(const private_file_t *file, FILE *fp, int write_result);
 
 #endif

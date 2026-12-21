@@ -1026,7 +1026,8 @@ static int editor_cb_save_level(const char *path, void *ud)
 {
     const game_ctx_t *ctx = ud;
     private_file_t file;
-    FILE *fp = private_file_open(&file, path);
+    FILE *fp = ctx->paths.xboing_levels_dir[0] ? shared_level_open(&file, path)
+                                               : private_file_open(&file, path);
     if (!fp)
         return 0;
 

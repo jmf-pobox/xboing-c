@@ -99,10 +99,11 @@ static int open_existing_entry(int parent, const char *leaf, int flags)
     return fd;
 }
 
-FILE *checked_regular_at(int parent, const char *leaf, bool update)
+FILE *checked_regular_at(int parent, const char *leaf, checked_access_t access_mode)
 {
     if (!safe_leaf(leaf))
         return NULL;
+    bool update = access_mode != CHECKED_READ;
     bool no_links = update || getegid() != getgid() || geteuid() != getuid();
     struct stat before, after;
     if (fstatat(parent, leaf, &before, no_links ? AT_SYMLINK_NOFOLLOW : 0) != 0 ||
@@ -111,7 +112,20 @@ FILE *checked_regular_at(int parent, const char *leaf, bool update)
 
     /* Recheck the opened object before any I/O. A concurrent replacement
      * must not redirect a validated read or a locked score update. */
-    int flags = (update ? O_RDWR : O_RDONLY) | O_NONBLOCK | O_CLOEXEC;
+    int flags = O_NONBLOCK | O_CLOEXEC;
+    const char *mode = "r";
+    if (access_mode == CHECKED_WRITE)
+    {
+        flags |= O_WRONLY;
+        mode = "w";
+    }
+    else if (access_mode == CHECKED_UPDATE)
+    {
+        flags |= O_RDWR;
+        mode = "r+";
+    }
+    else
+        flags |= O_RDONLY;
     if (no_links)
         flags |= O_NOFOLLOW;
     int fd = open_existing_entry(parent, leaf, flags);
@@ -120,7 +134,7 @@ FILE *checked_regular_at(int parent, const char *leaf, bool update)
     FILE *fp = NULL;
     if (fstat(fd, &after) == 0 && S_ISREG(after.st_mode) && before.st_dev == after.st_dev &&
         before.st_ino == after.st_ino && (!update || after.st_nlink == 1))
-        fp = fdopen(fd, update ? "r+" : "r");
+        fp = fdopen(fd, mode);
     if (!fp)
         close(fd);
     return fp;
@@ -132,7 +146,7 @@ FILE *checked_regular_read(const char *path)
     int parent = checked_parent(path, name, sizeof(name), false);
     if (parent < 0)
         return NULL;
-    FILE *fp = checked_regular_at(parent, name, false);
+    FILE *fp = checked_regular_at(parent, name, CHECKED_READ);
     close(parent);
     return fp;
 }

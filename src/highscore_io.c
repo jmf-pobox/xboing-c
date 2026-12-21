@@ -782,7 +782,7 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
     }
 
     /* Keep the same table inode from the locked read through the final flush. */
-    FILE *fp = checked_regular_at(parent, leaf, true);
+    FILE *fp = checked_regular_at(parent, leaf, CHECKED_UPDATE);
     close(parent);
     highscore_io_result_t result = HIGHSCORE_IO_ERR_OPEN;
     if (fp)

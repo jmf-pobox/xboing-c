@@ -632,17 +632,15 @@ game_ctx_t *game_create(int argc, char *argv[])
     /* Editor system (callbacks wired by game_callbacks.c) */
     {
         editor_system_callbacks_t ecb = game_callbacks_editor();
-        char levels_dir_r[PATHS_MAX_PATH] = "levels";
-        char levels_dir_w[PATHS_MAX_PATH] = "levels";
-        if (paths_levels_dir_readable(&ctx->paths, levels_dir_r, sizeof(levels_dir_r)) !=
-                PATHS_OK ||
-            paths_levels_dir_writable(&ctx->paths, levels_dir_w, sizeof(levels_dir_w)) != PATHS_OK)
-        {
-            fprintf(stderr, "game_create: cannot resolve editor directories\n");
-            goto fail;
-        }
-        ctx->editor =
-            editor_system_create(&ecb, ctx, levels_dir_r, levels_dir_w, !ctx->config.sound);
+        char levels_dir_r[PATHS_MAX_PATH], levels_dir_w[PATHS_MAX_PATH];
+        /* An unavailable editor directory disables that operation only. Never
+         * substitute a shortened path or redirect a save into the checkout. */
+        bool readable =
+            paths_levels_dir_readable(&ctx->paths, levels_dir_r, sizeof(levels_dir_r)) == PATHS_OK;
+        bool writable =
+            paths_levels_dir_writable(&ctx->paths, levels_dir_w, sizeof(levels_dir_w)) == PATHS_OK;
+        ctx->editor = editor_system_create(&ecb, ctx, readable ? levels_dir_r : NULL,
+                                           writable ? levels_dir_w : NULL, !ctx->config.sound);
         if (!ctx->editor)
         {
             fprintf(stderr, "game_create: editor system creation failed\n");

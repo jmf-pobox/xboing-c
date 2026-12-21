@@ -566,6 +566,23 @@ static int teardown_edit_save(void **vstate)
     return 0;
 }
 
+static void test_shared_level_preserves_permissions(void **vstate)
+{
+    save_fixture_t *f = *vstate;
+    int fd = openat(f->levels_fd, "level80.data", O_CREAT | O_EXCL | O_WRONLY, 0600);
+    assert_true(fd >= 0);
+    assert_int_equal(fchmod(fd, 0664), 0);
+    struct stat before, after;
+    assert_int_equal(fstat(fd, &before), 0);
+    assert_int_equal(close(fd), 0);
+    editor_system_key_input(f->ctx->editor, EDITOR_KEY_SAVE);
+    resolve_dialogue_submit(f->ctx, "80");
+    assert_int_equal(fstatat(f->levels_fd, "level80.data", &after, 0), 0);
+    assert_int_equal(after.st_mode & 0777, 0664);
+    assert_int_equal(after.st_ino, before.st_ino);
+    assert_true(after.st_size > 0);
+}
+
 static void test_save_preserves_link_target(void **vstate)
 {
     save_fixture_t *f = *vstate;
@@ -1200,6 +1217,8 @@ int main(void)
         cmocka_unit_test_setup_teardown(test_editor_clear_grid, setup_edit_mode, teardown),
         cmocka_unit_test_setup_teardown(test_editor_playtest_transition, setup_edit_mode, teardown),
         cmocka_unit_test_setup_teardown(test_editor_set_level_name, setup_edit_mode, teardown),
+        cmocka_unit_test_setup_teardown(test_shared_level_preserves_permissions, setup_edit_save,
+                                        teardown_edit_save),
         cmocka_unit_test_setup_teardown(test_save_preserves_link_target, setup_edit_save,
                                         teardown_edit_save),
         cmocka_unit_test_setup_teardown(test_editor_save_writes_real_time_bonus, setup_edit_save,

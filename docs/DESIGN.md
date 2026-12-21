@@ -4839,7 +4839,12 @@ rejects symbolic links while elevated.
 file creation, cleanup and replacement, even if the parent is renamed.
 `src/highscore_io.c` locks the sidecar and updates the same open score file.
 The editor uses the same private temporary file and atomic rename as
-personal scores, saves and preferences (ADR-075).
+personal scores, saves and preferences (ADR-075) for personal levels.
+An explicit `XBOING_LEVELS_DIR` retains the original shared-directory
+contract. New shared levels respect the process umask. Existing regular
+levels are updated in place after checking their identity, so ownership,
+permissions and inode survive. Like the original writer, this in-place
+update can leave a partial file if interrupted.
 
 **Consequences.** Paths with spaces, non-ASCII names and `./` roots still
 work. The containing directory must be readable and the file name must
