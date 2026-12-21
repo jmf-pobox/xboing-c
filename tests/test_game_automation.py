@@ -61,6 +61,28 @@ class GameAutomation(unittest.TestCase):
         self.assertEqual(Path(env["XBOING_LEVELS_DIR"]), Path("levels").resolve())
         self.assertEqual(Path(env["XBOING_SOUND_DIR"]), Path("sounds").resolve())
 
+    def test_linked_evidence_ancestors(self):
+        for name in ("build", "automation"):
+            base = self.root / name
+            target = base / "outside"
+            output = base / "build" / "automation"
+            target.mkdir(parents=True)
+            link = output if name == "automation" else output.parent
+            link.parent.mkdir(exist_ok=True)
+            link.symlink_to(target, target_is_directory=True)
+            trace = output / "gameplay-test" / "scenario.json"
+            trace.parent.mkdir(parents=True)
+            trace.write_text(json.dumps(self.data))
+            with self.subTest(name=name), patch.object(game, "OUTPUT", output):
+                with (
+                    patch.object(game, "exercise") as run,
+                    self.assertRaises(ValueError),
+                ):
+                    game.replay(self.root, trace)
+                run.assert_not_called()
+                with self.assertRaises(ValueError):
+                    game.exercise(self.root, "smoke", game.Scenario(1, 1))
+
     @unittest.skipUnless(
         os.getenv("XBOING_TEST_BUILD"), "requires Linux Nix test binaries"
     )

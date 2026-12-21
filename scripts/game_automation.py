@@ -116,9 +116,15 @@ def launch(build: Path, env: dict[str, str], out: Path, load: bool) -> None:
             raise
 
 
+def check_evidence_root() -> None:
+    if OUTPUT.parent.is_symlink() or OUTPUT.is_symlink():
+        raise ValueError("build and build/automation must not be symbolic links")
+
+
 def exercise(
     build: Path, mode: str, case: Scenario, expected: list[str] | None = None
 ) -> list[str]:
+    check_evidence_root()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix=f"{mode}-", dir=OUTPUT))
     record = dict(version=1, mode=mode, **asdict(case))
@@ -149,6 +155,7 @@ def exercise(
 
 
 def replay(build: Path, path: Path) -> None:
+    check_evidence_root()
     # Select an existing recording from the evidence directory. Never open a
     # caller-supplied path or follow links to a different profile.
     for trace in OUTPUT.glob("*/scenario.json"):
