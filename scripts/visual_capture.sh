@@ -30,15 +30,16 @@ require xprop
 [[ -n "${DISPLAY:-}" ]] || die "DISPLAY not set"
 
 case "$VARIANT" in
-    original) BINARY="./xboing" ; EXTRA_ARGS=(-usedefcmap) ; RUN_DIR="original" ;;
-    modern)   BINARY="./${BUILD_DIR:-build}/xboing" ; EXTRA_ARGS=() ; RUN_DIR="." ;;
+    # macOS Bash 3.2 treats empty arrays as unbound under set -u.
+    original) BINARY="./xboing" ; set -- -usedefcmap ; RUN_DIR="original" ;;
+    modern)   BINARY="./${BUILD_DIR:-build}/xboing" ; set -- ; RUN_DIR="." ;;
     *)        die "Unknown variant '$VARIANT' — use 'original' or 'modern'" ;;
 esac
 
 # Only the original binary parses -bonus-scenario.  The env var keeps
 # the script CLI surface unchanged for both variants.
 if [[ "$VARIANT" == "original" && -n "${BONUS_SCENARIO:-}" ]]; then
-    EXTRA_ARGS+=(-bonus-scenario "$BONUS_SCENARIO")
+    set -- "$@" -bonus-scenario "$BONUS_SCENARIO"
 fi
 
 # Modern bonus capture: load a pre-generated savegame v2 fixture.
@@ -56,7 +57,7 @@ if [[ "$VARIANT" == "modern" && "$MODE" == bonus* ]]; then
     [[ -f "$FIXTURE_ROOT/xboing/save-level.dat" ]] || \
         die "fixture missing: $FIXTURE_ROOT/xboing/save-level.dat (run 'make bonus-fixtures')"
     export XDG_DATA_HOME="$FIXTURE_ROOT"
-    EXTRA_ARGS+=(-load)
+    set -- "$@" -load
 fi
 
 [[ -x "${RUN_DIR}/${BINARY#./}" ]] || die "${RUN_DIR}/${BINARY#./} not found or not executable"
@@ -93,7 +94,7 @@ trap cleanup EXIT
 
 mkfifo "$FIFO"
 
-(cd "$RUN_DIR" && exec "$BINARY" "${EXTRA_ARGS[@]}" -visual-capture "$MODE") >"$FIFO" 2>/dev/null &
+(cd "$RUN_DIR" && exec "$BINARY" "$@" -visual-capture "$MODE") >"$FIFO" 2>/dev/null &
 XPID=$!
 
 WIN_ID=""
