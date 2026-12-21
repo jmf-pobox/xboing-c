@@ -284,7 +284,7 @@ gameplay-pixels: configure ## Compare SDL gameplay under Xvfb against the origin
 	cmake --build $(BUILD_DIR) --target gameplay-pixels -j$(JOBS)
 
 visual-check-setup: ## Install locked Python dependencies for the optional LLM comparison.
-	UV_PROJECT_ENVIRONMENT=.tmp/venv uv sync --locked --extra visual
+	PATH="$$PATH:$$HOME/.local/bin" UV_PROJECT_ENVIRONMENT=.tmp/venv uv sync --locked --extra visual
 
 visual-check: build bonus-fixtures ## LLM-based visual-fidelity comparison (modern vs. tests/golden/original/). Reads ANTHROPIC_API_KEY from env or `secret-tool lookup service anthropic`. Run `make visual-check-setup` once to install deps.
 	@if [ -n "$$DISPLAY" ]; then \
