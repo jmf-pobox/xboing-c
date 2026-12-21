@@ -1,0 +1,9 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "formatter": {
+    "clang-format": {
+      "extensions": [".c", ".h"],
+      "command": ["nix", "develop", ".", "--command", "clang-format", "-i", "--", "$FILE"]
+    }
+  }
+}
