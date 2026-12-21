@@ -223,11 +223,14 @@ static void test_checked_text(void **state)
     const char *expected = "AZÉ猫🎮";
     FILE *out = tmpfile();
     assert_non_null(out);
-    assert_int_equal(print_single_line(out, text), strlen(expected));
+    size_t written = print_single_line(out, text);
     rewind(out);
     char line[64];
-    assert_non_null(fgets(line, sizeof(line), out));
-    assert_int_equal(fclose(out), 0);
+    char *read_line = fgets(line, sizeof(line), out);
+    int close_status = fclose(out);
+    assert_int_equal(written, strlen(expected));
+    assert_non_null(read_line);
+    assert_int_equal(close_status, 0);
     assert_string_equal(line, expected);
     single_line_copy(text, sizeof(text), text);
     assert_string_equal(text, expected);
