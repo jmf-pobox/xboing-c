@@ -76,6 +76,10 @@
             '' + (if linux then ''
               # The sanitizer intercepts sdl2-compat's dlopen of SDL3.
               export XBOING_SDL3_LIB=${lib.getLib pkgs.sdl3}/lib
+              # CMake cannot record the Nix compiler wrapper's implicit includes.
+              export XBOING_SONAR_INCLUDES="${lib.concatMapStringsSep " "
+                (pkg: "-isystem ${lib.getDev pkg}/include")
+                (with pkgs; [ SDL2 SDL2_image SDL2_mixer SDL2_ttf cmocka libx11 xorgproto ])}"
               # Nix's fortified libc headers require optimization.
               export COVERAGE_OPT=-Og
             '' else ''

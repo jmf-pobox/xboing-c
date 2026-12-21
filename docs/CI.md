@@ -63,6 +63,8 @@ checkout. The default base is `origin/master`. CI uses the PR base, the
 previous push revision or `HEAD^` for manual runs. The Linux coverage job
 publishes `changed.md` in the job summary and saves `changed.json`, both
 XML reports and `compile_commands.json` in the `sonar-coverage` artifact.
+Run `make sonar-revision` to compare the report with `HEAD`. The scanner
+performs the same check inline to avoid running the PR Makefile with OIDC access.
 When no executable C or Python lines changed, the percentage is `null`.
 
 To activate [CI analysis for both projects](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/monorepo-support):
