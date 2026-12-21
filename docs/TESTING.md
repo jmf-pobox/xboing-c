@@ -184,6 +184,33 @@ ctest --test-dir build -R test_replay
 ctest --test-dir build -R test_golden_attract
 ```
 
+### Linux game automation
+
+Run these commands at the checkout root. They use Nix and require no
+desktop session. Each run gets a temporary home and save directory. The
+live tests use their own Xvfb display, authentication cookie and dummy audio.
+
+| Command | Checks |
+|---|---|
+| `nix run .#smoke` | Launch the game, capture startup, open the quit dialogue and exit through it. |
+| `nix run .#gameplay` | Replay fixed ticks, save and reload a moving ball, then launch `xboing -load` and compare the pause message across two pauses and a resume. |
+| `nix run .#properties` | Generate 16 combinations of seed and signed paddle movement with Hypothesis. Check direction, pause, score, paddle and ball restoration. |
+| `nix run .#stress` | Repeat the live gameplay scenario five times and compare checkpoints with the first run. |
+| `nix run .#replay -- path/to/scenario.json` | Repeat a recorded case and compare the recorded checkpoints, if present. |
+| `nix run .#automation` | Run smoke, gameplay, properties and the original gameplay pixel comparisons. |
+
+`/nix/automation` runs the combined suite in OpenCode. Use `/xboing/smoke`,
+`/xboing/gameplay`, `/xboing/properties`, `/xboing/stress` or `/xboing/replay`
+for a single operation. The stress run is opt-in.
+
+Each invocation prints a unique directory under `build/automation/`.
+Keep `scenario.json`, the logs and any PNGs together. A failure adds
+`failure.json` and prints the replay command. A replay writes to a new
+directory. Version 1 records the scenario, seed, signed number of movement
+ticks and observed checkpoints. The C test binary owns the input sequence.
+The seed also supplies a known score for the save test. Live window timing
+is independent of the recorded simulation ticks.
+
 ## Layer 4: Visual Fidelity Tests
 
 Screenshot capture + comparison for pixel-accuracy against the

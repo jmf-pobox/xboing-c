@@ -4792,3 +4792,25 @@ the same revision.
 **Consequences.** No stored scan token is required. Each PR head must
 include its base revision. Fork and Dependabot PRs retain the offline
 scope check. A failed quality gate fails its scan job.
+
+## ADR-082: Drive isolated XBoing sessions from recorded scenarios
+
+**Date:** 2026-12-21
+
+**Context.** The C replay harness controls individual simulation ticks.
+Live X11 input and frame capture exercise the desktop executable but
+depend on scheduling. A test must never send keys to a player's window.
+
+**Decision.** `scripts/game_session.py` owns process lifetime, isolated
+profiles, Xvfb and window access. `scripts/game_automation.py` owns
+XBoing scenarios, generated inputs and versioned checkpoint records.
+`tests/test_replay_gameplay.c` uses the existing replay engine and v2
+save functions to prepare a moving ball. The ordinary game loads it
+through `-load` (ADR-038). Exact visual comparisons continue to use the
+original X11 captures described in `docs/TESTING.md`.
+
+**Consequences.** The installed game has no automation commands or test
+dependencies. Other games can reuse the display and process design without
+depending on XBoing's save or replay format. Linux CI preserves logs and
+screenshots. Desktop captures check visible transitions; reproducible
+simulation checkpoints come from the test binary.

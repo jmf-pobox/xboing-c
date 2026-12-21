@@ -32,6 +32,13 @@ only XBoing 2.4-2. It checks candidate selection, compares the downloaded
 package with the local build and verifies that APT rejects a modified index. See
 [Releasing XBoing](RELEASING.md#signed-apt-repository) for the live checks.
 
+## Game automation
+
+The Linux Nix jobs run `nix run .#automation` through `make nix-check` on
+x86-64 and ARM64. Download the `gameplay-<runner>` artifact within 14 days
+for screenshots, logs, scenario records and gameplay crops. See
+[Linux game automation](TESTING.md#linux-game-automation) for replay commands.
+
 ## SonarQube security ratings
 
 `make sonar-scope` checks both configurations offline, including on fork

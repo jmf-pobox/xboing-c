@@ -16,6 +16,7 @@ the scripts directly from another script or doc.
 | `audio-literals` | `audio-literals.sh` |
 | `audio-literals-check` | `audio-literals-check.sh` |
 | `changed-coverage` | `changed-coverage.sh` (Linux Nix shell; invokes `make sonar-coverage`) |
+| `smoke`, `gameplay`, `properties`, `replay`, `stress` | `game_automation.py` with private display and process helpers in `game_session.py` |
 
 ## Indirect (script-to-script)
 
