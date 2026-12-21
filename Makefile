@@ -34,7 +34,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
         lint format format-check docs-gen docs-pdf \
         cppcheck cppcheck-src cppcheck-tests \
         tidy quality dev-check native-check check ci script-paths coverage-test nix-check \
-        audio-literals audio-literals-check sonar-scope sonar-coverage formula-coverage \
+        audio-literals audio-literals-check sonar-scope sonar-coverage changed-coverage formula-coverage \
         golden-screen golden-all golden-bonus golden-bonus-all \
         modern-screen modern-bonus modern-bonus-all bonus-fixtures \
         original-build capture-original golden-gameplay gameplay-pixels visual-check visual-check-setup
@@ -83,7 +83,7 @@ run-original: ## Run the preserved 1996 Xlib binary (./original/xboing) with -us
 	./original/xboing -usedefcmap
 
 coverage-test:
-	cmake -B $(COVERAGE_DIR) -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="--coverage $(COVERAGE_OPT) -g" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+	cmake -B $(COVERAGE_DIR) -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="--coverage $(COVERAGE_OPT) -g" -DCMAKE_EXE_LINKER_FLAGS="--coverage" $(COVERAGE_CMAKE_FLAGS)
 	cmake --build $(COVERAGE_DIR) -j$(JOBS)
 	ctest --test-dir $(COVERAGE_DIR) --output-on-failure
 
@@ -466,10 +466,15 @@ audio-literals-check: ## Verify k_known_literals[] in tests matches source call 
 formula-coverage: ## Verify runtime dependencies using Homebrew's Ruby interpreter (requires brew).
 	brew ruby tests/test_formula.rb
 
+# Include the optional X11 capture tool in compile_commands.json without building it.
+sonar-coverage: COVERAGE_CMAKE_FLAGS = -DXBOING_REFERENCE_DIR="$(CURDIR)/original"
 sonar-coverage: coverage-test ## Build coverage reports for the maintained SonarQube project.
 	gcovr --root . --sonarqube $(COVERAGE_DIR)/sonar-c.xml $(COVERAGE_DIR)
-	python3 -B -m coverage run --branch --data-file=$(COVERAGE_DIR)/.coverage -m unittest discover -s tests -p 'test_*.py'
+	python3 -B -m coverage run --branch --source=scripts --data-file=$(COVERAGE_DIR)/.coverage -m unittest discover -s tests -p 'test_*.py'
 	python3 -m coverage xml --data-file=$(COVERAGE_DIR)/.coverage -o $(COVERAGE_DIR)/sonar-python.xml
+
+changed-coverage: ## Measure C and Python coverage against COVERAGE_BASE (default origin/master).
+	bash scripts/changed-coverage.sh
 
 sonar-scope: ## Check the maintained and archived SonarQube scan boundaries offline.
 	python3 tests/test_sonar_scope.py

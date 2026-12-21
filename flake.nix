@@ -30,7 +30,7 @@
             markdownlint-cli2 coreutils gnugrep gnused gawk perl
           ] ++ lib.optionals linux [
             gdb gcovr lcov xvfb-run xorg-server xauth xdotool xwininfo xprop
-            imagemagick binutils
+            imagemagick binutils python3Packages.diff-cover
           ];
           commands = {
             build = "build";
@@ -85,6 +85,12 @@
           };
           apps = lib.mapAttrs (name: target: app name "make ${target}") commands // {
             play = app "play" ''bash -ec 'make build; exec "$BUILD_DIR/xboing" "$@"' xboing'';
+          } // lib.optionalAttrs linux {
+            changed-coverage = app "changed-coverage" ''bash -ec '
+              if (( $# > 1 )); then echo "Usage: nix run .#changed-coverage -- [base-ref]" >&2; exit 2; fi
+              export COVERAGE_BASE="''${1:-origin/master}"
+              exec make changed-coverage
+            ' xboing'';
           };
           checks.native = stdenv.mkDerivation {
             name = "xboing-native-tests";
