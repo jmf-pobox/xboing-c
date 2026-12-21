@@ -78,6 +78,16 @@ handlers in per-tick code causes multi-fire bugs.
 - Tests registered via `xboing_add_integration_test()` in
   `tests/CMakeLists.txt`
 
+### Command-line output checks
+
+`make dev-check` runs `tests/test_cli_output.py` against the debug binary
+after CTest. This Python subprocess suite checks `-setup` and `-scores`
+in a temporary profile, including UTF-8 paths, single-line output and
+invalid input. The Makefile sets `XBOING_TEST_BUILD` to the current build
+directory. The Linux coverage job sets it to the instrumented build.
+Python tests run separately so CMake-only builds and native packages can
+run the C tests without requiring a Python interpreter.
+
 ### Savegame fixture pattern — seeding arbitrary game state
 
 Save/load v2 (`docs/specs/2026-05-28-savegame-v2.md`, ADR-038) is
