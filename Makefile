@@ -33,7 +33,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
         install uninstall deb deb-lint apt-test lts-deb lts-check dogfood bottle \
         lint format format-check docs-gen docs-pdf \
         cppcheck cppcheck-src cppcheck-tests \
-        tidy quality dev-check check ci script-paths coverage-test nix-check \
+        tidy quality dev-check native-check check ci script-paths coverage-test nix-check \
         audio-literals audio-literals-check sonar-scope sonar-coverage formula-coverage \
         golden-screen golden-all golden-bonus golden-bonus-all \
         modern-screen modern-bonus modern-bonus-all bonus-fixtures \
@@ -486,15 +486,20 @@ nix-check: ## Evaluate all platforms, run sandboxed tests and exercise the devel
 	nix develop --command uv lock --check --offline
 	nix run '.#verify'
 
-check: dev-check ## Run all local CI checks before pushing outside the development shell.
+native-check: dev-check ## Run native checks including Debian packaging, without Nix.
 	if command -v brew >/dev/null 2>&1; then \
 		HOMEBREW_NO_AUTO_UPDATE=1 $(MAKE) formula-coverage; \
 	else \
 		echo "Homebrew unavailable: macOS CI will check the formula."; \
 	fi
-	$(MAKE) nix-check
 	$(MAKE) deb-lint
 	if test "$$(dpkg --print-architecture)" = amd64; then $(MAKE) apt-test lts-check; fi
+
+check: ## Run native and Nix CI checks from the host shell before pushing.
+	@test -z "$$XBOING_NIX_SHELL" || { echo 'Use make dev-check here. Run make check outside the XBoing Nix shell.' >&2; exit 1; }
+	@command -v nix >/dev/null || { echo 'Full checks require Nix with flakes. Use make native-check for native checks alone.' >&2; exit 1; }
+	$(MAKE) native-check
+	$(MAKE) nix-check
 	echo
 	echo "All checks passed."
 

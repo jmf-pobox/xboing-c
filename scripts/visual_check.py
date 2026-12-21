@@ -240,9 +240,7 @@ def main() -> int:
 
     if not PYTHON.exists():
         print(f"ERROR: managed venv not found at {PYTHON}", file=sys.stderr)
-        print("       run: uv venv .tmp/venv && "
-              "uv pip install --python .tmp/venv/bin/python anthropic pyyaml",
-              file=sys.stderr)
+        print("       run: make visual-check-setup", file=sys.stderr)
         return 2
     if not LLM_COMPARE.exists():
         print(f"ERROR: {LLM_COMPARE} missing", file=sys.stderr)

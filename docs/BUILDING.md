@@ -114,6 +114,7 @@ Key targets:
 | `make run` | Build and run the game |
 | `make check` | Run every CI gate locally (see Quality Gates) |
 | `make dev-check` | Run source quality, debug and sanitizer checks |
+| `make native-check` | Run the native development and packaging checks without Nix |
 | `make nix-check` | Evaluate the platform matrix, test the flake build, check the Python lock and run Nix verification |
 | `make format` | Apply clang-format in-place |
 | `make format-check` | Check formatting without modifying |
