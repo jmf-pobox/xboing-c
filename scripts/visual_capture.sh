@@ -31,15 +31,15 @@ require xprop
 
 case "$VARIANT" in
     # macOS Bash 3.2 treats empty arrays as unbound under set -u.
-    original) BINARY="./xboing" ; set -- -usedefcmap ; RUN_DIR="original" ;;
-    modern)   BINARY="./${BUILD_DIR:-build}/xboing" ; set -- ; RUN_DIR="." ;;
+    original) GAME=(./xboing -usedefcmap) ; RUN_DIR="original" ;;
+    modern)   GAME=("./${BUILD_DIR:-build}/xboing") ; RUN_DIR="." ;;
     *)        die "Unknown variant '$VARIANT' — use 'original' or 'modern'" ;;
 esac
 
 # Only the original binary parses -bonus-scenario.  The env var keeps
 # the script CLI surface unchanged for both variants.
 if [[ "$VARIANT" == "original" && -n "${BONUS_SCENARIO:-}" ]]; then
-    set -- "$@" -bonus-scenario "$BONUS_SCENARIO"
+    GAME+=(-bonus-scenario "$BONUS_SCENARIO")
 fi
 
 # Modern bonus capture: load a pre-generated savegame v2 fixture.
@@ -57,10 +57,10 @@ if [[ "$VARIANT" == "modern" && "$MODE" == bonus* ]]; then
     [[ -f "$FIXTURE_ROOT/xboing/save-level.dat" ]] || \
         die "fixture missing: $FIXTURE_ROOT/xboing/save-level.dat (run 'make bonus-fixtures')"
     export XDG_DATA_HOME="$FIXTURE_ROOT"
-    set -- "$@" -load
+    GAME+=(-load)
 fi
 
-[[ -x "${RUN_DIR}/${BINARY#./}" ]] || die "${RUN_DIR}/${BINARY#./} not found or not executable"
+[[ -x "${RUN_DIR}/${GAME[0]#./}" ]] || die "${RUN_DIR}/${GAME[0]#./} not found or not executable"
 
 mkdir -p "$OUT_DIR"
 OUT_DIR="$(cd -P "$OUT_DIR" && pwd -P)"
@@ -94,7 +94,7 @@ trap cleanup EXIT
 
 mkfifo "$FIFO"
 
-(cd "$RUN_DIR" && exec "$BINARY" "$@" -visual-capture "$MODE") >"$FIFO" 2>/dev/null &
+(cd "$RUN_DIR" && exec "${GAME[@]}" -visual-capture "$MODE") >"$FIFO" 2>/dev/null &
 XPID=$!
 
 WIN_ID=""
