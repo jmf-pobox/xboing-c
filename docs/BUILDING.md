@@ -24,7 +24,8 @@ direnv or an active development shell.
 | `nix run .#coverage` | Run instrumented tests and report coverage with gcovr (Linux) |
 | `nix flake check -L` | Build and run the native tests from the flake source in the Nix build environment |
 
-The shell uses GCC 16 on Linux and Clang 22.1.8 on macOS. If you built
+The shell uses GCC 16 on Linux and requires Clang and compiler-rt 22.1.8
+or newer on macOS. If you built
 with Clang 21, remove `build/nix/debug` and `build/nix/asan` before
 rebuilding so CMake picks up the new compiler and sanitizer runtime.
 Pass `-- JOBS=2` to a build or test command to limit parallelism.

@@ -12,7 +12,13 @@
           linux = pkgs.stdenv.hostPlatform.isLinux;
           # LLVM 21's ASan can deadlock before main on macOS 26.4+.
           # LLVM 22.1.8 includes the dyld fix (llvm/llvm-project#188913).
-          stdenv = if linux then pkgs.gcc16Stdenv else pkgs.llvmPackages_22.stdenv;
+          llvm = pkgs.llvmPackages_22;
+          stdenv = if linux then pkgs.gcc16Stdenv else
+            assert lib.assertMsg
+              (lib.versionAtLeast llvm.stdenv.cc.version "22.1.8" &&
+               lib.versionAtLeast llvm.compiler-rt.version "22.1.8")
+              "XBoing on macOS requires Clang and compiler-rt >= 22.1.8 for ASan startup";
+            llvm.stdenv;
           python = pkgs.python3.withPackages (ps: [ ps.pyyaml ps.coverage ]);
           nativeBuildInputs = with pkgs; [ cmake ninja pkg-config gnumake ];
           # SDL2_image and SDL2_mixer use private pkg-config dependencies.
@@ -20,7 +26,7 @@
             SDL2 SDL2_image SDL2_mixer SDL2_ttf cmocka libtiff libwebp libsndfile
           ] ++ lib.optionals linux [ libpulseaudio alsa-lib libjack2 ];
           tools = with pkgs; [
-            git llvmPackages_22.clang-tools cppcheck python uv jq shellcheck
+            git llvm.clang-tools cppcheck python uv jq shellcheck
             markdownlint-cli2 coreutils gnugrep gnused gawk perl
           ] ++ lib.optionals linux [
             gdb gcovr lcov xvfb-run xorg-server xauth xdotool xwininfo xprop
