@@ -16,12 +16,14 @@
 static int walk_directory(char *path, bool create)
 {
     int flags = O_DIRECTORY | O_CLOEXEC;
+    /* Linux provides O_PATH; macOS provides O_SEARCH. O_RDONLY would
+     * incorrectly require listing permission on every ancestor. */
 #if defined(O_PATH)
     flags |= O_PATH;
 #elif defined(O_SEARCH)
     flags |= O_SEARCH;
 #else
-    flags |= O_RDONLY;
+#error "XBoing requires O_PATH or O_SEARCH for search-only directory access"
 #endif
     if (getegid() != getgid() || geteuid() != getuid())
         flags |= O_NOFOLLOW;

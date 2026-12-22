@@ -815,8 +815,8 @@ static highscore_io_result_t update_locked(FILE *fp, unsigned long score, unsign
         return HIGHSCORE_IO_ERR_VERSION;
     if (rd < 0)
     {
-        /* The installer can seed a zero-byte file. Never assume the format
-         * of nonempty data: a parse error may precede the version field. */
+        /* Debian seeds a versioned JSON table. Only an empty file can be
+         * initialized after a parse failure, which may precede the version. */
         struct stat st;
         if (fstat(fileno(fp), &st) != 0 || st.st_size != 0)
             return HIGHSCORE_IO_ERR_READ;
