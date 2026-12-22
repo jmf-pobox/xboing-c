@@ -151,7 +151,7 @@ deb: ## Build a Debian package via dpkg-buildpackage (.deb lands in ../).
 	rm -rf $(DPKG_INTERMEDIATES)
 
 lts-deb: ## Build the release .deb against Ubuntu 22.04 in Docker.
-	docker buildx build --platform linux/amd64 --file packaging/apt/Dockerfile \
+	docker buildx build --platform linux/amd64 --file packaging/apt/apt.dockerfile \
 	    --output type=local,dest=.tmp/lts .
 
 lts-check: lts-deb ## Verify one release package on all supported APT platforms.
