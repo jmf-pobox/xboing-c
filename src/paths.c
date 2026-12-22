@@ -147,6 +147,12 @@ paths_status_t paths_init(paths_config_t *cfg)
                                secure_score_file_env());
 }
 
+static paths_status_t root_error(paths_config_t *cfg, const char *setting, const char *value)
+{
+    cfg->invalid_setting = setting;
+    return strlen(value) >= PATHS_MAX_PATH ? PATHS_TRUNCATED : PATHS_INVALID;
+}
+
 paths_status_t paths_init_explicit(paths_config_t *cfg, const char *home, const char *xdg_data_home,
                                    const char *xdg_config_home, const char *xdg_data_dirs,
                                    const char *xboing_levels, const char *xboing_sounds,
@@ -155,17 +161,20 @@ paths_status_t paths_init_explicit(paths_config_t *cfg, const char *home, const 
     memset(cfg, 0, sizeof(*cfg));
 
     if (home == NULL || home[0] == '\0')
+    {
+        cfg->invalid_setting = "HOME";
         return PATHS_NO_HOME;
+    }
 
     if (safe_copy(cfg->home, PATHS_MAX_PATH, home) != 0)
-        return PATHS_TRUNCATED;
+        return root_error(cfg, "HOME", home);
     strip_trailing_slash(cfg->home);
 
     /* XDG_DATA_HOME: default $HOME/.local/share */
     if (xdg_data_home != NULL && xdg_data_home[0] != '\0')
     {
         if (safe_copy(cfg->xdg_data_home, PATHS_MAX_PATH, xdg_data_home) != 0)
-            return PATHS_TRUNCATED;
+            return root_error(cfg, "XDG_DATA_HOME", xdg_data_home);
     }
     else
     {
@@ -179,7 +188,7 @@ paths_status_t paths_init_explicit(paths_config_t *cfg, const char *home, const 
     if (xdg_config_home != NULL && xdg_config_home[0] != '\0')
     {
         if (safe_copy(cfg->xdg_config_home, PATHS_MAX_PATH, xdg_config_home) != 0)
-            return PATHS_TRUNCATED;
+            return root_error(cfg, "XDG_CONFIG_HOME", xdg_config_home);
     }
     else
     {
@@ -203,23 +212,23 @@ paths_status_t paths_init_explicit(paths_config_t *cfg, const char *home, const 
     if (xboing_levels != NULL && xboing_levels[0] != '\0')
     {
         if (safe_copy(cfg->xboing_levels_dir, PATHS_MAX_PATH, xboing_levels) != 0)
-            return PATHS_TRUNCATED;
+            return root_error(cfg, "XBOING_LEVELS_DIR", xboing_levels);
         strip_trailing_slash(cfg->xboing_levels_dir);
     }
     if (xboing_sounds != NULL && xboing_sounds[0] != '\0')
     {
         if (safe_copy(cfg->xboing_sound_dir, PATHS_MAX_PATH, xboing_sounds) != 0)
-            return PATHS_TRUNCATED;
+            return root_error(cfg, "XBOING_SOUND_DIR", xboing_sounds);
         strip_trailing_slash(cfg->xboing_sound_dir);
     }
     if (xboing_scores != NULL && xboing_scores[0] != '\0')
     {
         if (safe_copy(cfg->xboing_score_file, PATHS_MAX_PATH, xboing_scores) != 0)
-            return PATHS_TRUNCATED;
+            return root_error(cfg, "XBOING_SCORE_FILE", xboing_scores);
     }
 
     if (safe_copy(cfg->install_data_dir, PATHS_MAX_PATH, XBOING_DATA_DIR) != 0)
-        return PATHS_TRUNCATED;
+        return root_error(cfg, "XBOING_DATA_DIR", XBOING_DATA_DIR);
     strip_trailing_slash(cfg->install_data_dir);
 
     return PATHS_OK;

@@ -292,9 +292,17 @@ game_ctx_t *game_create(int argc, char *argv[])
     }
 
     /* Initialize paths */
-    if (paths_init(&ctx->paths) != PATHS_OK)
+    paths_status_t init_status = paths_init(&ctx->paths);
+    if (init_status != PATHS_OK)
     {
-        fprintf(stderr, "game_create: failed to initialize paths\n");
+        const char *setting = ctx->paths.invalid_setting;
+        const char *reason =
+            init_status == PATHS_NO_HOME ? "unset or empty"
+            : init_status == PATHS_TRUNCATED
+                ? "too long"
+                : "invalid; use a UTF-8 path without control characters or '..' components";
+        fprintf(stderr, "game_create: failed to initialize paths: %s is %s\n",
+                setting ? setting : "derived HOME path", reason);
         free(ctx);
         return NULL;
     }

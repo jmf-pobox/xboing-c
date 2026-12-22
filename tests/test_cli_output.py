@@ -56,10 +56,29 @@ class CliOutput(unittest.TestCase):
         self.assertIn(str(self.data / "personal-scores.dat"), result.stdout)
 
     def test_reject_multiline_root(self):
-        self.env["XBOING_LEVELS_DIR"] = "bad\nsecond line"
-        result = self.output("-setup")
-        self.assertNotIn("second line", result.stdout + result.stderr)
-        self.assertIn("failed to initialize paths", result.stderr)
+        for setting in (
+            "HOME",
+            "XDG_DATA_HOME",
+            "XDG_CONFIG_HOME",
+            "XBOING_LEVELS_DIR",
+            "XBOING_SOUND_DIR",
+            "XBOING_SCORE_FILE",
+        ):
+            with self.subTest(setting=setting):
+                old = self.env[setting]
+                self.env[setting] = "bad\nsecond line"
+                result = self.output("-setup")
+                self.env[setting] = old
+                self.assertNotIn("second line", result.stdout + result.stderr)
+                self.assertIn("failed to initialize paths", result.stderr)
+                self.assertIn(setting, result.stderr)
+                self.assertIn("invalid", result.stderr)
+
+    def test_distinguish_oversized_and_parent_paths(self):
+        self.env["XBOING_LEVELS_DIR"] = "a" * 1100
+        self.assertIn("XBOING_LEVELS_DIR is too long", self.output("-setup").stderr)
+        self.env["XBOING_LEVELS_DIR"] = "../levels"
+        self.assertIn("XBOING_LEVELS_DIR is invalid", self.output("-setup").stderr)
 
     def test_scores(self):
         scores = self.data / "personal-scores.dat"
