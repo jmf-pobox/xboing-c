@@ -42,8 +42,8 @@ static char g_last_sound[64];
  * sounds (or one "supbons" when count > 8), plus per-bullet "key"
  * sounds (e.g. 30 in scenario 4), plus the terminal "applause"
  * and any Doh* paths.  Worst case ~40; 256 is a comfortable
- * margin above any future test scenario.  Overflow is an assert
- * (see on_sound). */
+ * margin above any future test scenario. The callback reports overflow
+ * through mock_assert so the boundary test can exercise the failure. */
 #define SOUND_HISTORY_CAP 256
 static char g_sound_history[SOUND_HISTORY_CAP][64];
 static size_t g_sound_history_len;
@@ -102,32 +102,25 @@ static void on_save_triggered(void *ud)
     g_save_triggered = 1;
 }
 
-static int record_sound(const char *name)
-{
-    if (g_sound_history_len >= SOUND_HISTORY_CAP)
-        return 0;
-    char *slot = g_sound_history[g_sound_history_len];
-    size_t length = strnlen(name, sizeof(g_sound_history[0]) - 1);
-    memcpy(slot, name, length);
-    slot[length] = '\0';
-    g_sound_history_len++;
-    return 1;
-}
-
 static void on_sound(const char *name, int volume, void *ud)
 {
     (void)volume;
     (void)ud;
+    if (name && g_sound_history_len >= SOUND_HISTORY_CAP)
+    {
+        mock_assert(0, "Sound history full", __FILE__, __LINE__);
+        return;
+    }
     g_sound_count++;
     if (name)
     {
         strncpy(g_last_sound, name, sizeof(g_last_sound) - 1);
         g_last_sound[sizeof(g_last_sound) - 1] = '\0';
-        /* Loud failure on overflow — silent drops would mask
-         * subsequent count assertions and produce confusing
-         * "off by N" failures. */
-        if (!record_sound(name))
-            fail_msg("Sound history full after %d entries", SOUND_HISTORY_CAP);
+        char *slot = g_sound_history[g_sound_history_len];
+        size_t length = strnlen(name, sizeof(g_sound_history[0]) - 1);
+        memcpy(slot, name, length);
+        slot[length] = '\0';
+        g_sound_history_len++;
     }
 }
 
@@ -138,9 +131,10 @@ static void test_sound_history_capacity(void **state)
     for (int i = 0; i < SOUND_HISTORY_CAP; ++i)
         on_sound("bonus", 100, NULL);
     assert_int_equal(g_sound_history_len, SOUND_HISTORY_CAP);
-    int accepted = record_sound("extra");
-    assert_false(accepted);
+    expect_assert_failure(on_sound("extra", 100, NULL));
     assert_int_equal(g_sound_history_len, SOUND_HISTORY_CAP);
+    assert_int_equal(g_sound_count, SOUND_HISTORY_CAP);
+    assert_string_equal(g_last_sound, "bonus");
     assert_int_equal(sound_history_count("bonus"), SOUND_HISTORY_CAP);
     reset_tracking();
 }
