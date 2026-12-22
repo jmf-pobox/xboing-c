@@ -4838,6 +4838,9 @@ rejects symbolic links while elevated.
 `src/private_file.c` uses the same directory descriptor for temporary
 file creation, cleanup and replacement, even if the parent is renamed.
 `src/highscore_io.c` locks the sidecar and updates the same open score file.
+Only an empty file can be initialized without parsing a version. A
+nonempty leaderboard with a parse error is preserved for administrator
+recovery, superseding ADR-041's automatic replacement of corrupt data.
 The editor uses the same private temporary file and atomic rename as
 personal scores, saves and preferences (ADR-075) for personal levels.
 An explicit `XBOING_LEVELS_DIR` retains the original shared-directory

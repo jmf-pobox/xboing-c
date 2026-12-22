@@ -89,9 +89,9 @@ highscore_io_result_t highscore_io_write(const char *path, const highscore_table
  *   - The write is **in place** on the existing inode (open → ftruncate
  *     → write → fsync), NOT temp+rename.  This preserves the postinst-
  *     set `root:games` ownership / `0664` mode.  See ADR-041.
- *   - Trade-off: a crash mid-write leaves a corrupt file (the next
- *     successful write replaces it).  Torn reads still can't happen
- *     under the lock.  If your deployment needs crash-atomic global
+ *   - Trade-off: a crash mid-write can leave a corrupt file. Nonempty
+ *     unreadable files are preserved for recovery. Empty files can be
+ *     initialized under the lock. If your deployment needs crash-atomic global
  *     scores, write to a different module — this one is tuned for
  *     multi-user trust, not crash safety.
  *

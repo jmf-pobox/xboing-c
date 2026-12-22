@@ -675,8 +675,7 @@ highscore_io_result_t highscore_io_write(const char *path, const highscore_table
  * symlinks at the leaf.  ftruncates to 0 then writes the JSON.
  * Not crash-atomic against a half-write — but the caller holds
  * flock(LOCK_EX), so concurrent writers can't observe a torn
- * file, and a crash leaves a corrupt file that the next successful
- * write replaces.  Trade-off documented in ADR-041.
+ * file. A nonempty corrupt file requires recovery (ADR-083).
  */
 static highscore_io_result_t write_table_inplace(FILE *fp, const highscore_table_t *table)
 {
@@ -816,8 +815,11 @@ static highscore_io_result_t update_locked(FILE *fp, unsigned long score, unsign
         return HIGHSCORE_IO_ERR_VERSION;
     if (rd < 0)
     {
-        /* An empty or corrupt file can be repopulated under the lock. */
-        highscore_io_init_table(&table);
+        /* The installer can seed a zero-byte file. Never assume the format
+         * of nonempty data: a parse error may precede the version field. */
+        struct stat st;
+        if (fstat(fileno(fp), &st) != 0 || st.st_size != 0)
+            return HIGHSCORE_IO_ERR_READ;
     }
 
     /* Per-uid dedup (original/highscore.c:721-737).  If this user

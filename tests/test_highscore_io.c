@@ -633,6 +633,32 @@ static void test_read_empty_entries_array_parses(void **state)
     assert_int_equal((int)t.entries[0].score, 0);
 }
 
+static void test_preserve_unreadable_table(void **state)
+{
+    (void)state;
+    const char *records[] = {"{\"master_name\":\"\\ud800\",\"version\":2,\"entries\":[]}",
+                             "{\"version\":2,\"master_name\":\"\\ud800\"}",
+                             "{\"version\":1,\"entries\":["};
+    for (size_t i = 0; i < sizeof(records) / sizeof(*records); ++i)
+    {
+        FILE *fp = fopen(tmp_path, "w");
+        assert_non_null(fp);
+        fputs(records[i], fp);
+        fclose(fp);
+        highscore_io_result_t result = highscore_io_insert_global_atomic(
+            tmp_path, 9000, 7, 300, 1700000100UL, 1000, "Player", "Quote");
+        cleanup_atomic_artifacts();
+        assert_true(result == HIGHSCORE_IO_ERR_READ || result == HIGHSCORE_IO_ERR_VERSION);
+        char contents[128];
+        fp = fopen(tmp_path, "r");
+        assert_non_null(fp);
+        size_t bytes = fread(contents, 1, sizeof(contents), fp);
+        fclose(fp);
+        assert_int_equal(bytes, strlen(records[i]));
+        assert_memory_equal(contents, records[i], bytes);
+    }
+}
+
 static void test_escaped_keys_are_distinct(void **state)
 {
     (void)state;
@@ -827,6 +853,8 @@ int main(void)
         cmocka_unit_test_setup_teardown(test_atomic_master_text_default_when_null, setup_tmpfile,
                                         teardown_tmpfile),
         cmocka_unit_test_setup_teardown(test_read_empty_entries_array_parses, setup_tmpfile,
+                                        teardown_tmpfile),
+        cmocka_unit_test_setup_teardown(test_preserve_unreadable_table, setup_tmpfile,
                                         teardown_tmpfile),
         cmocka_unit_test_setup_teardown(test_escaped_keys_are_distinct, setup_tmpfile,
                                         teardown_tmpfile),
