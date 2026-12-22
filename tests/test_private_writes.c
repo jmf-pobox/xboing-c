@@ -98,6 +98,27 @@ static void test_private_writes(void **state)
     assert_int_equal(rmdir(root), 0);
 }
 
+static void test_searchable_directory(void **state)
+{
+    (void)state;
+    char root[] = "search-only-XXXXXX";
+    assert_non_null(mkdtemp(root));
+    assert_int_equal(chdir(root), 0);
+    config_data_t config;
+    config_io_init(&config);
+    config.speed = 7;
+    assert_int_equal(config_io_write("profile/config.toml", &config), CONFIG_IO_OK);
+    assert_int_equal(chmod("profile", 0100), 0);
+    config_io_result_t result = config_io_read("profile/config.toml", &config);
+    assert_int_equal(chmod("profile", 0700), 0);
+    assert_int_equal(unlink("profile/config.toml"), 0);
+    assert_int_equal(rmdir("profile"), 0);
+    assert_int_equal(chdir(".."), 0);
+    assert_int_equal(rmdir(root), 0);
+    assert_int_equal(result, CONFIG_IO_OK);
+    assert_int_equal(config.speed, 7);
+}
+
 static void test_rename_during_write(void **state)
 {
     (void)state;
@@ -130,6 +151,7 @@ static void test_rename_during_write(void **state)
 int main(void)
 {
     const struct CMUnitTest tests[] = {cmocka_unit_test(test_private_writes),
+                                       cmocka_unit_test(test_searchable_directory),
                                        cmocka_unit_test(test_rename_during_write)};
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

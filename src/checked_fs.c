@@ -80,13 +80,18 @@ DIR *checked_directory(const char *path)
     return stream;
 }
 
-/* Only open an existing entry of the pinned directory. Require an exact
- * spelling even on filesystems that allow case-insensitive aliases. */
+/* Prefer the exact directory spelling. A search-only directory permits a
+ * known leaf but not enumeration. For that case use the name already
+ * checked by fstatat; the opened inode must still match before any I/O. */
 static int open_existing_entry(int parent, const char *leaf, int flags)
 {
     DIR *entries = directory_stream(parent);
     if (!entries)
-        return -1;
+    {
+        if (errno != EACCES || !safe_leaf(leaf))
+            return -1;
+        return openat(parent, leaf, flags);
+    }
     int fd = -1;
     const struct dirent *entry;
     while ((entry = readdir(entries)) != NULL)

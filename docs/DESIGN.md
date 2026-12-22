@@ -4831,9 +4831,10 @@ control characters, malformed UTF-8 and parent components.
 `checked_child_path` accepts only a single file name below its root.
 `single_line_copy` drops control characters, including directional
 overrides, and never splits a UTF-8 character when shortening a label.
-`src/checked_fs.c` walks directory components by descriptor and opens
-only exact names from the selected directory for reads and shared score
-updates. It checks the opened file's type and identity before I/O and
+`src/checked_fs.c` walks directory components by descriptor and checks
+file names against the selected directory when listing is permitted.
+Search-only directories allow known file names. Both paths check
+the opened file's type and identity before I/O and
 rejects symbolic links while elevated.
 `src/private_file.c` uses the same directory descriptor for temporary
 file creation, cleanup and replacement, even if the parent is renamed.
@@ -4850,8 +4851,7 @@ permissions and inode survive. Like the original writer, this in-place
 update can leave a partial file if interrupted.
 
 **Consequences.** Paths with spaces, non-ASCII names and `./` roots still
-work. The containing directory must be readable and the file name must
-match its spelling on disk. Use a direct path instead of a `..` component. Unprivileged reads
+work. Use a direct path instead of a `..` component. Unprivileged reads
 can follow links to regular files. Saving over a link replaces it and
 leaves its target alone. Parent directories remain trusted. The level format and the
 installed global leaderboard's ownership and locking contract are unchanged.
