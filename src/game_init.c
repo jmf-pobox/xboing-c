@@ -301,8 +301,9 @@ game_ctx_t *game_create(int argc, char *argv[])
             : init_status == PATHS_TRUNCATED
                 ? "too long"
                 : "invalid; use a UTF-8 path without control characters or '..' components";
-        fprintf(stderr, "game_create: failed to initialize paths: %s is %s\n",
-                setting ? setting : "derived HOME path", reason);
+        fputs("game_create: failed to initialize paths: ", stderr);
+        print_single_line(stderr, setting ? setting : "derived HOME path");
+        fprintf(stderr, " is %s\n", reason);
         free(ctx);
         return NULL;
     }
