@@ -507,7 +507,7 @@ target_link_libraries(private_file PRIVATE checked_fs)
 target_compile_options(private_file PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
 
 add_library(highscore_io STATIC src/highscore_io.c)
-target_link_libraries(highscore_io PRIVATE private_file)
+target_link_libraries(highscore_io PRIVATE private_file checked_fs)
 target_include_directories(highscore_io PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
@@ -520,7 +520,7 @@ target_compile_options(highscore_io PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
 # saveGameStruct format.
 
 add_library(savegame_io STATIC src/savegame_io.c)
-target_link_libraries(savegame_io PRIVATE private_file)
+target_link_libraries(savegame_io PRIVATE private_file checked_fs)
 target_include_directories(savegame_io PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
@@ -578,7 +578,7 @@ target_include_directories(config_io PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 target_compile_options(config_io PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
-target_link_libraries(config_io PRIVATE parse_util private_file)
+target_link_libraries(config_io PRIVATE parse_util private_file checked_fs)
 
 # --- XDG paths library -------------------------------------------------------
 #
