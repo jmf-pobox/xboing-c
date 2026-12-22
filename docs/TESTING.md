@@ -289,7 +289,7 @@ expiry and reset. The original X11 shake depends on server backing store
 
 Requires an X11 display (`DISPLAY` must be set). The capture scripts
 use ImageMagick `import` which needs a live X server. Headless CI
-uses the offscreen pixel comparison instead (see below).
+uses the headless pixel comparison instead (see below).
 
 Capture screenshots of the original binary as reference:
 
@@ -544,19 +544,21 @@ eog .tmp/visual-check/modern/preview/wait-002.png &
 Each instance is a separate window — arrange them on screen for
 direct comparison.
 
-### Headless pixel comparison — not for visual fidelity work
+### Headless screen transition comparison
 
-`tests/test_attract_screenshots.c` captures framebuffers using
-`SDL_VIDEODRIVER=offscreen`. This path is **not** the
-recommended way to verify visual fidelity against goldens — use
-the live X11 + ImageMagick `import` pipeline above (the same
-flow that produced every committed golden). Reasons offscreen
-fails for fidelity work:
+CTest runs `tests/test_attract_screenshots.c` with the dummy video
+driver, software rendering and `-nosound`. It compares direct entry
+with C-key navigation across six screens. Both paths start with the
+same random seed so the preview selects the same level. More than 95%
+of RGB pixels must match. The test also captures the quit dialogue.
+Find the BMP files in `<build-dir>/tests/.tmp/`.
 
-- The test is `DISABLED TRUE` in ctest because of a pre-existing
-  SDL_mixer teardown crash in non-ASan builds. The workaround is
-  `-nosound`, which is the kind of stabilizing flag we don't
-  ship behind.
+Keep `-nosound` in this fixture. It avoids an SDL_mixer teardown crash
+observed with dummy audio in non-sanitized builds. The screenshot tests
+exercise rendering only. Use `test_sdl2_audio` to check audio behavior.
+
+Use the live X11 and ImageMagick pipeline above for fidelity checks:
+
 - Polling state machines like `bonus_system` at
   `sdl2_state_update` granularity misses every LIVE substate
   inside the 6× per-tick sub-frame loop. The X11 capture
@@ -566,16 +568,10 @@ fails for fidelity work:
 - Captures land as `.bmp`; the goldens are `.png`. Conversion
   layer adds another step that can drift.
 
-Use offscreen only for non-fidelity headless rendering tests
-that need pixel data (e.g., asserting a specific glyph drew
-where expected within a single test). For golden comparison,
-use the X11 capture pipeline.
-
-If you must run the legacy offscreen test:
+Run the screen comparison under sanitizers:
 
 ```bash
-SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy \
-    ./build-asan/tests/test_attract_screenshots
+ctest --test-dir build-asan -R '^test_attract_screenshots$' --output-on-failure
 ```
 
 ### Definition of Done gates 4-6
@@ -621,7 +617,7 @@ libFuzzer (built into clang) or AFL++.
 | ASan + UBSan | Yes (`test.yml`) | `make asan-test` |
 | Replay/golden | Yes (`test.yml`) | `make test` |
 | Visual fidelity (LLM) | No | `make visual-check` |
-| Visual fidelity (headless pixel) | No (disabled) | ASan build only |
+| Headless screen transitions | Yes (CTest) | `make test` or `make asan-test` |
 | Fuzz testing | No | Manual |
 | Format check | Yes (`lint.yml`) | `make format-check` |
 | cppcheck | Yes (`lint.yml`) | `make cppcheck-src` |

@@ -767,11 +767,13 @@ if(SDL2_FOUND AND SDL2_image_FOUND AND SDL2_mixer_FOUND AND SDL2_ttf_FOUND)
     set_tests_properties(test_keybindings PROPERTIES TIMEOUT 30)
 
     xboing_add_integration_test(test_attract_screenshots)
+    target_compile_definitions(test_attract_screenshots PRIVATE
+        XBOING_DATA_DIR="${CMAKE_SOURCE_DIR}/assets")
+    set_property(TEST test_attract_screenshots APPEND PROPERTY ENVIRONMENT ${gameplay_environment})
     set_tests_properties(test_attract_screenshots PROPERTIES
         TIMEOUT 120
-        ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy"
-        LABELS "visual;asan-only"
-        DISABLED TRUE)
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+        LABELS "visual")
 
     # Convenience target: cmake --build build-coverage --target test-coverage
     # Requires: build with --coverage flags:
