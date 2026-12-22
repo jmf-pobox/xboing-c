@@ -46,11 +46,11 @@ static char g_last_sound[64];
  * (see on_sound). */
 #define SOUND_HISTORY_CAP 256
 static char g_sound_history[SOUND_HISTORY_CAP][64];
-static int g_sound_history_len;
+static size_t g_sound_history_len;
 
 static int sound_history_contains(const char *name)
 {
-    for (int i = 0; i < g_sound_history_len; i++)
+    for (size_t i = 0; i < g_sound_history_len; i++)
     {
         if (strcmp(g_sound_history[i], name) == 0)
             return 1;
@@ -61,7 +61,7 @@ static int sound_history_contains(const char *name)
 static int sound_history_count(const char *name)
 {
     int n = 0;
-    for (int i = 0; i < g_sound_history_len; i++)
+    for (size_t i = 0; i < g_sound_history_len; i++)
     {
         if (strcmp(g_sound_history[i], name) == 0)
             n++;
@@ -102,6 +102,18 @@ static void on_save_triggered(void *ud)
     g_save_triggered = 1;
 }
 
+static int record_sound(const char *name)
+{
+    if (g_sound_history_len >= SOUND_HISTORY_CAP)
+        return 0;
+    char *slot = g_sound_history[g_sound_history_len];
+    size_t length = strnlen(name, sizeof(g_sound_history[0]) - 1);
+    memcpy(slot, name, length);
+    slot[length] = '\0';
+    g_sound_history_len++;
+    return 1;
+}
+
 static void on_sound(const char *name, int volume, void *ud)
 {
     (void)volume;
@@ -114,12 +126,23 @@ static void on_sound(const char *name, int volume, void *ud)
         /* Loud failure on overflow — silent drops would mask
          * subsequent count assertions and produce confusing
          * "off by N" failures. */
-        assert_true(g_sound_history_len < SOUND_HISTORY_CAP);
-        strncpy(g_sound_history[g_sound_history_len], name,
-                sizeof(g_sound_history[0]) - 1);
-        g_sound_history[g_sound_history_len][sizeof(g_sound_history[0]) - 1] = '\0';
-        g_sound_history_len++;
+        if (!record_sound(name))
+            fail_msg("Sound history full after %d entries", SOUND_HISTORY_CAP);
     }
+}
+
+static void test_sound_history_capacity(void **state)
+{
+    (void)state;
+    reset_tracking();
+    for (int i = 0; i < SOUND_HISTORY_CAP; ++i)
+        on_sound("bonus", 100, NULL);
+    assert_int_equal(g_sound_history_len, SOUND_HISTORY_CAP);
+    int accepted = record_sound("extra");
+    assert_false(accepted);
+    assert_int_equal(g_sound_history_len, SOUND_HISTORY_CAP);
+    assert_int_equal(sound_history_count("bonus"), SOUND_HISTORY_CAP);
+    reset_tracking();
 }
 
 static void on_finished(int next_level, void *ud)
@@ -336,9 +359,8 @@ static void test_set_coins_then_begin_uses_set_value(void **state)
     /* Computation: total uses the set value, not 0.
      * Per ADR-040, this is the failure mode that goes silently
      * wrong if the setter is called AFTER begin. */
-    unsigned long expected =
-        bonus_system_compute_total(4, env.level, env.starting_level, env.time_bonus_secs,
-                                   env.bullet_count);
+    unsigned long expected = bonus_system_compute_total(4, env.level, env.starting_level,
+                                                        env.time_bonus_secs, env.bullet_count);
     assert_int_equal(g_score_added, expected);
 
     bonus_system_destroy(ctx);
@@ -1014,6 +1036,7 @@ static void test_per_coin_pacing(void **state)
 int main(void)
 {
     const struct CMUnitTest tests[] = {
+        cmocka_unit_test(test_sound_history_capacity),
         /* Group 1: Lifecycle */
         cmocka_unit_test(test_create_destroy),
         cmocka_unit_test(test_create_with_callbacks),

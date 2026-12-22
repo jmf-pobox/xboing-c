@@ -290,11 +290,10 @@ static void test_block_type_to_char_round_trip(void **vstate)
      *   block_type → char → level_system_char_to_block → same block_type
      */
     int block_types[] = {
-        RED_BLK,        BLUE_BLK,       GREEN_BLK,    TAN_BLK,       YELLOW_BLK,
-        PURPLE_BLK,     BULLET_BLK,     BLACK_BLK,    BOMB_BLK,      DEATH_BLK,
-        HYPERSPACE_BLK, MAXAMMO_BLK,    ROAMER_BLK,   EXTRABALL_BLK, MGUN_BLK,
-        WALLOFF_BLK,    RANDOM_BLK,     DROP_BLK,     TIMER_BLK,     MULTIBALL_BLK,
-        STICKY_BLK,     REVERSE_BLK,    PAD_SHRINK_BLK, PAD_EXPAND_BLK,
+        RED_BLK,    BLUE_BLK,      GREEN_BLK,  TAN_BLK,     YELLOW_BLK,     PURPLE_BLK,
+        BULLET_BLK, BLACK_BLK,     BOMB_BLK,   DEATH_BLK,   HYPERSPACE_BLK, MAXAMMO_BLK,
+        ROAMER_BLK, EXTRABALL_BLK, MGUN_BLK,   WALLOFF_BLK, RANDOM_BLK,     DROP_BLK,
+        TIMER_BLK,  MULTIBALL_BLK, STICKY_BLK, REVERSE_BLK, PAD_SHRINK_BLK, PAD_EXPAND_BLK,
     };
     int count = (int)(sizeof(block_types) / sizeof(block_types[0]));
 
@@ -595,7 +594,6 @@ static void test_load_real_level01(void **vstate)
     if (status == LEVEL_SYS_ERR_FILE_NOT_FOUND)
     {
         skip();
-        return;
     }
 
     assert_int_equal(status, LEVEL_SYS_OK);
