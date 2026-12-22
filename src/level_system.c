@@ -305,7 +305,10 @@ int level_system_get_background(const level_system_t *ctx)
 
 void level_system_format_title(char *label, size_t capacity, const char *title)
 {
-    /* original/file.c:149 and original/preview.c:133 use the same decoration. */
+    /* Keep the decoration from original/file.c:149 and original/preview.c:133.
+     * Reserve four bytes for both separators before copying whole UTF-8
+     * characters: byte truncation can split a character (ADR-083).
+     * Callers select Untitled with NULL; an empty title stays empty. */
     if (!label || capacity == 0)
         return;
     if (capacity < sizeof("-  -"))
