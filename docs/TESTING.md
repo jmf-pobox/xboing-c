@@ -553,6 +553,10 @@ same random seed so the preview selects the same level. More than 95%
 of RGB pixels must match. The test also captures the quit dialogue.
 Find the BMP files in `<build-dir>/tests/.tmp/`.
 
+Keep `-nosound` in this fixture. It avoids an SDL_mixer teardown crash
+observed with dummy audio in non-sanitized builds. The screenshot tests
+exercise rendering only. Use `test_sdl2_audio` to check audio behavior.
+
 Use the live X11 and ImageMagick pipeline above for fidelity checks:
 
 - Polling state machines like `bonus_system` at
