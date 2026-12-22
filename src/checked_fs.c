@@ -7,8 +7,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* Pin each parent before looking up the next component. Allow user-selected
- * directory links, but never traverse a link with elevated privileges. */
+/* Pin each parent before looking up the next component. sys_priv_init drops
+ * the games group before game_create, so even a setgid install can follow a
+ * linked HOME. Only the shared score update restores that group temporarily.
+ * packaging/apt/test-platforms.sh checks both paths on the installed binary. */
 static int walk_directory(char *path, bool create)
 {
     int flags = O_DIRECTORY | O_CLOEXEC;
