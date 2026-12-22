@@ -9,8 +9,8 @@
  * prove that the C-key path leaves the screen in a different visual
  * state than the direct path — a structural initialization bug.
  *
- * Uses SDL_VIDEODRIVER=offscreen for pixel rendering.
- * Uses -nosound to avoid SDL_mixer teardown crash with dummy audio.
+ * CTest uses SDL's software renderer on the dummy driver. Audio is
+ * disabled for this display-only comparison.
  */
 
 #include <setjmp.h>
