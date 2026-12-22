@@ -4833,7 +4833,9 @@ control characters, malformed UTF-8 and parent components.
 overrides, and never splits a UTF-8 character when shortening a label.
 `src/checked_fs.c` walks directory components by descriptor and checks
 file names against the selected directory when listing is permitted.
-Search-only directories allow known file names. Both paths check
+Search-only directories allow XBoing's standard file names and numbered
+levels from `src/game_files.h`. Custom names require directory listings.
+Both paths check
 the opened file's type and identity before I/O and
 rejects symbolic links while elevated.
 `src/private_file.c` uses the same directory descriptor for temporary

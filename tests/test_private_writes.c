@@ -108,15 +108,21 @@ static void test_searchable_directory(void **state)
     config_io_init(&config);
     config.speed = 7;
     assert_int_equal(config_io_write("profile/config.toml", &config), CONFIG_IO_OK);
+    assert_int_equal(config_io_write("profile/unlisted", &config), CONFIG_IO_OK);
     assert_int_equal(chmod("profile", 0100), 0);
+    bool can_list = access("profile", R_OK) == 0;
+    config_io_result_t unknown = config_io_read("profile/unlisted", &config);
     config_io_result_t result = config_io_read("profile/config.toml", &config);
     assert_int_equal(chmod("profile", 0700), 0);
+    assert_int_equal(unlink("profile/unlisted"), 0);
     assert_int_equal(unlink("profile/config.toml"), 0);
     assert_int_equal(rmdir("profile"), 0);
     assert_int_equal(chdir(".."), 0);
     assert_int_equal(rmdir(root), 0);
     assert_int_equal(result, CONFIG_IO_OK);
     assert_int_equal(config.speed, 7);
+    if (!can_list)
+        assert_int_equal(unknown, CONFIG_IO_ERR_OPEN);
 }
 
 static void test_rename_during_write(void **state)

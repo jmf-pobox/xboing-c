@@ -18,6 +18,7 @@
 
 #include "checked_fs.h"
 #include "checked_input.h"
+#include "game_files.h"
 #include "xboing_paths.h"
 
 /* --- Internal helpers ----------------------------------------------------- */
@@ -350,40 +351,40 @@ paths_status_t paths_score_file_global(const paths_config_t *cfg, char *buf, siz
      * The xboing binary is installed setgid games so writes by
      * submit_score (via highscore_io_insert_global_atomic) land here
      * without the file being world-writable. */
-    if (safe_copy(buf, bufsize, "/var/games/xboing/scores.dat") != 0)
+    if (safe_copy(buf, bufsize, "/var/games/xboing/" GAME_GLOBAL_SCORES) != 0)
         return PATHS_TRUNCATED;
     return PATHS_OK;
 }
 
 paths_status_t paths_score_file_personal(const paths_config_t *cfg, char *buf, size_t bufsize)
 {
-    return xdg_user_path(cfg, "personal-scores.dat", buf, bufsize);
+    return xdg_user_path(cfg, GAME_PERSONAL_SCORES, buf, bufsize);
 }
 
 paths_status_t paths_save_info(const paths_config_t *cfg, char *buf, size_t bufsize)
 {
     /* 1. If a legacy file exists on disk, use it (migration compat). */
-    paths_status_t st = build_path(buf, bufsize, cfg->home, ".xboing-savinf", NULL, NULL);
+    paths_status_t st = build_path(buf, bufsize, cfg->home, GAME_LEGACY_INFO, NULL, NULL);
     if (st == PATHS_TRUNCATED)
         return PATHS_TRUNCATED;
     if (file_exists(buf))
         return PATHS_OK;
 
     /* 2. Default to XDG for new installs: XDG_DATA_HOME/xboing/save-info.dat */
-    return xdg_user_path(cfg, "save-info.dat", buf, bufsize);
+    return xdg_user_path(cfg, GAME_SAVE_INFO, buf, bufsize);
 }
 
 paths_status_t paths_save_level(const paths_config_t *cfg, char *buf, size_t bufsize)
 {
     /* 1. If a legacy file exists on disk, use it (migration compat). */
-    paths_status_t st = build_path(buf, bufsize, cfg->home, ".xboing-savlev", NULL, NULL);
+    paths_status_t st = build_path(buf, bufsize, cfg->home, GAME_LEGACY_LEVEL, NULL, NULL);
     if (st == PATHS_TRUNCATED)
         return PATHS_TRUNCATED;
     if (file_exists(buf))
         return PATHS_OK;
 
     /* 2. Default to XDG for new installs: XDG_DATA_HOME/xboing/save-level.dat */
-    return xdg_user_path(cfg, "save-level.dat", buf, bufsize);
+    return xdg_user_path(cfg, GAME_SAVE_LEVEL, buf, bufsize);
 }
 
 /* --- Directory accessors -------------------------------------------------- */

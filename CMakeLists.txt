@@ -131,6 +131,7 @@ install(FILES packaging/icons/xboing-256.png
     RENAME xboing.png)
 
 add_library(checked_fs STATIC src/checked_fs.c)
+target_include_directories(checked_fs PRIVATE ${CMAKE_SOURCE_DIR}/include)
 target_compile_options(checked_fs PRIVATE ${XBOING_STRICT_WARNINGS} -Werror)
 
 # --- SDL2 renderer library (optional) ---------------------------------------

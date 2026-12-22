@@ -9,6 +9,7 @@
  */
 
 #include "game_rules.h"
+#include "game_files.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -289,7 +290,7 @@ void game_rules_next_level(game_ctx_t *ctx)
     int next_level = ctx->level_number + 1;
     int file_num = level_system_wrap_number(next_level);
     char filename[32];
-    snprintf(filename, sizeof(filename), "level%02d.data", file_num);
+    snprintf(filename, sizeof(filename), GAME_LEVEL_FORMAT, file_num);
 
     char level_path[PATHS_MAX_PATH];
     if (paths_level_file(&ctx->paths, filename, level_path, sizeof(level_path)) != PATHS_OK ||

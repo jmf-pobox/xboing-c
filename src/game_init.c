@@ -17,6 +17,7 @@
 #include "game_init.h"
 #include "checked_input.h"
 #include "game_callbacks.h"
+#include "game_files.h"
 #include "game_modes.h"
 #include "game_render.h"
 #include "game_rules.h"
@@ -327,7 +328,7 @@ game_ctx_t *game_create(int argc, char *argv[])
     char config_path[PATHS_MAX_PATH];
     paths_status_t ps = paths_user_data_dir(&ctx->paths, config_dir, sizeof(config_dir));
     if (ps == PATHS_OK &&
-        checked_child_path(config_path, sizeof(config_path), config_dir, "config.toml"))
+        checked_child_path(config_path, sizeof(config_path), config_dir, GAME_CONFIG_FILE))
     {
         config_io_read(config_path, &ctx->config);
     }
@@ -739,7 +740,7 @@ game_ctx_t *game_create(int argc, char *argv[])
     {
         int file_num = level_system_wrap_number(ctx->level_number);
         char filename[32];
-        snprintf(filename, sizeof(filename), "level%02d.data", file_num);
+        snprintf(filename, sizeof(filename), GAME_LEVEL_FORMAT, file_num);
 
         char level_path[PATHS_MAX_PATH];
         if (paths_level_file(&ctx->paths, filename, level_path, sizeof(level_path)) == PATHS_OK)

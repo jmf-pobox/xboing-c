@@ -10,6 +10,7 @@
 
 #include "game_modes.h"
 #include "checked_input.h"
+#include "game_files.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -140,7 +141,7 @@ static bool start_new_game(game_ctx_t *ctx)
     /* Load the starting level */
     int file_num = level_system_wrap_number(ctx->level_number);
     char filename[32];
-    snprintf(filename, sizeof(filename), "level%02d.data", file_num);
+    snprintf(filename, sizeof(filename), GAME_LEVEL_FORMAT, file_num);
 
     char level_path[PATHS_MAX_PATH];
     bool resolved =
@@ -632,7 +633,8 @@ static void mode_demo_enter(sdl2_state_mode_t mode, void *ud)
         char level_path[PATHS_MAX_PATH];
         ctx->time_bonus_total = 0;
         ctx->time_remaining = 0;
-        if (paths_level_file(&ctx->paths, "demo.data", level_path, sizeof(level_path)) == PATHS_OK)
+        if (paths_level_file(&ctx->paths, GAME_DEMO_FILE, level_path, sizeof(level_path)) ==
+            PATHS_OK)
         {
             block_system_clear_all(ctx->block);
             if (level_system_load_file(ctx->level, level_path) == LEVEL_SYS_OK)

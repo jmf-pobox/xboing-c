@@ -1,6 +1,8 @@
 #define _GNU_SOURCE
 #include "checked_fs.h"
 #include "checked_input.h"
+#include "game_files.h"
+#include "level_system.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -80,18 +82,30 @@ DIR *checked_directory(const char *path)
     return stream;
 }
 
-/* Prefer the exact directory spelling. A search-only directory permits a
- * known leaf but not enumeration. For that case use the name already
- * checked by fstatat; the opened inode must still match before any I/O. */
+/* Standard names need only search permission and use the filesystem's own
+ * case and normalization rules. Other names must come from the directory. */
 static int open_existing_entry(int parent, const char *leaf, int flags)
 {
+    static const char *const standard[] = {
+        GAME_CONFIG_FILE, GAME_PERSONAL_SCORES, GAME_GLOBAL_SCORES, GAME_SAVE_INFO, GAME_SAVE_LEVEL,
+        GAME_LEGACY_INFO, GAME_LEGACY_LEVEL,    GAME_EDITOR_FILE,   GAME_DEMO_FILE,
+    };
+    for (size_t i = 0; i < sizeof(standard) / sizeof(*standard); ++i)
+        if (strcmp(leaf, standard[i]) == 0)
+            return openat(parent, standard[i], flags);
+    if (strncmp(leaf, "level", 5) == 0)
+    {
+        char level[32];
+        for (int i = 1; i <= LEVEL_MAX_NUM; ++i)
+        {
+            snprintf(level, sizeof(level), GAME_LEVEL_FORMAT, i);
+            if (strcmp(level, leaf) == 0)
+                return openat(parent, level, flags);
+        }
+    }
     DIR *entries = directory_stream(parent);
     if (!entries)
-    {
-        if (errno != EACCES || !safe_leaf(leaf))
-            return -1;
-        return openat(parent, leaf, flags);
-    }
+        return -1;
     int fd = -1;
     const struct dirent *entry;
     while ((entry = readdir(entries)) != NULL)

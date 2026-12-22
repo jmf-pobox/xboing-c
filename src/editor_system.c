@@ -9,6 +9,7 @@
 
 #include "editor_system.h"
 #include "checked_input.h"
+#include "game_files.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -242,7 +243,7 @@ void editor_system_destroy(editor_system_t *ctx)
 static void do_load_level(editor_system_t *ctx)
 {
     char path[PATHS_MAX_PATH];
-    if (!checked_child_path(path, sizeof(path), ctx->levels_dir_readable, "editor.data"))
+    if (!checked_child_path(path, sizeof(path), ctx->levels_dir_readable, GAME_EDITOR_FILE))
     {
         if (ctx->cb.on_error)
             ctx->cb.on_error("Invalid editor level path.", ctx->user_data);
@@ -811,7 +812,7 @@ static void finish_load(editor_system_t *ctx, int cancelled, const char *input)
     if (parse_int_in_range(input, 1, EDITOR_MAX_LEVELS, &num))
     {
         char path[PATHS_MAX_PATH], leaf[32];
-        snprintf(leaf, sizeof(leaf), "level%02d.data", num);
+        snprintf(leaf, sizeof(leaf), GAME_LEVEL_FORMAT, num);
         if (checked_child_path(path, sizeof(path), ctx->levels_dir_readable, leaf) &&
             ctx->cb.on_load_level != NULL && ctx->cb.on_load_level(path, ctx->user_data))
         {
@@ -862,7 +863,7 @@ static void finish_save(editor_system_t *ctx, int cancelled, const char *input)
     if (parse_int_in_range(input, 1, EDITOR_MAX_LEVELS, &num))
     {
         char path[PATHS_MAX_PATH], leaf[32];
-        snprintf(leaf, sizeof(leaf), "level%02d.data", num);
+        snprintf(leaf, sizeof(leaf), GAME_LEVEL_FORMAT, num);
         if (!checked_child_path(path, sizeof(path), ctx->levels_dir_writable, leaf))
         {
             if (ctx->cb.on_error)

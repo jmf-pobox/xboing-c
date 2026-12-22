@@ -6,6 +6,7 @@
  */
 
 #include "savegame_system.h"
+#include "game_files.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -455,7 +456,7 @@ static int reload_canonical_level(game_ctx_t *ctx, int level_number)
 {
     int file_num = level_system_wrap_number(level_number);
     char filename[32];
-    snprintf(filename, sizeof(filename), "level%02d.data", file_num);
+    snprintf(filename, sizeof(filename), GAME_LEVEL_FORMAT, file_num);
 
     char level_path[PATHS_MAX_PATH];
     if (paths_level_file(&ctx->paths, filename, level_path, sizeof(level_path)) != PATHS_OK)
@@ -473,7 +474,7 @@ static level_system_status_t refresh_level_metadata(game_ctx_t *ctx, int level_n
 {
     int file_num = level_system_wrap_number(level_number);
     char filename[32];
-    snprintf(filename, sizeof(filename), "level%02d.data", file_num);
+    snprintf(filename, sizeof(filename), GAME_LEVEL_FORMAT, file_num);
 
     char level_path[PATHS_MAX_PATH];
     if (paths_level_file(&ctx->paths, filename, level_path, sizeof(level_path)) != PATHS_OK)
