@@ -277,6 +277,19 @@ static int teardown(void **vstate)
  * Section 1: Lifecycle
  * ========================================================================= */
 
+static void test_long_level_directory(void **vstate)
+{
+    (void)vstate;
+    char dir[721];
+    memset(dir, 'a', sizeof(dir));
+    for (size_t i = 0; i < sizeof(dir) - 1; i += 120)
+        dir[i] = '/';
+    dir[sizeof(dir) - 1] = '\0';
+    editor_system_t *ctx = editor_system_create(NULL, NULL, dir, dir, 1);
+    assert_non_null(ctx);
+    editor_system_destroy(ctx);
+}
+
 static void test_create_destroy(void **vstate)
 {
     (void)vstate;
@@ -815,8 +828,7 @@ static void test_key_name_too_long(void **vstate)
     test_fixture_t *f = (test_fixture_t *)*vstate;
 
     editor_system_key_input(f->editor, EDITOR_KEY_NAME);
-    editor_system_dialogue_result(f->editor, 0,
-                                  "This level name is far too long for the limit");
+    editor_system_dialogue_result(f->editor, 0, "This level name is far too long for the limit");
     /* Name should NOT be updated */
     assert_string_equal(editor_system_get_level_title(f->editor), "");
 }
@@ -893,8 +905,7 @@ static void test_set_level_title_truncates_long_name(void **vstate)
 
     /* 40 'x' characters -- well past EDITOR_LEVEL_NAME_MAX (26) -- must not
      * overflow ctx->level_title's fixed buffer. */
-    const char long_name[] =
-        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+    const char long_name[] = "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
     assert_true(strlen(long_name) >= (size_t)EDITOR_LEVEL_NAME_MAX);
 
     editor_system_set_level_title(f->editor, long_name);
@@ -945,6 +956,7 @@ int main(void)
     const struct CMUnitTest tests[] = {
         /* Section 1: Lifecycle */
         cmocka_unit_test(test_create_destroy),
+        cmocka_unit_test(test_long_level_directory),
         cmocka_unit_test(test_create_null_callbacks),
         cmocka_unit_test(test_destroy_null),
         cmocka_unit_test(test_initial_state_is_level),

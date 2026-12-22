@@ -61,7 +61,7 @@ target_include_directories(test_paths PRIVATE
 )
 target_compile_options(test_paths PRIVATE ${XBOING_STRICT_WARNINGS} -Werror ${CMOCKA_WARNING_FIXUPS})
 target_compile_definitions(test_paths PRIVATE ${XBOING_SECURE_ENV_DEFS})
-target_link_libraries(test_paths PRIVATE ${CMOCKA_LIBRARIES})
+target_link_libraries(test_paths PRIVATE checked_fs ${CMOCKA_LIBRARIES})
 
 # setgid privilege helper tests — links sys_priv.c directly.
 add_executable(test_sys_priv test_sys_priv.c ${CMAKE_SOURCE_DIR}/src/sys_priv.c)
@@ -123,6 +123,15 @@ add_test(NAME test_sys_priv COMMAND test_sys_priv)
 # reference the Debian /var/games path. The test process is never setgid
 # and sets no XBOING_SCORE_FILE, so the global branch is skipped.
 if(TARGET xboing)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME test_cli_output COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/test_cli_output.py")
+        set_tests_properties(test_cli_output PROPERTIES
+            ENVIRONMENT "XBOING_TEST_BUILD=$<TARGET_FILE_DIR:xboing>" TIMEOUT 60)
+    else()
+        message(STATUS "Python 3 unavailable: skipping CLI output tests")
+    endif()
     add_test(NAME test_scores_no_var_games_leak COMMAND $<TARGET_FILE:xboing> -scores)
     set_tests_properties(test_scores_no_var_games_leak PROPERTIES
         # XBOING_SCORE_FILE= clears any inherited value: print_scores treats an

@@ -5,6 +5,8 @@
  */
 
 #include "highscore_io.h"
+#include "checked_fs.h"
+#include "checked_input.h"
 #include "private_file.h"
 
 #include <errno.h>
@@ -36,17 +38,7 @@ static void sanitize_text_inplace(char *s)
     {
         return;
     }
-    char *w = s;
-    for (const char *r = s; *r; r++)
-    {
-        unsigned char c = (unsigned char)*r;
-        if (c < 0x20 || c == 0x7F || (c >= 0x80 && c <= 0x9F))
-        {
-            continue;
-        }
-        *w++ = (char)c;
-    }
-    *w = '\0';
+    single_line_copy(s, strlen(s) + 1, s);
 }
 
 /* =========================================================================
@@ -197,6 +189,51 @@ static int skip_ws(FILE *fp)
     return EOF;
 }
 
+static int read_hex_quad(FILE *fp)
+{
+    int value = 0;
+    for (int i = 0; i < 4; ++i)
+    {
+        int c = fgetc(fp);
+        value *= 16;
+        if (c >= '0' && c <= '9')
+            value += c - '0';
+        else if (c >= 'a' && c <= 'f')
+            value += c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F')
+            value += c - 'A' + 10;
+        else
+            return -1;
+    }
+    return value;
+}
+
+/* JSON escapes encode UTF-16 units. Decode to UTF-8 without modifying keys. */
+static int read_unicode_escape(FILE *fp, char bytes[4])
+{
+    int value = read_hex_quad(fp);
+    if (value < 0 || (value >= 0xdc00 && value <= 0xdfff))
+        return -1;
+    if (value >= 0xd800 && value <= 0xdbff)
+    {
+        if (fgetc(fp) != '\\' || fgetc(fp) != 'u')
+            return -1;
+        int low = read_hex_quad(fp);
+        if (low < 0xdc00 || low > 0xdfff)
+            return -1;
+        value = 0x10000 + (value - 0xd800) * 1024 + (low - 0xdc00);
+    }
+    int width = value < 0x80 ? 1 : (value < 0x800 ? 2 : (value < 0x10000 ? 3 : 4));
+    const int prefix[] = {0, 0, 0xc0, 0xe0, 0xf0};
+    for (int i = width - 1; i > 0; --i)
+    {
+        bytes[i] = (char)(0x80 | (value & 0x3f));
+        value >>= 6;
+    }
+    bytes[0] = (char)(prefix[width] | value);
+    return width;
+}
+
 /* Read a JSON string (after opening '"'). Returns length or -1. */
 static int read_json_string(FILE *fp, char *buf, int buf_size)
 {
@@ -226,20 +263,24 @@ static int read_json_string(FILE *fp, char *buf, int buf_size)
             }
             if (c == 'u')
             {
-                /* \uXXXX — read 4 hex digits, store as char. */
-                char hex[5] = {0};
-                for (int h = 0; h < 4; h++)
+                char bytes[4] = {0};
+                int width = read_unicode_escape(fp, bytes);
+                if (width < 0)
+                    return -1;
+                if (width >= buf_size - len)
+                    buf_size = len + 1;
+                else
                 {
-                    hex[h] = (char)fgetc(fp);
-                }
-                unsigned int val = 0;
-                if (sscanf(hex, "%x", &val) == 1 && len < buf_size - 1)
-                {
-                    buf[len++] = (char)val;
+                    memcpy(buf + len, bytes, (size_t)width);
+                    len += width;
                 }
                 continue;
             }
-            /* \" or \\ — store the escaped char. */
+            const char escapes[] = "bfnrt\"\\/";
+            const char *match = strchr(escapes, c);
+            if (c == 0 || !match)
+                return -1;
+            c = "\b\f\n\r\t\"\\/"[match - escapes];
         }
         if (len < buf_size - 1)
         {
@@ -247,6 +288,30 @@ static int read_json_string(FILE *fp, char *buf, int buf_size)
         }
     }
     return -1; /* unterminated string */
+}
+
+/* A decoded NUL must never make an unknown key match a known prefix. */
+static int read_json_key(FILE *fp, char *key, int capacity)
+{
+    int length = read_json_string(fp, key, capacity);
+    if (length >= 0 && memchr(key, '\0', (size_t)length))
+        key[0] = '\0';
+    return length;
+}
+
+static bool read_display_text(FILE *fp, char *text)
+{
+    int length = read_json_string(fp, text, HIGHSCORE_NAME_LEN);
+    if (length < 0)
+        return false;
+    /* Treat embedded NUL like any other control, keeping the suffix. */
+    int used = 0;
+    for (int i = 0; i < length; ++i)
+        if (text[i] != '\0')
+            text[used++] = text[i];
+    text[used] = '\0';
+    sanitize_text_inplace(text);
+    return true;
 }
 
 /* Read unsigned long after skipping to digits. Returns 0 on error. */
@@ -336,7 +401,7 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
             return -1;
         }
 
-        if (read_json_string(fp, key, (int)sizeof(key)) < 0)
+        if (read_json_key(fp, key, (int)sizeof(key)) < 0)
         {
             return -1;
         }
@@ -347,7 +412,10 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
 
         if (strcmp(key, "version") == 0)
         {
-            version = (int)read_ulong(fp);
+            /* Refuse unsupported files before reading version-specific fields. */
+            if (read_ulong(fp) != HIGHSCORE_IO_VERSION)
+                return -2;
+            version = HIGHSCORE_IO_VERSION;
         }
         else if (strcmp(key, "master_name") == 0)
         {
@@ -356,8 +424,8 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
             {
                 return -1;
             }
-            read_json_string(fp, table->master_name, HIGHSCORE_NAME_LEN);
-            sanitize_text_inplace(table->master_name);
+            if (!read_display_text(fp, table->master_name))
+                return -1;
         }
         else if (strcmp(key, "master_text") == 0)
         {
@@ -366,8 +434,8 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
             {
                 return -1;
             }
-            read_json_string(fp, table->master_text, HIGHSCORE_NAME_LEN);
-            sanitize_text_inplace(table->master_text);
+            if (!read_display_text(fp, table->master_text))
+                return -1;
         }
         else if (strcmp(key, "entries") == 0)
         {
@@ -425,7 +493,7 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
                     }
 
                     char ekey[32];
-                    if (read_json_string(fp, ekey, (int)sizeof(ekey)) < 0)
+                    if (read_json_key(fp, ekey, (int)sizeof(ekey)) < 0)
                     {
                         return -1;
                     }
@@ -461,8 +529,8 @@ static int read_table_json(FILE *fp, highscore_table_t *table)
                         {
                             return -1;
                         }
-                        read_json_string(fp, e->name, HIGHSCORE_NAME_LEN);
-                        sanitize_text_inplace(e->name);
+                        if (!read_display_text(fp, e->name))
+                            return -1;
                     }
                     else
                     {
@@ -547,7 +615,7 @@ highscore_io_result_t highscore_io_read(const char *path, highscore_table_t *tab
 
     highscore_io_init_table(table);
 
-    FILE *fp = fopen(path, "r");
+    FILE *fp = checked_regular_read(path);
     if (!fp)
     {
         return HIGHSCORE_IO_ERR_OPEN;
@@ -578,8 +646,8 @@ highscore_io_result_t highscore_io_write(const char *path, const highscore_table
     }
 
     /* Only personal scores use rename. Global scores retain the root:games inode. */
-    char tmp_path[1024 + sizeof(".XXXXXX")];
-    FILE *fp = private_file_open(path, tmp_path, sizeof(tmp_path));
+    private_file_t file;
+    FILE *fp = private_file_open(&file, path);
     if (!fp)
     {
         return HIGHSCORE_IO_ERR_OPEN;
@@ -589,26 +657,10 @@ highscore_io_result_t highscore_io_write(const char *path, const highscore_table
     highscore_table_t sorted = *table;
     highscore_io_sort(&sorted);
 
-    if (write_table_json(fp, &sorted) < 0)
-    {
-        fclose(fp);
-        (void)remove(tmp_path);
+    private_result_t result = private_file_finish(&file, fp, write_table_json(fp, &sorted));
+    if (result == PRIVATE_WRITE_ERROR)
         return HIGHSCORE_IO_ERR_WRITE;
-    }
-
-    if (fclose(fp) != 0)
-    {
-        (void)remove(tmp_path);
-        return HIGHSCORE_IO_ERR_WRITE;
-    }
-
-    if (rename(tmp_path, path) != 0)
-    {
-        (void)remove(tmp_path);
-        return HIGHSCORE_IO_ERR_RENAME;
-    }
-
-    return HIGHSCORE_IO_OK;
+    return result == PRIVATE_OK ? HIGHSCORE_IO_OK : HIGHSCORE_IO_ERR_RENAME;
 }
 
 /*
@@ -623,48 +675,16 @@ highscore_io_result_t highscore_io_write(const char *path, const highscore_table
  * symlinks at the leaf.  ftruncates to 0 then writes the JSON.
  * Not crash-atomic against a half-write — but the caller holds
  * flock(LOCK_EX), so concurrent writers can't observe a torn
- * file, and a crash leaves a corrupt file that the next successful
- * write replaces.  Trade-off documented in ADR-041.
+ * file. A nonempty corrupt file requires recovery (ADR-083).
  */
-static highscore_io_result_t write_table_inplace(const char *path, const highscore_table_t *table)
+static highscore_io_result_t write_table_inplace(FILE *fp, const highscore_table_t *table)
 {
-    int fd = open(path, O_WRONLY | O_NOFOLLOW);
-    if (fd < 0)
-    {
-        return HIGHSCORE_IO_ERR_OPEN;
-    }
-    /* fdopen first, ftruncate second: if fdopen fails, the file
-     * still has its old contents.  Truncating before fdopen would
-     * leave a zero-length leaderboard on the rare allocation
-     * failure. */
-    FILE *fp = fdopen(fd, "w");
-    if (!fp)
-    {
-        close(fd);
-        return HIGHSCORE_IO_ERR_OPEN;
-    }
-    if (ftruncate(fileno(fp), 0) != 0)
-    {
-        fclose(fp);
+    if (fseek(fp, 0, SEEK_SET) != 0 || ftruncate(fileno(fp), 0) != 0)
         return HIGHSCORE_IO_ERR_WRITE;
-    }
     highscore_table_t sorted = *table;
     highscore_io_sort(&sorted);
-    if (write_table_json(fp, &sorted) < 0)
-    {
-        fclose(fp);
+    if (write_table_json(fp, &sorted) < 0 || fflush(fp) != 0 || fsync(fileno(fp)) != 0)
         return HIGHSCORE_IO_ERR_WRITE;
-    }
-    fflush(fp);
-    if (fsync(fileno(fp)) != 0)
-    {
-        fclose(fp);
-        return HIGHSCORE_IO_ERR_WRITE;
-    }
-    if (fclose(fp) != 0)
-    {
-        return HIGHSCORE_IO_ERR_WRITE;
-    }
     return HIGHSCORE_IO_OK;
 }
 
@@ -698,6 +718,11 @@ void highscore_io_sort(highscore_table_t *table)
  * Global atomic insert — read-modify-write under flock with uid dedup.
  * ========================================================================= */
 
+static highscore_io_result_t update_locked(FILE *fp, unsigned long score, unsigned long level,
+                                           unsigned long game_time, unsigned long timestamp,
+                                           unsigned long user_id, const char *name,
+                                           const char *master_text);
+
 highscore_io_result_t
 highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigned long level,
                                   unsigned long game_time, unsigned long timestamp,
@@ -715,24 +740,10 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
      * and locking out other users from a leaderboard the package
      * promised to keep shared.  Surface the missing directory as an
      * OPEN error instead — sysadmin can fix the install. */
-    struct stat parent_st;
-    char parent[1024];
-    snprintf(parent, sizeof(parent), "%s", path);
-    {
-        char *slash = strrchr(parent, '/');
-        if (slash && slash != parent)
-        {
-            *slash = '\0';
-        }
-        else
-        {
-            parent[0] = '\0';
-        }
-    }
-    if (parent[0] != '\0' && (stat(parent, &parent_st) != 0 || !S_ISDIR(parent_st.st_mode)))
-    {
+    char leaf[1024];
+    int parent = checked_parent(path, leaf, sizeof(leaf), false);
+    if (parent < 0)
         return HIGHSCORE_IO_ERR_OPEN;
-    }
 
     /* Lock file lives next to the table file.  flock(LOCK_EX)
      * serializes concurrent writers (multiple users finishing games
@@ -743,8 +754,10 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
      * install or a test/dev path could still leave the directory
      * writable.  O_NOFOLLOW refuses to open a symlink at the leaf
      * in either case. */
-    char lock_path[1024];
-    snprintf(lock_path, sizeof(lock_path), "%s.lock", path);
+    char lock_path[sizeof(leaf) + sizeof(".lock")];
+    size_t length = strlen(leaf);
+    memcpy(lock_path, leaf, length);
+    memcpy(lock_path + length, ".lock", sizeof(".lock"));
 
     /* O_RDONLY suffices for flock — we never write to the lock file,
      * only acquire/release the lock on its fd.  Opening O_RDWR would
@@ -752,38 +765,61 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
      * if a non-postinst path created the file under an umask of 0022
      * (giving 0644 rather than 0664), a second user could no longer
      * acquire the lock.  Read-only open avoids that umask trap. */
-    int lock_fd = open(lock_path, O_CREAT | O_RDONLY | O_NOFOLLOW, 0660);
+    const int flags = O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC;
+    int lock_fd = openat(parent, lock_path, O_CREAT | O_RDONLY | flags, 0660);
     if (lock_fd < 0)
     {
+        close(parent);
         return HIGHSCORE_IO_ERR_OPEN;
     }
-    if (flock(lock_fd, LOCK_EX) != 0)
+    struct stat st;
+    if (fstat(lock_fd, &st) != 0 || !S_ISREG(st.st_mode) || flock(lock_fd, LOCK_EX) != 0)
     {
         close(lock_fd);
+        close(parent);
         return HIGHSCORE_IO_ERR_OPEN;
     }
 
-    /* Re-read from disk so we see any concurrent updates. */
-    highscore_table_t table;
-    highscore_io_result_t rd = highscore_io_read(path, &table);
-    if (rd == HIGHSCORE_IO_ERR_VERSION)
+    /* Keep the same table inode from the locked read through the final flush. */
+    FILE *fp = checked_regular_at(parent, leaf, CHECKED_UPDATE);
+    close(parent);
+    highscore_io_result_t result = HIGHSCORE_IO_ERR_OPEN;
+    if (fp)
     {
-        /* Refuse to clobber a wrong-version file under the global lock —
-         * the player would lose other users' scores.  Sysadmin must
-         * resolve before any further global writes. */
-        flock(lock_fd, LOCK_UN);
-        close(lock_fd);
-        fprintf(stderr,
-                "xboing: global high score file %s has unsupported version; "
-                "refusing to overwrite\n",
-                path);
-        return HIGHSCORE_IO_ERR_VERSION;
+        result = update_locked(fp, score, level, game_time, timestamp, user_id, name, master_text);
+        if (fclose(fp) != 0 && result == HIGHSCORE_IO_OK)
+            result = HIGHSCORE_IO_ERR_WRITE;
     }
-    if (rd != HIGHSCORE_IO_OK)
+    flock(lock_fd, LOCK_UN);
+    close(lock_fd);
+    if (result == HIGHSCORE_IO_ERR_VERSION)
     {
-        /* File missing or unparseable — initialise an empty table.
-         * Postinst seeds the file but a sysadmin may have wiped it. */
-        highscore_io_init_table(&table);
+        fputs("xboing: global high score file ", stderr);
+        print_single_line(stderr, path);
+        fputs(" has unsupported version; refusing to overwrite\n", stderr);
+    }
+    return result;
+}
+
+static highscore_io_result_t update_locked(FILE *fp, unsigned long score, unsigned long level,
+                                           unsigned long game_time, unsigned long timestamp,
+                                           unsigned long user_id, const char *name,
+                                           const char *master_text)
+{
+    highscore_table_t table;
+    highscore_io_init_table(&table);
+    int rd = read_table_json(fp, &table);
+    if (ferror(fp))
+        return HIGHSCORE_IO_ERR_READ;
+    if (rd == -2)
+        return HIGHSCORE_IO_ERR_VERSION;
+    if (rd < 0)
+    {
+        /* Debian seeds a versioned JSON table. Only an empty file can be
+         * initialized after a parse failure, which may precede the version. */
+        struct stat st;
+        if (fstat(fileno(fp), &st) != 0 || st.st_size != 0)
+            return HIGHSCORE_IO_ERR_READ;
     }
 
     /* Per-uid dedup (original/highscore.c:721-737).  If this user
@@ -811,8 +847,6 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
     }
     if (existing_count > 0 && score <= existing_best)
     {
-        flock(lock_fd, LOCK_UN);
-        close(lock_fd);
         return HIGHSCORE_IO_ERR_NOT_RANKED;
     }
     if (existing_count > 0)
@@ -843,8 +877,6 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
     int rank = highscore_io_predict_rank(&table, score) - 1;
     if (rank < 0)
     {
-        flock(lock_fd, LOCK_UN);
-        close(lock_fd);
         return HIGHSCORE_IO_ERR_NOT_RANKED;
     }
     for (int i = HIGHSCORE_NUM_ENTRIES - 1; i > rank; i--)
@@ -884,12 +916,7 @@ highscore_io_insert_global_atomic(const char *path, unsigned long score, unsigne
      * change the inode and leave the global file owned by the calling
      * user, after which they could edit the leaderboard directly.
      * See write_table_inplace's docstring and ADR-041. */
-    highscore_io_result_t wr = write_table_inplace(path, &table);
-
-    flock(lock_fd, LOCK_UN);
-    close(lock_fd);
-
-    return wr;
+    return write_table_inplace(fp, &table);
 }
 
 highscore_io_result_t highscore_io_insert(highscore_table_t *table, unsigned long score,

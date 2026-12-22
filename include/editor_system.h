@@ -162,7 +162,8 @@ typedef struct editor_system editor_system_t;
  *                       not required to exist; it is created on first save.
  * no_sound:             nonzero to suppress sound callbacks.
  *
- * Returns NULL on allocation failure.
+ * A NULL directory disables the corresponding file operation. Returns NULL
+ * on allocation failure or an invalid non-NULL directory.
  */
 editor_system_t *editor_system_create(const editor_system_callbacks_t *callbacks, void *user_data,
                                       const char *levels_dir_readable,

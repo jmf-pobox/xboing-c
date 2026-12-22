@@ -8,6 +8,8 @@
  */
 
 #include "editor_system.h"
+#include "checked_input.h"
+#include "game_files.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -16,6 +18,7 @@
 #include <sys/stat.h>
 
 #include "parse_util.h"
+#include "paths.h"
 
 /* =========================================================================
  * Internal constants
@@ -72,8 +75,8 @@ struct editor_system
     char level_title[EDITOR_LEVEL_NAME_MAX];
 
     /* Configuration */
-    char levels_dir_readable[512]; /* for load operations */
-    char levels_dir_writable[512]; /* for save operations */
+    char levels_dir_readable[PATHS_MAX_PATH]; /* for load operations */
+    char levels_dir_writable[PATHS_MAX_PATH]; /* for save operations */
     int no_sound;
 };
 
@@ -165,7 +168,7 @@ static void erase_block(editor_system_t *ctx, int row, int col)
  */
 static int mkdir_p(const char *path, mode_t mode)
 {
-    char tmp[512];
+    char tmp[PATHS_MAX_PATH];
     size_t len = strlen(path);
     if (len == 0 || len >= sizeof(tmp))
         return -1;
@@ -214,12 +217,16 @@ editor_system_t *editor_system_create(const editor_system_callbacks_t *callbacks
     ctx->level_number = 0;
     ctx->no_sound = no_sound;
 
-    if (levels_dir_readable != NULL)
-        snprintf(ctx->levels_dir_readable, sizeof(ctx->levels_dir_readable), "%s",
-                 levels_dir_readable);
-    if (levels_dir_writable != NULL)
-        snprintf(ctx->levels_dir_writable, sizeof(ctx->levels_dir_writable), "%s",
-                 levels_dir_writable);
+    if ((levels_dir_readable &&
+         !checked_path_copy(ctx->levels_dir_readable, sizeof(ctx->levels_dir_readable),
+                            levels_dir_readable)) ||
+        (levels_dir_writable &&
+         !checked_path_copy(ctx->levels_dir_writable, sizeof(ctx->levels_dir_writable),
+                            levels_dir_writable)))
+    {
+        free(ctx);
+        return NULL;
+    }
 
     return ctx;
 }
@@ -235,9 +242,13 @@ void editor_system_destroy(editor_system_t *ctx)
 
 static void do_load_level(editor_system_t *ctx)
 {
-    char path[1024];
-
-    snprintf(path, sizeof(path), "%s/editor.data", ctx->levels_dir_readable);
+    char path[PATHS_MAX_PATH];
+    if (!checked_child_path(path, sizeof(path), ctx->levels_dir_readable, GAME_EDITOR_FILE))
+    {
+        if (ctx->cb.on_error)
+            ctx->cb.on_error("Invalid editor level path.", ctx->user_data);
+        return;
+    }
 
     if (ctx->cb.on_load_level != NULL)
     {
@@ -800,10 +811,10 @@ static void finish_load(editor_system_t *ctx, int cancelled, const char *input)
     int num;
     if (parse_int_in_range(input, 1, EDITOR_MAX_LEVELS, &num))
     {
-        char path[1024];
-        snprintf(path, sizeof(path), "%s/level%02d.data", ctx->levels_dir_readable, num);
-
-        if (ctx->cb.on_load_level != NULL && ctx->cb.on_load_level(path, ctx->user_data))
+        char path[PATHS_MAX_PATH], leaf[32];
+        snprintf(leaf, sizeof(leaf), GAME_LEVEL_FORMAT, num);
+        if (checked_child_path(path, sizeof(path), ctx->levels_dir_readable, leaf) &&
+            ctx->cb.on_load_level != NULL && ctx->cb.on_load_level(path, ctx->user_data))
         {
             normalize_random_blocks(ctx);
             ctx->level_number = num;
@@ -851,6 +862,14 @@ static void finish_save(editor_system_t *ctx, int cancelled, const char *input)
     int num;
     if (parse_int_in_range(input, 1, EDITOR_MAX_LEVELS, &num))
     {
+        char path[PATHS_MAX_PATH], leaf[32];
+        snprintf(leaf, sizeof(leaf), GAME_LEVEL_FORMAT, num);
+        if (!checked_child_path(path, sizeof(path), ctx->levels_dir_writable, leaf))
+        {
+            if (ctx->cb.on_error)
+                ctx->cb.on_error("Invalid level save path.", ctx->user_data);
+            return;
+        }
         /* Ensure writable dir exists before first save. */
         if (mkdir_p(ctx->levels_dir_writable, 0755) != 0)
         {
@@ -858,9 +877,6 @@ static void finish_save(editor_system_t *ctx, int cancelled, const char *input)
                 ctx->cb.on_error("Sorry, unable to create levels directory.", ctx->user_data);
             return;
         }
-
-        char path[1024];
-        snprintf(path, sizeof(path), "%s/level%02d.data", ctx->levels_dir_writable, num);
 
         if (ctx->cb.on_save_level != NULL && ctx->cb.on_save_level(path, ctx->user_data))
         {
@@ -943,7 +959,7 @@ static void finish_set_name(editor_system_t *ctx, int cancelled, const char *inp
         return;
     }
 
-    snprintf(ctx->level_title, sizeof(ctx->level_title), "%s", input);
+    editor_system_set_level_title(ctx, input);
     if (ctx->cb.on_set_name != NULL)
         ctx->cb.on_set_name(ctx->level_title, ctx->user_data);
     show_message(ctx, "Level name adjusted", 1);
@@ -1170,5 +1186,5 @@ void editor_system_set_level_title(editor_system_t *ctx, const char *title)
 {
     if (ctx == NULL || title == NULL)
         return;
-    snprintf(ctx->level_title, sizeof(ctx->level_title), "%s", title);
+    single_line_copy(ctx->level_title, sizeof(ctx->level_title), title);
 }

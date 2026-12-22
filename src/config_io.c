@@ -13,6 +13,8 @@
  */
 
 #include "config_io.h"
+#include "checked_fs.h"
+#include "checked_input.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -226,8 +228,7 @@ static int read_config_toml(FILE *fp, config_data_t *data)
         }
         else if (strcmp(key, "nickname") == 0 && val_type == 's')
         {
-            snprintf(data->nickname, sizeof(data->nickname), "%.*s", CONFIG_IO_MAX_NICKNAME_LEN,
-                     val);
+            single_line_copy(data->nickname, sizeof(data->nickname), val);
         }
         /* Unknown keys are silently ignored (forward compatibility). */
     }
@@ -331,7 +332,7 @@ config_io_result_t config_io_read(const char *path, config_data_t *data)
 
     config_io_init(data);
 
-    FILE *fp = fopen(path, "r");
+    FILE *fp = checked_regular_read(path);
     if (!fp)
     {
         return CONFIG_IO_ERR_OPEN;
@@ -356,33 +357,17 @@ config_io_result_t config_io_write(const char *path, const config_data_t *data)
         return CONFIG_IO_ERR_NULL;
     }
 
-    char tmp_path[1024 + sizeof(".XXXXXX")];
-    FILE *fp = private_file_open(path, tmp_path, sizeof(tmp_path));
+    private_file_t file;
+    FILE *fp = private_file_open(&file, path);
     if (!fp)
     {
         return CONFIG_IO_ERR_OPEN;
     }
 
-    if (write_config_toml(fp, data) < 0)
-    {
-        fclose(fp);
-        (void)remove(tmp_path);
+    private_result_t result = private_file_finish(&file, fp, write_config_toml(fp, data));
+    if (result == PRIVATE_WRITE_ERROR)
         return CONFIG_IO_ERR_WRITE;
-    }
-
-    if (fclose(fp) != 0)
-    {
-        (void)remove(tmp_path);
-        return CONFIG_IO_ERR_WRITE;
-    }
-
-    if (rename(tmp_path, path) != 0)
-    {
-        (void)remove(tmp_path);
-        return CONFIG_IO_ERR_RENAME;
-    }
-
-    return CONFIG_IO_OK;
+    return result == PRIVATE_OK ? CONFIG_IO_OK : CONFIG_IO_ERR_RENAME;
 }
 
 int config_io_exists(const char *path)

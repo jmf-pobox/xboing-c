@@ -78,6 +78,14 @@ handlers in per-tick code causes multi-fire bugs.
 - Tests registered via `xboing_add_integration_test()` in
   `tests/CMakeLists.txt`
 
+### Command-line output checks
+
+CTest registers `test_cli_output` when Python 3 is available and sets
+`XBOING_TEST_BUILD` to the directory containing the built game. Nix
+provides Python in the sandbox and development shell. This subprocess
+suite checks `-setup` and `-scores` in a temporary profile, including
+UTF-8 paths, JSON escapes, single-line output and invalid input.
+
 ### Savegame fixture pattern — seeding arbitrary game state
 
 Save/load v2 (`docs/specs/2026-05-28-savegame-v2.md`, ADR-038) is

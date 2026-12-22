@@ -6,6 +6,8 @@
  */
 
 #include "sdl2_audio.h"
+#include "checked_fs.h"
+#include "checked_input.h"
 
 #include <dirent.h>
 #include <stdbool.h>
@@ -193,7 +195,7 @@ static bool derive_key(const char *filename, char *key_buf)
  */
 static int scan_sound_dir(sdl2_audio_t *ctx, const char *dir_path)
 {
-    DIR *dir = opendir(dir_path);
+    DIR *dir = checked_directory(dir_path);
     if (dir == NULL)
     {
         return -1;
@@ -217,8 +219,7 @@ static int scan_sound_dir(sdl2_audio_t *ctx, const char *dir_path)
         }
 
         char full_path[1024];
-        int n = snprintf(full_path, sizeof(full_path), "%s/%s", dir_path, entry->d_name);
-        if (n < 0 || (size_t)n >= sizeof(full_path))
+        if (!checked_child_path(full_path, sizeof(full_path), dir_path, entry->d_name))
         {
             failures++;
             continue;

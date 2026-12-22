@@ -16,15 +16,18 @@
 
 #include <setjmp.h>
 #include <stdarg.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <cmocka.h>
 
+#include "../src/checked_input.h"
 #include "paths.h"
 
 /* =========================================================================
@@ -146,8 +149,8 @@ static void test_init_data_dirs_parsing(void **state)
 {
     (void)state;
     paths_config_t cfg;
-    paths_status_t st =
-        paths_init_explicit(&cfg, "/home/test", NULL, NULL, "/a:/b:/c:/d:/e:/f:/g:/h", NULL, NULL, NULL);
+    paths_status_t st = paths_init_explicit(&cfg, "/home/test", NULL, NULL,
+                                            "/a:/b:/c:/d:/e:/f:/g:/h", NULL, NULL, NULL);
     assert_int_equal(st, PATHS_OK);
     assert_int_equal(cfg.xdg_data_dirs_count, PATHS_MAX_DATA_DIRS);
     assert_string_equal(cfg.xdg_data_dirs[0], "/a");
@@ -171,8 +174,9 @@ static void test_init_trailing_slash(void **state)
 {
     (void)state;
     paths_config_t cfg;
-    paths_status_t st = paths_init_explicit(&cfg, "/home/test/", "/data/share/", "/data/config/",
-                                            "/opt/share/:/usr/share/", "/levels/", "/sounds/", NULL);
+    paths_status_t st =
+        paths_init_explicit(&cfg, "/home/test/", "/data/share/", "/data/config/",
+                            "/opt/share/:/usr/share/", "/levels/", "/sounds/", NULL);
     assert_int_equal(st, PATHS_OK);
     assert_string_equal(cfg.home, "/home/test");
     assert_string_equal(cfg.xdg_data_home, "/data/share");
@@ -211,6 +215,90 @@ static void ignore_local_installed_assets(paths_config_t *cfg)
 /* =========================================================================
  * Group 2: Level file resolution (paths_level_file)
  * ========================================================================= */
+
+static void test_checked_text(void **state)
+{
+    (void)state;
+    char text[] = "A\n\r\033\177\xc2\x85\xe2\x80\xa8\u202e\u2066\u2069\u200f\u061cZÉ猫🎮";
+    const char *expected = "AZÉ猫🎮";
+    FILE *out = tmpfile();
+    assert_non_null(out);
+    size_t written = print_single_line(out, text);
+    rewind(out);
+    char line[64];
+    char *read_line = fgets(line, sizeof(line), out);
+    int close_status = fclose(out);
+    assert_int_equal(written, strlen(expected));
+    assert_non_null(read_line);
+    assert_int_equal(close_status, 0);
+    assert_string_equal(line, expected);
+    single_line_copy(text, sizeof(text), text);
+    assert_string_equal(text, expected);
+    single_line_copy(line, 4, "ABÉ");
+    assert_string_equal(line, "AB");
+    const char *bad[] = {
+        "\xc2", "\xe0\x80\x80", "\xed\xa0\x80", "\xf0\x80\x80\x80", "\xf4\x90\x80\x80",
+        "\xff", "\xe2\x80\xa9"};
+    for (size_t i = 0; i < sizeof(bad) / sizeof(*bad); i++)
+        assert_false(checked_path_copy(line, sizeof(line), bad[i]));
+    assert_true(checked_child_path(line, 6, "./a", "b"));
+    assert_string_equal(line, "./a/b");
+    assert_false(checked_child_path(line, 5, "./a", "b"));
+    assert_false(checked_child_path(line, 4, "./a", "b"));
+    assert_false(checked_child_path(line, sizeof(line), "ok", "../other"));
+}
+
+static void test_long_search_list_keeps_complete_entries(void **state)
+{
+    (void)state;
+    paths_config_t cfg;
+    char dirs[PATHS_MAX_PATH * PATHS_MAX_DATA_DIRS + 64];
+    memset(dirs, 'a', sizeof(dirs));
+    memcpy(dirs, "/first:/", 8);
+    memcpy(dirs + sizeof(dirs) - sizeof(":/last"), ":/last", sizeof(":/last"));
+    assert_int_equal(paths_init_explicit(&cfg, "/home/test", NULL, NULL, dirs, NULL, NULL, NULL),
+                     PATHS_OK);
+    assert_int_equal(cfg.xdg_data_dirs_count, 2);
+    assert_string_equal(cfg.xdg_data_dirs[0], "/first");
+    assert_string_equal(cfg.xdg_data_dirs[1], "/last");
+}
+
+static void test_reject_invalid_roots(void **state)
+{
+    (void)state;
+    paths_config_t cfg;
+    const char *invalid[] = {"../home", "/data/../other", "data/..", "bad\nline", "bad\033name"};
+    for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i)
+    {
+        assert_int_not_equal(
+            paths_init_explicit(&cfg, invalid[i], NULL, NULL, NULL, NULL, NULL, NULL), PATHS_OK);
+        assert_int_not_equal(
+            paths_init_explicit(&cfg, "/home/test", invalid[i], NULL, NULL, NULL, NULL, NULL),
+            PATHS_OK);
+        assert_int_not_equal(
+            paths_init_explicit(&cfg, "/home/test", NULL, NULL, NULL, NULL, NULL, invalid[i]),
+            PATHS_OK);
+    }
+    assert_int_equal(paths_init_explicit(&cfg, "/home/José Smith", NULL, NULL,
+                                         "/good:/bad/../dir:/last", "./levels", NULL, NULL),
+                     PATHS_OK);
+    assert_string_equal(cfg.home, "/home/José Smith");
+    assert_int_equal(cfg.xdg_data_dirs_count, 2);
+    assert_string_equal(cfg.xdg_data_dirs[1], "/last");
+}
+
+static void test_reject_asset_traversal(void **state)
+{
+    (void)state;
+    paths_config_t cfg;
+    char buf[PATHS_MAX_PATH];
+    assert_int_equal(
+        paths_init_explicit(&cfg, "/home/test", NULL, NULL, NULL, "./levels", NULL, NULL),
+        PATHS_OK);
+    assert_int_equal(paths_level_file(&cfg, "../levels/level01.data", buf, sizeof(buf)),
+                     PATHS_NOT_FOUND);
+    assert_int_equal(paths_level_file(&cfg, "./level01.data", buf, sizeof(buf)), PATHS_NOT_FOUND);
+}
 
 /* TC-09: Legacy env override — resolves if file exists. */
 static void test_level_legacy_override(void **state)
@@ -455,62 +543,24 @@ static void test_score_personal_custom_xdg(void **state)
 static void test_score_global_env_real_lookup(void **state)
 {
     (void)state;
-    /* getenv() returns a pointer into the environment that a later
-     * setenv() may invalidate, so copy the originals before mutating.
-     * strdup runs before any env mutation, so assert_non_null here is
-     * leak-safe and keeps a strdup() OOM from being mistaken for "var
-     * was unset" (which would wrongly unsetenv a value that was set).
-     * cmocka's assert_* longjmp on failure, so restore (and free) the
-     * environment BEFORE the result asserts — a failure must not leak
-     * the test's HOME/XBOING_SCORE_FILE into other tests in this
-     * process. */
-    const char *orig_home = getenv("HOME");
-    const char *orig_score = getenv("XBOING_SCORE_FILE");
-    char *saved_home = NULL;
-    char *saved_score = NULL;
-    if (orig_home != NULL)
+    /* Only the child changes the environment, even on early failure. */
+    pid_t pid = fork();
+    assert_true(pid >= 0);
+    if (pid == 0)
     {
-        saved_home = strdup(orig_home);
-        assert_non_null(saved_home);
+        paths_config_t cfg;
+        char buf[PATHS_MAX_PATH];
+        bool ok = setenv("HOME", "/home/test", 1) == 0 &&
+                  setenv("XBOING_SCORE_FILE", "/custom/env/scores.dat", 1) == 0 &&
+                  paths_init(&cfg) == PATHS_OK &&
+                  paths_score_file_global(&cfg, buf, sizeof(buf)) == PATHS_OK &&
+                  strcmp(buf, "/custom/env/scores.dat") == 0;
+        _exit(ok ? EXIT_SUCCESS : EXIT_FAILURE);
     }
-    if (orig_score != NULL)
-    {
-        saved_score = strdup(orig_score);
-        assert_non_null(saved_score);
-    }
-
-    int set_home = setenv("HOME", "/home/test", 1);
-    int set_score = setenv("XBOING_SCORE_FILE", "/custom/env/scores.dat", 1);
-
-    paths_config_t cfg;
-    paths_status_t init_st = paths_init(&cfg);
-
-    char buf[PATHS_MAX_PATH];
-    paths_status_t global_st = paths_score_file_global(&cfg, buf, sizeof(buf));
-
-    int restore_score;
-    if (saved_score != NULL)
-        restore_score = setenv("XBOING_SCORE_FILE", saved_score, 1);
-    else
-        restore_score = unsetenv("XBOING_SCORE_FILE");
-    int restore_home;
-    if (saved_home != NULL)
-        restore_home = setenv("HOME", saved_home, 1);
-    else
-        restore_home = unsetenv("HOME");
-    free(saved_score);
-    free(saved_home);
-
-    /* Every assert runs after the environment is restored and the
-     * copies freed, so a longjmp out of any failure leaks neither env
-     * state nor memory — including a failure of the mutating setenvs. */
-    assert_int_equal(set_home, 0);
-    assert_int_equal(set_score, 0);
-    assert_int_equal(restore_score, 0);
-    assert_int_equal(restore_home, 0);
-    assert_int_equal(init_st, PATHS_OK);
-    assert_int_equal(global_st, PATHS_OK);
-    assert_string_equal(buf, "/custom/env/scores.dat");
+    int status;
+    assert_int_equal(waitpid(pid, &status, 0), pid);
+    assert_true(WIFEXITED(status));
+    assert_int_equal(WEXITSTATUS(status), EXIT_SUCCESS);
 }
 
 /* =========================================================================
@@ -1180,6 +1230,10 @@ int main(void)
         cmocka_unit_test(test_init_legacy_env_vars),
         /* Group 2: Level files */
         cmocka_unit_test(test_level_legacy_override),
+        cmocka_unit_test(test_reject_invalid_roots),
+        cmocka_unit_test(test_long_search_list_keeps_complete_entries),
+        cmocka_unit_test(test_checked_text),
+        cmocka_unit_test(test_reject_asset_traversal),
         cmocka_unit_test(test_level_cwd_fallback),
         cmocka_unit_test(test_level_not_found),
         cmocka_unit_test(test_level_buffer_truncated),

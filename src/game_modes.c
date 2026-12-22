@@ -9,6 +9,8 @@
  */
 
 #include "game_modes.h"
+#include "checked_input.h"
+#include "game_files.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -139,7 +141,7 @@ static bool start_new_game(game_ctx_t *ctx)
     /* Load the starting level */
     int file_num = level_system_wrap_number(ctx->level_number);
     char filename[32];
-    snprintf(filename, sizeof(filename), "level%02d.data", file_num);
+    snprintf(filename, sizeof(filename), GAME_LEVEL_FORMAT, file_num);
 
     char level_path[PATHS_MAX_PATH];
     bool resolved =
@@ -631,7 +633,8 @@ static void mode_demo_enter(sdl2_state_mode_t mode, void *ud)
         char level_path[PATHS_MAX_PATH];
         ctx->time_bonus_total = 0;
         ctx->time_remaining = 0;
-        if (paths_level_file(&ctx->paths, "demo.data", level_path, sizeof(level_path)) == PATHS_OK)
+        if (paths_level_file(&ctx->paths, GAME_DEMO_FILE, level_path, sizeof(level_path)) ==
+            PATHS_OK)
         {
             block_system_clear_all(ctx->block);
             if (level_system_load_file(ctx->level, level_path) == LEVEL_SYS_OK)
@@ -993,8 +996,9 @@ static const char *get_player_name(const game_ctx_t *ctx, char *fullname, size_t
     const char *user = getenv("USER");
     if (user != NULL && user[0] != '\0')
     {
-        snprintf(fullname, capacity, "%s", user);
-        return fullname;
+        single_line_copy(fullname, capacity, user);
+        if (fullname[0])
+            return fullname;
     }
     return "Player";
 }
@@ -1057,8 +1061,9 @@ static int submit_score(game_ctx_t *ctx, unsigned long score, unsigned long game
             highscore_io_result_t pwr = highscore_io_write(score_path, &ctx->hs_personal);
             if (pwr != HIGHSCORE_IO_OK)
             {
-                fprintf(stderr, "xboing: personal high score write to %s failed (code %d)\n",
-                        score_path, (int)pwr);
+                fputs("xboing: personal high score write to ", stderr);
+                print_single_line(stderr, score_path);
+                fprintf(stderr, " failed (code %d)\n", (int)pwr);
             }
         }
     }
@@ -1119,8 +1124,9 @@ static int submit_score(game_ctx_t *ctx, unsigned long score, unsigned long game
         }
         else if (gres != HIGHSCORE_IO_ERR_NOT_RANKED)
         {
-            fprintf(stderr, "xboing: global high score insert to %s failed (code %d)\n",
-                    global_path, (int)gres);
+            fputs("xboing: global high score insert to ", stderr);
+            print_single_line(stderr, global_path);
+            fprintf(stderr, " failed (code %d)\n", (int)gres);
         }
     }
 

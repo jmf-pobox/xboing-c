@@ -99,6 +99,11 @@ static void test_create_bad_directory(void **state)
     assert_null(ctx);
     assert_int_equal(status, SDL2F_ERR_FONT_LOAD);
 
+    cfg.font_dir = "../assets/fonts";
+    ctx = sdl2_font_create(&cfg, &status);
+    assert_null(ctx);
+    assert_int_equal(status, SDL2F_ERR_FONT_LOAD);
+
     sdl2_renderer_destroy(rctx);
 }
 
@@ -316,8 +321,7 @@ static void test_draw_shadow_ok(void **state)
     assert_non_null(fctx);
 
     SDL_Color red = {255, 0, 0, 255};
-    assert_int_equal(sdl2_font_draw_shadow(fctx, SDL2F_FONT_TITLE, "Score", 10, 20, red),
-                     SDL2F_OK);
+    assert_int_equal(sdl2_font_draw_shadow(fctx, SDL2F_FONT_TITLE, "Score", 10, 20, red), SDL2F_OK);
 
     sdl2_font_destroy(fctx);
     sdl2_renderer_destroy(rctx);
@@ -334,8 +338,7 @@ static void test_draw_shadow_centred_ok(void **state)
 
     SDL_Color green = {0, 255, 0, 255};
     assert_int_equal(
-        sdl2_font_draw_shadow_centred(fctx, SDL2F_FONT_TEXT, "Centred", 100, green, 575),
-        SDL2F_OK);
+        sdl2_font_draw_shadow_centred(fctx, SDL2F_FONT_TEXT, "Centred", 100, green, 575), SDL2F_OK);
 
     sdl2_font_destroy(fctx);
     sdl2_renderer_destroy(rctx);
@@ -437,9 +440,13 @@ static void test_draw_empty_string(void **state)
 static void test_status_strings(void **state)
 {
     (void)state;
-    sdl2_font_status_t codes[] = {SDL2F_OK,           SDL2F_ERR_NULL_ARG,     SDL2F_ERR_RENDERER,
-                                   SDL2F_ERR_TTF_INIT, SDL2F_ERR_FONT_LOAD,    SDL2F_ERR_RENDER_FAILED,
-                                   SDL2F_ERR_INVALID_FONT_ID};
+    sdl2_font_status_t codes[] = {SDL2F_OK,
+                                  SDL2F_ERR_NULL_ARG,
+                                  SDL2F_ERR_RENDERER,
+                                  SDL2F_ERR_TTF_INIT,
+                                  SDL2F_ERR_FONT_LOAD,
+                                  SDL2F_ERR_RENDER_FAILED,
+                                  SDL2F_ERR_INVALID_FONT_ID};
 
     for (size_t i = 0; i < sizeof(codes) / sizeof(codes[0]); i++)
     {

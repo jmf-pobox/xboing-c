@@ -24,6 +24,20 @@ test -f /usr/share/xboing/fonts/LiberationSans-Regular.ttf
 out=$(runuser -u nobody -- /usr/games/xboing -version)
 echo "$out"
 [[ $out == "xboing $1 "* || $out == "xboing $1" ]]
+# sys_priv_init drops the games group before reading personal data. A
+# symlinked HOME must work, while the shared score override stays ignored.
+[[ -g /usr/games/xboing ]]
+profile=$(mktemp -d)
+mkdir -p "$profile/real/.local/share/xboing"
+ln -s real "$profile/home"
+echo '{"version":1,"master_name":"PrivatePlayer","master_text":"Personal","entries":[]}' \
+    > "$profile/real/.local/share/xboing/personal-scores.dat"
+chown -R nobody:nogroup "$profile"
+scores=$(runuser -u nobody -- env HOME="$profile/home" XDG_DATA_HOME= \
+    XBOING_SCORE_FILE="$profile/ignored" /usr/games/xboing -scores)
+[[ $scores == *'Master: PrivatePlayer'* ]]
+[[ $scores == *'Global high scores (/var/games/xboing/scores.dat)'* ]]
+echo 'Linked personal profile and setgid global score path verified.'
 # Even a zero exit before timeout can mean initialization failed.
 rc=0
 runuser -u nobody -- env HOME=/tmp SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy \

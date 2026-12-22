@@ -6,6 +6,7 @@
  */
 
 #include "sdl2_font.h"
+#include "checked_input.h"
 
 #include <stdbool.h>
 #include <stdio.h>
@@ -222,11 +223,10 @@ sdl2_font_t *sdl2_font_create(const sdl2_font_config_t *config, sdl2_font_status
     for (int i = 0; i < SDL2F_FONT_COUNT; i++)
     {
         char path[1024];
-        int n = snprintf(path, sizeof(path), "%s/%s", font_dir, font_specs[i].filename);
-        if (n < 0 || (size_t)n >= sizeof(path))
+        if (!checked_child_path(path, sizeof(path), font_dir, font_specs[i].filename))
         {
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "sdl2_font: font path too long for slot %d",
-                         i);
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+                         "sdl2_font: invalid or too-long font path for slot %d", i);
             sdl2_font_destroy(ctx);
             if (status != NULL)
             {

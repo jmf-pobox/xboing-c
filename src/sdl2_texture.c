@@ -6,6 +6,8 @@
  */
 
 #include "sdl2_texture.h"
+#include "checked_fs.h"
+#include "checked_input.h"
 
 #include <dirent.h>
 #include <stdbool.h>
@@ -253,7 +255,7 @@ static bool derive_key(const char *path, size_t base_dir_len, char *key_buf)
  */
 static int scan_directory(sdl2_texture_t *ctx, const char *dir_path, size_t base_dir_len)
 {
-    DIR *dir = opendir(dir_path);
+    DIR *dir = checked_directory(dir_path);
     if (dir == NULL)
     {
         return -1;
@@ -272,8 +274,7 @@ static int scan_directory(sdl2_texture_t *ctx, const char *dir_path, size_t base
 
         /* Build full path. */
         char full_path[1024];
-        int n = snprintf(full_path, sizeof(full_path), "%s/%s", dir_path, entry->d_name);
-        if (n < 0 || (size_t)n >= sizeof(full_path))
+        if (!checked_child_path(full_path, sizeof(full_path), dir_path, entry->d_name))
         {
             failures++;
             continue;
@@ -317,7 +318,7 @@ static int scan_directory(sdl2_texture_t *ctx, const char *dir_path, size_t base
         else if (entry->d_type == DT_UNKNOWN)
         {
             /* Could be a directory on a filesystem without d_type. */
-            DIR *probe = opendir(full_path);
+            DIR *probe = checked_directory(full_path);
             if (probe != NULL)
             {
                 closedir(probe);
@@ -332,7 +333,7 @@ static int scan_directory(sdl2_texture_t *ctx, const char *dir_path, size_t base
         else
         {
             /* No d_type support -- try opening as directory. */
-            DIR *probe = opendir(full_path);
+            DIR *probe = checked_directory(full_path);
             if (probe != NULL)
             {
                 closedir(probe);

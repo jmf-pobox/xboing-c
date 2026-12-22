@@ -5,6 +5,7 @@
  */
 
 #include "savegame_io.h"
+#include "checked_fs.h"
 #include "private_file.h"
 
 #include <errno.h>
@@ -990,33 +991,17 @@ typedef int (*write_fn_t)(FILE *, const void *);
 
 static savegame_io_result_t write_file_atomic(const char *path, const void *data, write_fn_t writer)
 {
-    char tmp_path[1024 + sizeof(".XXXXXX")];
-    FILE *fp = private_file_open(path, tmp_path, sizeof(tmp_path));
+    private_file_t file;
+    FILE *fp = private_file_open(&file, path);
     if (!fp)
     {
         return SAVEGAME_IO_ERR_OPEN;
     }
 
-    if (writer(fp, data) < 0)
-    {
-        fclose(fp);
-        (void)remove(tmp_path);
+    private_result_t result = private_file_finish(&file, fp, writer(fp, data));
+    if (result == PRIVATE_WRITE_ERROR)
         return SAVEGAME_IO_ERR_WRITE;
-    }
-
-    if (fclose(fp) != 0)
-    {
-        (void)remove(tmp_path);
-        return SAVEGAME_IO_ERR_WRITE;
-    }
-
-    if (rename(tmp_path, path) != 0)
-    {
-        (void)remove(tmp_path);
-        return SAVEGAME_IO_ERR_RENAME;
-    }
-
-    return SAVEGAME_IO_OK;
+    return result == PRIVATE_OK ? SAVEGAME_IO_OK : SAVEGAME_IO_ERR_RENAME;
 }
 
 /* Adapters for write_fn_t signature. */
@@ -1043,7 +1028,7 @@ savegame_io_result_t savegame_io_read(const char *path, savegame_data_t *data)
 
     savegame_io_init(data);
 
-    FILE *fp = fopen(path, "r");
+    FILE *fp = checked_regular_read(path);
     if (!fp)
     {
         return SAVEGAME_IO_ERR_OPEN;
@@ -1124,7 +1109,7 @@ savegame_io_result_t savegame_level_read(const char *path, savegame_level_t *lev
 
     savegame_level_init(level);
 
-    FILE *fp = fopen(path, "r");
+    FILE *fp = checked_regular_read(path);
     if (!fp)
     {
         return SAVEGAME_IO_ERR_OPEN;

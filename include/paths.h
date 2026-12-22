@@ -26,7 +26,8 @@ typedef enum
     PATHS_OK = 0,    /* Success. */
     PATHS_NOT_FOUND, /* File does not exist at any candidate location. */
     PATHS_TRUNCATED, /* Result was truncated — buffer too small. */
-    PATHS_NO_HOME    /* $HOME is unset or empty — cannot resolve paths. */
+    PATHS_NO_HOME,   /* $HOME is unset or empty — cannot resolve paths. */
+    PATHS_INVALID    /* A configured root contains a disallowed component or character. */
 } paths_status_t;
 
 /*
@@ -49,6 +50,8 @@ typedef struct
     /* Compiled install-prefix base (XBOING_DATA_DIR), e.g.
      * "<prefix>/share/xboing".  Read tier below XDG, above cwd. */
     char install_data_dir[PATHS_MAX_PATH];
+    const char
+        *invalid_setting; /* Static setting name on initialization failure, otherwise NULL. */
 } paths_config_t;
 
 /*

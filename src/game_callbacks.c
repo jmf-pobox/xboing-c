@@ -10,6 +10,7 @@
  */
 
 #include "game_callbacks.h"
+#include "game_files.h"
 
 #include <stdio.h>
 
@@ -33,6 +34,7 @@
 #include "paddle_system.h"
 #include "paths.h"
 #include "presents_system.h"
+#include "private_file.h"
 #include "savegame_system.h"
 #include "score_logic.h"
 #include "score_system.h"
@@ -710,7 +712,7 @@ static void demo_cb_on_load_level(int level_num, void *ud)
     game_ctx_t *ctx = ud;
     int file_num = level_system_wrap_number(level_num);
     char filename[32];
-    snprintf(filename, sizeof(filename), "level%02d.data", file_num);
+    snprintf(filename, sizeof(filename), GAME_LEVEL_FORMAT, file_num);
 
     char level_path[PATHS_MAX_PATH];
     if (paths_level_file(&ctx->paths, filename, level_path, sizeof(level_path)) == PATHS_OK)
@@ -1024,7 +1026,9 @@ static char resolve_save_char(const game_ctx_t *ctx, int row, int col)
 static int editor_cb_save_level(const char *path, void *ud)
 {
     const game_ctx_t *ctx = ud;
-    FILE *fp = fopen(path, "w");
+    private_file_t file;
+    FILE *fp = ctx->paths.xboing_levels_dir[0] ? shared_level_open(&file, path)
+                                               : private_file_open(&file, path);
     if (!fp)
         return 0;
 
@@ -1045,8 +1049,7 @@ static int editor_cb_save_level(const char *path, void *ud)
         fputc('\n', fp);
     }
 
-    fclose(fp);
-    return 1;
+    return private_file_finish(&file, fp, ferror(fp) ? -1 : 0) == PRIVATE_OK;
 }
 
 /*

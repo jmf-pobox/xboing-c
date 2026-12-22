@@ -10,6 +10,8 @@
  */
 
 #include "level_system.h"
+#include "checked_fs.h"
+#include "checked_input.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -192,7 +194,7 @@ level_system_status_t level_system_load_file(level_system_t *ctx, const char *pa
         return LEVEL_SYS_ERR_NULL_ARG;
     }
 
-    FILE *fp = fopen(path, "r");
+    FILE *fp = checked_regular_read(path);
     if (fp == NULL)
     {
         return LEVEL_SYS_ERR_FILE_NOT_FOUND;
@@ -214,7 +216,7 @@ level_system_status_t level_system_load_file(level_system_t *ctx, const char *pa
     }
 
     /* Copy title, truncating if necessary */
-    snprintf(ctx->title, sizeof(ctx->title), "%.*s", LEVEL_TITLE_MAX - 1, buf);
+    single_line_copy(ctx->title, sizeof(ctx->title), buf);
 
     /* Line 2: Time bonus */
     if (fgets(buf, (int)sizeof(buf), fp) == NULL)
@@ -334,7 +336,7 @@ void level_system_set_title(level_system_t *ctx, const char *title)
     {
         return;
     }
-    snprintf(ctx->title, sizeof(ctx->title), "%s", title);
+    single_line_copy(ctx->title, sizeof(ctx->title), title);
 }
 
 /* =========================================================================

@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 /* cmocka must come after setjmp.h / stdarg.h / stddef.h */
@@ -154,6 +155,54 @@ static void test_parse_comments(void **state)
     assert_int_equal(r, CONFIG_IO_OK);
     assert_int_equal(d.speed, 3);
     assert_int_equal(d.start_level, 5);
+}
+
+static void test_single_line_nickname(void **state)
+{
+    (void)state;
+    write_raw("nickname = \"A\033B\tC\177D\"\n");
+    config_data_t data;
+    assert_int_equal(config_io_read(tmp_path, &data), CONFIG_IO_OK);
+    assert_string_equal(data.nickname, "ABCD");
+}
+
+static void test_reject_unsafe_write(void **state)
+{
+    (void)state;
+    config_data_t data = make_test_data();
+    char path[1024];
+    snprintf(path, sizeof(path), "%s\nextra", tmp_path);
+    config_io_result_t result = config_io_write(path, &data);
+    (void)unlink(path);
+    assert_int_equal(result, CONFIG_IO_ERR_OPEN);
+}
+
+static void test_read_only_regular_files(void **state)
+{
+    (void)state;
+    config_data_t data;
+    write_raw("speed = 7\n");
+    char link_path[64];
+    snprintf(link_path, sizeof(link_path), "%s.link", tmp_path);
+    assert_int_equal(symlink(tmp_path, link_path), 0);
+    config_io_result_t result = config_io_read(link_path, &data);
+    assert_int_equal(unlink(link_path), 0);
+    assert_int_equal(result, CONFIG_IO_OK);
+    assert_int_equal(data.speed, 7);
+    assert_int_equal(config_io_read(tmp_path, &data), CONFIG_IO_OK);
+    assert_int_equal(data.speed, 7);
+    assert_int_equal(config_io_read(".", &data), CONFIG_IO_ERR_OPEN);
+}
+
+static void test_atomic_write_rejects_directory(void **state)
+{
+    (void)state;
+    char dir[] = "config-dir-XXXXXX";
+    assert_non_null(mkdtemp(dir));
+    config_data_t data = make_test_data();
+    config_io_result_t result = config_io_write(dir, &data);
+    assert_int_equal(rmdir(dir), 0);
+    assert_int_equal(result, CONFIG_IO_ERR_RENAME);
 }
 
 static void test_nickname_limit(void **state)
@@ -345,6 +394,11 @@ int main(void)
         /* Group 3: TOML parsing */
         cmocka_unit_test_setup_teardown(test_parse_comments, setup_tmpfile, teardown_tmpfile),
         cmocka_unit_test_setup_teardown(test_nickname_limit, setup_tmpfile, teardown_tmpfile),
+        cmocka_unit_test_setup_teardown(test_single_line_nickname, setup_tmpfile, teardown_tmpfile),
+        cmocka_unit_test_setup_teardown(test_reject_unsafe_write, setup_tmpfile, teardown_tmpfile),
+        cmocka_unit_test_setup_teardown(test_read_only_regular_files, setup_tmpfile,
+                                        teardown_tmpfile),
+        cmocka_unit_test(test_atomic_write_rejects_directory),
         cmocka_unit_test_setup_teardown(test_parse_blank_lines, setup_tmpfile, teardown_tmpfile),
         cmocka_unit_test_setup_teardown(test_parse_extra_whitespace, setup_tmpfile,
                                         teardown_tmpfile),

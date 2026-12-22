@@ -4626,8 +4626,9 @@ one player's data to other local accounts.
 
 The config, save and personal score writers use `private_file_open`.
 It creates missing directories with mode 0700 and leaves existing
-directories alone. `mkstemp` creates a unique file with mode 0600 next
-to the destination. Each writer closes its file before renaming it.
+directories alone. `openat` creates a unique file with mode 0600 next
+to the destination using an exclusive create and a random name. Each
+writer closes its file before renaming it in the pinned directory.
 The player's chosen parent directories must be trusted. The file formats
 stay unchanged.
 
@@ -4814,3 +4815,45 @@ dependencies. Other games can reuse the display and process design without
 depending on XBoing's save or replay format. Linux CI preserves logs and
 screenshots. Desktop captures check visible transitions; reproducible
 simulation checkpoints come from the test binary.
+
+## ADR-083: Validate paths and single-line text before use
+
+**Date:** 2026-12-21
+
+**Context.** File names, level titles, player names and scores come from
+environment settings and files. A shortened path can select the wrong
+file. Control characters can change the meaning of terminal output.
+The original level writer opens its destination directly
+(`original/file.c:274`), which follows a symbolic link at the destination.
+
+**Decision.** In `src/checked_input.h`, `checked_path_copy` rejects
+control characters, malformed UTF-8 and parent components.
+`checked_child_path` accepts only a single file name below its root.
+`single_line_copy` drops control characters, including directional
+overrides, and never splits a UTF-8 character when shortening a label.
+`src/checked_fs.c` walks directory components by descriptor and checks
+file names against the selected directory when listing is permitted.
+Search-only directories allow XBoing's standard file names and numbered
+levels from `src/game_files.h`. Custom names require directory listings.
+Both paths check
+the opened file's type and identity before I/O and
+rejects symbolic links while elevated.
+`src/private_file.c` uses the same directory descriptor for temporary
+file creation, cleanup and replacement, even if the parent is renamed.
+`src/highscore_io.c` locks the sidecar and updates the same open score file.
+Only an empty file can be initialized without parsing a version. A
+nonempty leaderboard with a parse error is preserved for administrator
+recovery, superseding ADR-041's automatic replacement of corrupt data.
+The editor uses the same private temporary file and atomic rename as
+personal scores, saves and preferences (ADR-075) for personal levels.
+An explicit `XBOING_LEVELS_DIR` retains the original shared-directory
+contract. New shared levels respect the process umask. Existing regular
+levels are updated in place after checking their identity, so ownership,
+permissions and inode survive. Like the original writer, this in-place
+update can leave a partial file if interrupted.
+
+**Consequences.** Paths with spaces, non-ASCII names and `./` roots still
+work. Use a direct path instead of a `..` component. Unprivileged reads
+can follow links to regular files. Saving over a link replaces it and
+leaves its target alone. Parent directories remain trusted. The level format and the
+installed global leaderboard's ownership and locking contract are unchanged.

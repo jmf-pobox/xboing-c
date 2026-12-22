@@ -31,9 +31,9 @@
 #include "game_input.h"
 #include "message_system.h"
 #include "paddle_system.h"
+#include "sdl2_audio.h"
 #include "sdl2_input.h"
 #include "sdl2_loop.h"
-#include "sdl2_audio.h"
 #include "sdl2_renderer.h"
 #include "sdl2_state.h"
 #include "sfx_system.h"
@@ -45,19 +45,7 @@
 
 static char arg_prog[] = "xboing_test";
 
-static void inject_key(game_ctx_t *ctx, SDL_Scancode sc)
-{
-    sdl2_input_begin_frame(ctx->input);
-    SDL_Event e = {0};
-    e.type = SDL_KEYDOWN;
-    e.key.keysym.scancode = sc;
-    e.key.repeat = 0;
-    sdl2_input_process_event(ctx->input, &e);
-}
-
-/* Same as inject_key but sets the SDL key modifier mask -- needed to
- * distinguish Shift+'=' ('+', volume up) from bare '=' (debug skip-level
- * cheat), since both share SDL_SCANCODE_EQUALS on a US keyboard layout. */
+/* SDL_Event is a union. Always set the keyboard modifier field explicitly. */
 static void inject_key_mod(game_ctx_t *ctx, SDL_Scancode sc, Uint16 mod)
 {
     sdl2_input_begin_frame(ctx->input);
@@ -69,6 +57,10 @@ static void inject_key_mod(game_ctx_t *ctx, SDL_Scancode sc, Uint16 mod)
     sdl2_input_process_event(ctx->input, &e);
 }
 
+static void inject_key(game_ctx_t *ctx, SDL_Scancode sc)
+{
+    inject_key_mod(ctx, sc, KMOD_NONE);
+}
 
 /* =========================================================================
  * Fixtures
@@ -342,8 +334,7 @@ static void tick_until_ball_ready(game_ctx_t *ctx)
     {
         sdl2_input_begin_frame(ctx->input);
         sdl2_state_update(ctx->state);
-        if (ball_system_get_active_index(ctx->ball) == -1 &&
-            ball_system_is_ball_waiting(ctx->ball))
+        if (ball_system_get_active_index(ctx->ball) == -1 && ball_system_is_ball_waiting(ctx->ball))
             break;
     }
 }
@@ -540,8 +531,8 @@ static void test_attract_c_full_cycle_order(void **vstate)
     /* Matches natural callback chain: game_callbacks.c keys_cb_on_finished,
      * demo_cb_on_finished(PREVIEW), highscore_cb_on_finished. */
     static const sdl2_state_mode_t expected[] = {
-        SDL2ST_INSTRUCT, SDL2ST_DEMO,      SDL2ST_KEYS,    SDL2ST_KEYSEDIT,
-        SDL2ST_PREVIEW,  SDL2ST_HIGHSCORE,  SDL2ST_INTRO,
+        SDL2ST_INSTRUCT, SDL2ST_DEMO,      SDL2ST_KEYS,  SDL2ST_KEYSEDIT,
+        SDL2ST_PREVIEW,  SDL2ST_HIGHSCORE, SDL2ST_INTRO,
     };
 
     assert_int_equal(sdl2_state_current(ctx->state), SDL2ST_INTRO);
@@ -1161,16 +1152,16 @@ int main(void)
                                         teardown),
         cmocka_unit_test_setup_teardown(test_editor_exit_restores_logical_width, setup_editor,
                                         teardown),
-        cmocka_unit_test_setup_teardown(test_editor_playtest_round_trip_logical_width,
-                                        setup_editor, teardown),
+        cmocka_unit_test_setup_teardown(test_editor_playtest_round_trip_logical_width, setup_editor,
+                                        teardown),
     };
 
     const struct CMUnitTest playtest_live_input_tests[] = {
         cmocka_unit_test_setup_teardown(test_playtest_p_ends_via_live_game_input, setup_editor,
                                         teardown),
         cmocka_unit_test_setup_teardown(test_real_game_p_still_pauses, setup_game, teardown),
-        cmocka_unit_test_setup_teardown(test_playtest_escape_ends_via_live_game_input,
-                                        setup_editor, teardown),
+        cmocka_unit_test_setup_teardown(test_playtest_escape_ends_via_live_game_input, setup_editor,
+                                        teardown),
     };
 
     const struct CMUnitTest playtest_full_frame_tests[] = {
