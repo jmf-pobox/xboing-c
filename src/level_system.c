@@ -303,6 +303,21 @@ int level_system_get_background(const level_system_t *ctx)
  * Queries
  * ========================================================================= */
 
+void level_system_format_title(char *label, size_t capacity, const char *title)
+{
+    /* original/file.c:149 and original/preview.c:133 use the same decoration. */
+    if (!label || capacity == 0)
+        return;
+    if (capacity < sizeof("-  -"))
+    {
+        label[0] = '\0';
+        return;
+    }
+    memcpy(label, "- ", 2);
+    single_line_copy(label + 2, capacity - 4, title ? title : "Untitled");
+    memcpy(label + strlen(label), " -", sizeof(" -"));
+}
+
 const char *level_system_get_title(const level_system_t *ctx)
 {
     if (ctx == NULL)

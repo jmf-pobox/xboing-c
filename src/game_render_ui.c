@@ -668,7 +668,7 @@ void game_render_preview(const game_ctx_t *ctx)
     {
         SDL_Color red = {255, 0, 0, 255};
         char name_buf[80];
-        snprintf(name_buf, sizeof(name_buf), "- %s -", level_title);
+        level_system_format_title(name_buf, sizeof(name_buf), level_title);
         sdl2_font_draw_shadow_centred(ctx->font, SDL2F_FONT_TEXT, name_buf,
                                       PLAY_AREA_Y + PLAY_AREA_H - 60, red,
                                       PLAY_AREA_W + 2 * PLAY_AREA_X);

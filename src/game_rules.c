@@ -349,7 +349,7 @@ void game_rules_next_level(game_ctx_t *ctx)
     if (title)
     {
         char msg[80];
-        snprintf(msg, sizeof(msg), "- %s -", title);
+        level_system_format_title(msg, sizeof(msg), title);
         message_system_set_default(ctx->message, msg);
         int frame = (int)sdl2_state_frame(ctx->state);
         message_system_set(ctx->message, msg, 0, frame);

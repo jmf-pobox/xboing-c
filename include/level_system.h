@@ -15,6 +15,8 @@
 
 #include "block_types.h" /* Block type constants, MAX_ROW, MAX_COL */
 
+#include <stddef.h>
+
 /* =========================================================================
  * Status codes
  * ========================================================================= */
@@ -136,6 +138,10 @@ void level_system_set_time_bonus(level_system_t *ctx, int seconds);
  * levelTitle global (original/level.c:110) that was shared by load, edit,
  * and save. */
 void level_system_set_title(level_system_t *ctx, const char *title);
+
+/* Format the original "- title -" label. Preserve complete UTF-8 characters
+ * and both separators. A NULL title selects the default "Untitled". */
+void level_system_format_title(char *label, size_t capacity, const char *title);
 
 /* =========================================================================
  * Utilities (stateless)

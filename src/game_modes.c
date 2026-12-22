@@ -180,10 +180,7 @@ static bool start_new_game(game_ctx_t *ctx)
      * every new game and level load. */
     const char *title = level_system_get_title(ctx->level);
     char msg[80];
-    if (title && title[0] != '\0')
-        snprintf(msg, sizeof(msg), "- %s -", title);
-    else
-        snprintf(msg, sizeof(msg), "- Untitled -");
+    level_system_format_title(msg, sizeof(msg), title && *title ? title : NULL);
     message_system_set_default(ctx->message, msg);
     {
         int frame = (int)sdl2_state_frame(ctx->state);
@@ -261,10 +258,7 @@ static void mode_game_enter(sdl2_state_mode_t mode, void *ud)
          * never silently inherit a stale sticky. */
         const char *title = level_system_get_title(ctx->level);
         char msg[80];
-        if (title && title[0] != '\0')
-            snprintf(msg, sizeof(msg), "- %s -", title);
-        else
-            snprintf(msg, sizeof(msg), "- Untitled -");
+        level_system_format_title(msg, sizeof(msg), title && *title ? title : NULL);
         message_system_set_default(ctx->message, msg);
         int frame = (int)sdl2_state_frame(ctx->state);
         message_system_set(ctx->message, msg, 0, frame);
