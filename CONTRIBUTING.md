@@ -1,19 +1,29 @@
 # Contributing to XBoing
 
-Single entry point for getting a development environment running and
-making a first change. It adds what's missing elsewhere (macOS setup,
-a first-contribution walkthrough) and links out to the existing,
-deeper docs rather than repeating them.
+Start in a Git checkout. Use the pinned development environment or the
+native build instructions for your platform.
 
 ## Development Environment Setup
 
-### macOS (Homebrew)
+### Linux and Apple Silicon macOS (Nix)
 
-Not documented elsewhere in this repo — every existing build doc
-assumes Debian/Ubuntu (`apt`). On macOS:
+Enable flakes and `nix-command`, then run:
 
 ```bash
-brew install cmake pkg-config sdl2 sdl2_image sdl2_mixer sdl2_ttf cmocka
+nix run .#build
+nix run .#test
+nix run .#play
+nix run .#verify
+```
+
+The flake supports Linux x86-64 and ARM64 and Apple Silicon macOS.
+Use `nix develop` for an interactive shell and stage new files before
+running flake checks. See [the build guide](docs/BUILDING.md#development-with-nix).
+
+### Native macOS (Homebrew)
+
+```bash
+brew install cmake pkg-config sdl2-compat sdl2_image sdl2_mixer sdl2_ttf cmocka
 cmake --preset debug
 cmake --build build
 ctest --test-dir build --output-on-failure
@@ -44,23 +54,20 @@ CLion has pre-wired presets — see
 
 ## First Contribution Walkthrough
 
-Not documented elsewhere. Confirms your setup works end to end before
-you touch real code:
+Claim an issue and create a branch from `master` before editing files.
 
 1. Build and run the test suite (commands above, or
    [docs/BUILDING.md](docs/BUILDING.md) if you're on Linux).
-2. Run the game: `./build/xboing`. Clear a level to confirm SDL2
+2. Run `nix run .#play` or the native `./build/xboing`. Clear a level to confirm SDL2
    rendering, audio, and input all work.
 3. Make a trivial change — e.g. add a line to a test in `tests/` —
-   and confirm `ctest --test-dir build --output-on-failure` reflects
-   it after a rebuild.
-4. On Linux, run `make check` and confirm all gates pass (format,
-   cppcheck, markdownlint, audio-literals, ctest, ASan/UBSan ctest,
-   deb-lint and signed APT upgrade on amd64). On macOS, run `make format-check cppcheck lint
-   audio-literals-check test asan-test`; CI runs `deb-lint`. See
+   and run `nix run .#test` or `make test` to rebuild and exercise it.
+4. On a Debian-family host, run `make check` outside the Nix shell.
+   The amd64 package checks require Docker and Buildx. On Apple Silicon
+   run `make nix-check`; CI covers Debian packaging. See
    [docs/BUILDING.md](docs/BUILDING.md#quality-gates) for what each
    gate checks.
-5. Create a feature branch and open a PR following
+5. Push the branch and open a PR following
    [docs/GIT.md](docs/GIT.md) — branch prefixes, commit message
    format, and the PR/review/merge process.
 
@@ -68,7 +75,9 @@ you touch real code:
 
 This project tracks work with `bd` (beads), not GitHub Issues. Install
 instructions: [github.com/steveyegge/beads](https://github.com/steveyegge/beads).
-Workflow reference: [AGENTS.md](AGENTS.md).
+Use `bd ready` for unblocked work and `bd show <id>` for details. After
+changes, run `bd export -o .beads/issues.jsonl` and stage that file with
+your change. Review the export before committing. See [AGENTS.md](AGENTS.md).
 
 ## Where to Read Next
 

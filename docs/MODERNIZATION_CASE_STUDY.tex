@@ -32,7 +32,7 @@
     \large and Formal Methods
 }
 \author{Claude \\ \small Anthropic \and Reviewed by Jim Freeman}
-\date{September 2026}
+\date{December 2026}
 
 \begin{document}
 \maketitle
@@ -149,7 +149,7 @@ treatment.
 Windowing   & Xlib + private colormap + GCs        & SDL2 \\
 Graphics    & XPM via libXpm                        & PNG via SDL2\_image \\
 Audio       & \code{fork()} + \code{/dev/dsp} + 12 drivers & SDL2\_mixer \\
-Sound format& \code{.au} (Sun audio)               & OGG / WAV \\
+Sound format& \code{.au} (Sun audio)               & WAV \\
 Build       & hand-written Makefile + Imake         & CMake \\
 Paths       & compile-time \code{\#define}s          & XDG Base Directory spec \\
 Fonts       & XLFD bitmap fonts                     & bundled TTF via SDL2\_ttf \\
@@ -162,14 +162,34 @@ Collision   & \code{XPolygonRegion} (server-side)   & pure-C point-in-triangle \
 \section{By the numbers}
 % =============================================================================
 
-All figures are sourced from \filename{docs/metrics.json}, regenerated from
+\subsection{Release verification, December 2026}
+
+Release \MetricVersion{} shipped from commit \code{a3936ad}. A single amd64
+package ran on Ubuntu 22.04, 24.04, 26.04 and Debian 13. The signed APT
+download matched the GitHub package byte for byte. Homebrew installed
+prebuilt bottles on Apple Silicon macOS 15, 26 and 27 and both Linux
+architectures (x86-64 and ARM64). The release workflow also tested the
+source build. See \filename{docs/CI.md} for the verification records.
+
+At commit \code{36691ab}, the maintained project had no open SonarQube
+findings. The Linux build registered 71 CTest tests. Automated gameplay
+checks compared 33 reference crops and exercised save restoration in a
+private display session. The full archive remained available as a separate
+reference. Its findings are measured independently.
+
+\subsection{September 2026 study cohort}
+
+The measurements below describe the study through \MetricLastCommit{}
+at commit \code{659c717}. The release number above tracks the published
+game independently of this historical sample. The table uses figures
+from \filename{docs/metrics.json}, regenerated from
 \code{git log}, \code{bd stats}, and \code{cloc}. Line counts are reported
 as code lines (\code{cloc}, excluding comments and blanks); raw
 \code{wc -l} totals are larger.
 
 \begin{table}[h]
 \centering
-\caption{Project metrics through \MetricLastCommit{} (snapshot: \code{origin/master})}
+\caption{Project metrics through \MetricLastCommit{} (commit \code{659c717})}
 \label{tab:metrics}
 \begin{tabularx}{\textwidth}{Xr}
 \toprule

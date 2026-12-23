@@ -7,7 +7,11 @@ Juggle up to five balls at once, chase the high score, and design your
 own levels in the built-in editor.
 
 A faithful SDL2 port of Justin C. Kibell's X11 original, XBoing 2.4
-(released 1996). Current release: **2.5.3**.
+(released 1996). Current release: [**2.5.3**](https://github.com/jmf-pobox/xboing-c/releases/tag/v2.5.3).
+
+Version 2.5.3 restores the red Killer ball, screen shake and impact effects.
+It also protects scores, saves and preferences during file updates and
+keeps level titles on one line without splitting UTF-8 characters.
 
 Home page, screenshots, and downloads (including the original 1996 release): [techrescue.org/xboing](https://www.techrescue.org/xboing/).
 
@@ -35,7 +39,11 @@ sudo apt update
 sudo apt install xboing
 ```
 
-Future updates arrive through `apt upgrade`. To build from source, see [Building](#building).
+Future updates arrive through `apt upgrade`. For a standalone install,
+download the [amd64 Debian package](https://github.com/jmf-pobox/xboing-c/releases/download/v2.5.3/xboing_2.5.3-1_amd64.deb).
+The [release page](https://github.com/jmf-pobox/xboing-c/releases/tag/v2.5.3)
+also provides source archives and signed build provenance for the package.
+To build from source, see [Building](#building).
 
 ## How to play
 
@@ -51,6 +59,18 @@ The full key map, the level editor, scoring, and every command-line option are i
 ```bash
 man xboing
 ```
+
+### Scores, saves and custom levels
+
+Run `xboing -setup` to see file locations and `xboing -scores` to read
+the active tables. Personal scores, new saves and preferences default to
+`~/.local/share/xboing/`. The editor writes to `levels/` inside that
+directory unless you set `XBOING_LEVELS_DIR` to a writable directory.
+
+The Debian package also maintains a machine-wide table in `/var/games/xboing/`.
+Homebrew uses personal scores by default. The attract screens show personal
+entries when the shared table is empty. See the [manual source](xboing.man.in)
+for file overrides, legacy saves and score recovery.
 
 ## History
 
@@ -76,12 +96,12 @@ This is an incremental modernization, not a rewrite. The 1996 Xlib sources stay 
 | Windowing | Xlib + private colormap + GCs | SDL2 |
 | Graphics | XPM via libXpm | PNG via SDL2_image |
 | Audio | `fork()` + `/dev/dsp` + 12 platform drivers | SDL2_mixer |
-| Sound format | `.au` (Sun audio) | OGG / WAV |
+| Sound format | `.au` (Sun audio) | WAV |
 | Build | hand-written `Makefile` + Imake | CMake |
 | Paths | compile-time `#define`s | XDG Base Directory spec |
 | Fonts | XLFD bitmap fonts | bundled TTF via SDL2_ttf |
 
-**Status**: All six phases of the [integration roadmap](docs/INTEGRATION_ROADMAP.md) are done; remaining work is tracked in [beads](https://github.com/steveyegge/beads).
+**Status**: All six phases of the [integration roadmap](docs/INTEGRATION_ROADMAP.md) are done. See the [current handoff](resume.md) and [Beads export](.beads/issues.jsonl) for remaining work.
 
 For deeper detail:
 
@@ -106,6 +126,8 @@ nix run .#verify
 `nix develop` opens a shell with the pinned tools. `nix run .#verify`
 runs quality checks, debug tests and sanitizers. See [Building](docs/BUILDING.md)
 for editor setup, Linux visual tests, coverage and native packaging.
+On Linux, `nix run .#automation` exercises startup, gameplay, save restoration
+and pixel comparisons on a private display. See [Testing](docs/TESTING.md#linux-game-automation).
 
 ### Native development build
 
@@ -130,7 +152,9 @@ cmake --build build-asan
 ctest --test-dir build-asan --output-on-failure
 ```
 
-The `Makefile` wraps these: `make build`, `make test`, and `make check` (all CI gates). Run `make help` for the full target list.
+The `Makefile` wraps these commands with `make build` and `make test`.
+Run `make check` on a Debian-family host with Nix and, on amd64, Docker
+and Buildx. See [quality gates](docs/BUILDING.md#quality-gates) and `make help`.
 
 ### Debian package
 
@@ -149,7 +173,9 @@ The package installs setgid `games`, which enables a shared, system-wide high-sc
 
 | Directory | Contents |
 |-----------|----------|
-| `src/`, `include/` | Modernized SDL2 implementation: 38 static libraries plus integration glue |
+| `src/`, `include/` | SDL2 implementation: 40 static libraries and the game integration code |
+| `.opencode/commands/` | Project commands under `/nix/` and `/xboing/` |
+| `scripts/` | Automation, visual checks, coverage and release support |
 | `tests/` | CMocka unit, integration, fuzz, and replay tests |
 | `levels/` | 80 level data files, unchanged from 1996 |
 | `sounds/`, `assets/` | Audio assets, fonts, and converted PNG sprites |

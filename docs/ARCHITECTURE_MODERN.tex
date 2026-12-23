@@ -34,7 +34,7 @@
     \large For AI-Assisted Legacy Modernization Research
 }
 \author{XBoing Modernization Project}
-\date{September 2026}
+\date{December 2026}
 
 \begin{document}
 \maketitle
@@ -47,7 +47,7 @@
 \label{sec:introduction}
 % =============================================================================
 
-XBoing is a breakout/blockout game originally written by Justin C.\ Kibell in 1993--1996 for X11 using raw Xlib, XPM pixmaps, and a fork/pipe audio architecture. The modernization replaces all platform dependencies with SDL2 while preserving the original gameplay, physics, scoring, and level format. The result is a Linux game that builds with standard SDL2 packages, follows FHS and XDG conventions, and plays identically to the original.
+Justin C.\ Kibell wrote XBoing in 1993--1996 for X11 using Xlib, XPM pixmaps and a fork/pipe audio architecture. The SDL2 game preserves the gameplay, physics, scoring and level format on Linux and macOS. Debian packages follow FHS conventions. Both platforms use XDG directories for personal data.
 
 This document describes the \emph{architecture} of the modern codebase. For the project's \emph{method} --- how the modernization was carried out with LLM agents, ethos mission contracts, and z-spec formal methods --- see the companion case study \filename{docs/MODERNIZATION\_CASE\_STUDY.tex}.
 
@@ -75,12 +75,12 @@ The codebase is organized into three directories: \filename{src/*.c} (source), \
 \label{sec:build-system}
 % =============================================================================
 
-CMake is the sole build system (\adref{001}). The root \filename{CMakeLists.txt} defines static library targets and 1 executable; test targets are delegated to \filename{tests/CMakeLists.txt}.
+CMake defines the game and library targets (\adref{001}); \filename{tests/CMakeLists.txt} defines the tests. Make drives the builds. Nix pins development tools for Linux x86-64, Linux ARM64 and Apple Silicon macOS (\adref{080}). Debian and Homebrew packages use native toolchains.
 
 \subsection{Dependency Discovery}
 \label{sec:deps}
 
-SDL2 libraries are discovered via \code{pkg\_check\_modules}:
+CMake requires the SDL2 package configuration for version 2.0.18 or later. For image, mixer and font support it prefers CMake targets and falls back to pkg-config on systems such as Ubuntu 22.04. Test builds locate CMocka via pkg-config.
 
 \begin{table}[h]
 \centering
@@ -88,12 +88,12 @@ SDL2 libraries are discovered via \code{pkg\_check\_modules}:
 \label{tab:sdl2-deps}
 \begin{tabular}{lll}
 \toprule
-\textbf{Package} & \textbf{CMake Variable} & \textbf{Purpose} \\
+\textbf{Package} & \textbf{CMake package or prefix} & \textbf{Purpose} \\
 \midrule
 \code{sdl2} & \code{SDL2} & Window, renderer, input, timer \\
-\code{SDL2\_image} & \code{SDL2\_IMAGE} & PNG texture loading \\
-\code{SDL2\_mixer} & \code{SDL2\_MIXER} & WAV audio playback \\
-\code{SDL2\_ttf} & \code{SDL2\_TTF} & TTF font rendering \\
+\code{SDL2\_image} & \code{SDL2\_image} & PNG texture loading \\
+\code{SDL2\_mixer} & \code{SDL2\_mixer} & WAV audio playback \\
+\code{SDL2\_ttf} & \code{SDL2\_ttf} & TTF font rendering \\
 \code{cmocka} & \code{CMOCKA} & Unit test framework \\
 \bottomrule
 \end{tabular}
@@ -104,12 +104,12 @@ SDL2 libraries are discovered via \code{pkg\_check\_modules}:
 
 Each module compiles to a static library (\code{.a}). Libraries fall into five categories:
 
-\begin{description}[nosep, leftmargin=2em]
+\begin{description}[nosep, leftmargin=2em, before=\raggedright]
     \item[SDL2 Platform] \modulename{sdl2\_renderer}, \modulename{sdl2\_texture}, \modulename{sdl2\_font}, \modulename{sdl2\_color}, \modulename{sdl2\_cursor}, \modulename{sdl2\_regions}, \modulename{sdl2\_audio}, \modulename{sdl2\_input}
     \item[Pure C Engine] \modulename{sdl2\_state}, \modulename{sdl2\_loop}, \modulename{sdl2\_cli}, \modulename{score\_logic}
     \item[Game Systems] \modulename{ball\_system}, \modulename{block\_system}, \modulename{paddle\_system}, \modulename{gun\_system}, \modulename{score\_system}, \modulename{level\_system}, \modulename{special\_system}, \modulename{bonus\_system}, \modulename{sfx\_system}, \modulename{eyedude\_system}, \modulename{message\_system}, \modulename{editor\_system}
     \item[UI Sequencers] \modulename{presents\_system}, \modulename{intro\_system}, \modulename{demo\_system}, \modulename{keys\_system}, \modulename{dialogue\_system}, \modulename{highscore\_system}
-    \item[Persistence] \modulename{highscore\_io}, \modulename{savegame\_io}, \modulename{config\_io}, \modulename{paths}
+    \item[Persistence and utilities] \modulename{highscore\_io}, \modulename{savegame\_io}, \modulename{savegame\_system}, \modulename{config\_io}, \modulename{paths}, \modulename{sys\_priv}, \modulename{checked\_fs}, \modulename{private\_file}, \modulename{parse\_util}, \modulename{block\_sound}
 \end{description}
 
 One executable links all libraries: \code{xboing}, built only when all four SDL2 packages are found.
@@ -153,6 +153,7 @@ The \code{install} preset (\adref{003}) produces an FHS-compliant installation:
 /usr/bin/xboing
 /usr/share/xboing/levels/*.data
 /usr/share/xboing/sounds/*.wav
+/usr/share/xboing/images/    (PNG files and subdirectories)
 /usr/share/xboing/fonts/*.ttf
 /usr/share/man/man6/xboing.6
 /usr/share/applications/xboing.desktop
@@ -840,17 +841,17 @@ Per-frame game logic: level completion detection (all breakable blocks cleared),
 \label{sec:persistence}
 % =============================================================================
 
-Four persistence modules handle file I/O with no SDL2 dependency.
+The persistence modules use shared path validation, directory-relative file access and private file replacement (\adref{083}).
 
 \subsection{High Score I/O (\modulename{highscore\_io})}
 \label{sec:highscore-io}
 
-JSON format replacing legacy binary \code{highScoreHeader} + \code{highScoreEntry} with \code{htonl} byte ordering. Hand-written JSON parser and emitter (no external dependency). Atomic writes via write-to-temp + rename. Two tables: global (shared) and personal (per-user).
+The JSON parser and emitter replace the legacy binary \code{highScoreHeader} and \code{highScoreEntry} records. Personal tables use temporary files and atomic rename. Shared updates lock a separate lock file and write through the same open score file, preserving its inode and ownership. An unreadable, nonempty shared table requires recovery. The attract screen falls back to personal entries when the shared table is empty (\adref{054}).
 
 \subsection{Save Game I/O (\modulename{savegame\_io})}
 \label{sec:savegame-io}
 
-JSON format replacing legacy binary \code{saveGameStruct}. Saves level number, score, lives, specials state, block grid snapshot. Atomic writes.
+The save format replaces the legacy binary \code{saveGameStruct}. Version 2 captures level number, score, lives, specials, moving balls and the block grid. Each of the two files is replaced atomically; there is no transaction spanning both files.
 
 \subsection{Config I/O (\modulename{config\_io})}
 \label{sec:config-io}
@@ -862,20 +863,24 @@ Minimal TOML format (flat key=value, no tables). Stores user preferences: speed,
 
 XDG Base Directory path resolution (\adref{002}). Centralizes all file path logic (12+ scattered callsites in legacy).
 
-\textbf{Read-only assets} (levels, sounds) resolution priority:
+\textbf{Level files} are resolved in this order:
 \begin{enumerate}[nosep]
     \item Legacy env var (\code{XBOING\_LEVELS\_DIR})
     \item \code{XDG\_DATA\_DIRS} search
     \item \code{XDG\_DATA\_HOME}
+    \item Compiled installation data directory
     \item CWD fallback (\code{./levels/})
 \end{enumerate}
 
-\textbf{Writable state} (scores, saves) resolution priority:
-\begin{enumerate}[nosep]
-    \item Legacy env var (\code{XBOING\_SCORE\_FILE})
-    \item Existing legacy file (\code{\$HOME/.xboing-scores})
-    \item XDG default (\code{\$XDG\_DATA\_HOME/xboing/scores.dat})
-\end{enumerate}
+For audio, the SDL2 loader searches \code{XDG\_DATA\_DIRS} for \filename{xboing/sounds/}, then the compiled sound directory and the development fallback. In 2.5.3 the \code{-setup} report also checks \code{XBOING\_SOUND\_DIR}, which the loader ignores.
+
+\textbf{Writable state} has separate locations:
+\begin{itemize}[nosep]
+    \item Personal scores use \filename{personal-scores.dat} under \code{\$XDG\_DATA\_HOME/xboing/}, which defaults to \code{\$HOME/.local/share/xboing/}.
+    \item Debian installs the game under \filename{/usr/games/} with the games group privilege. It uses \filename{/var/games/xboing/scores.dat} and ignores \code{XBOING\_SCORE\_FILE}. An unprivileged run may use that variable to select a global file.
+    \item Saves use \filename{save-info.dat} and \filename{save-level.dat} under the personal data directory. Existing \filename{.xboing-savinf} and \filename{.xboing-savlev} files in the home directory take precedence individually.
+    \item The editor writes under the personal \filename{levels/} directory unless \code{XBOING\_LEVELS\_DIR} selects a writable directory.
+\end{itemize}
 
 Design constraint: caller-provided buffers (no malloc, no static buffers). \funcname{paths\_init\_explicit()} accepts injected env values for deterministic testing.
 
@@ -892,10 +897,10 @@ Every system module defines a struct visible only in the \code{.c} file and expo
 
 Consequences:
 \begin{itemize}[nosep]
-    \item Zero global mutable state across the entire modern codebase.
+    \item Module state lives in the context. Some integration handlers retain file-local flags.
     \item Each module is independently testable via CMocka---create a context, inject stub callbacks, exercise API, destroy context.
-    \item Header inclusion cycles are impossible: \filename{game\_context.h} uses only forward declarations.
-    \item Multiple game instances could coexist (relevant for future replay comparison or headless testing).
+    \item Forward declarations reduce header dependencies in \filename{game\_context.h}.
+    \item Automated gameplay runs isolate processes and player data for replay comparisons.
 \end{itemize}
 
 \subsection{Callback Injection}
@@ -934,7 +939,10 @@ Per-frame state from other systems is packaged into const structs (e.g., \struct
 \subsection{Test Framework}
 \label{sec:test-framework}
 
-CMocka, discovered via \code{pkg-config}.
+CMake discovers CMocka via \code{pkg-config}. In the Linux 2.5.3 build,
+CTest registers 71 tests. Linux automation adds a private X11 display,
+recorded input, generated gameplay scenarios and exact comparisons with
+33 original gameplay crops. See \filename{docs/TESTING.md}.
 
 \begin{figure}[h]
 \centering
@@ -994,7 +1002,7 @@ Four libFuzzer harnesses target parser inputs (Clang only):
     \item[fuzz\_savegame\_io] JSON save game parser
 \end{description}
 
-Not registered as ctest targets (they run indefinitely). Manually invoked: \code{./build/tests/fuzz\_level\_parse -max\_total\_time=30}.
+CTest runs bounded smoke inputs for all four parsers. The Clang libFuzzer binaries run separately, for example \code{./build/tests/fuzz\_level\_parse -max\_total\_time=30}.
 
 \subsection{Integration Test Categories}
 \label{sec:integ-tests}
@@ -1008,7 +1016,9 @@ Not registered as ctest targets (they run indefinitely). Manually invoked: \code
 \textbf{Test} & \textbf{Scope} \\
 \midrule
 \code{test\_integration\_smoke} & Full \funcname{game\_create}/\funcname{game\_destroy} lifecycle \\
-\code{test\_integration\_autocycle} & Attract sequence: PRESENTS$\rightarrow$INTRO$\rightarrow$...$\rightarrow$HIGHSCORE$\rightarrow$INTRO \\
+\code{test\_integration\_autocycle} & Attract sequence from PRESENTS to INTRO, through HIGHSCORE and back to INTRO \\
+\code{test\_attract\_screenshots} & Attract screen captures using software rendering without sound \\
+\code{test\_gameplay\_pixels} & Gameplay rendering, impacts and screen shake \\
 \code{test\_integration\_modes} & Force-transition to each of 12 modes, tick N frames, verify no crashes \\
 \code{test\_integration\_gameplay} & Enter GAME mode, verify state, block loading, ball/paddle, extended ticking \\
 \code{test\_integration\_editor} & Enter EDIT mode, draw blocks, clear, play-test transitions \\
@@ -1026,7 +1036,7 @@ Not registered as ctest targets (they run indefinitely). Manually invoked: \code
 \label{sec:cicd}
 % =============================================================================
 
-Four GitHub Actions workflows. \code{test.yml} and \code{lint.yml} run on every push to \code{master} and every PR; \code{docs.yml} is path-filtered to Markdown files (\code{**/*.md}). One further workflow, \code{release.yml} (Debian package builds), is not a build or lint gate.
+Eight GitHub Actions workflows cover builds, checks, distribution and notifications. \code{test.yml} and \code{lint.yml} run on pushes to \code{master} and on PRs. Markdown changes trigger \code{docs.yml}. The Nix matrix runs on three platforms, including Linux gameplay automation (\adref{082}). SonarQube scans maintained and archived code separately (\adref{081}). Release tags produce a Debian package, its signed provenance and five Homebrew bottles. A separate APT workflow signs and publishes the repository. Biff reports selected push failures.
 
 \begin{figure}[h]
 \centering
@@ -1072,7 +1082,7 @@ Four GitHub Actions workflows. \code{test.yml} and \code{lint.yml} run on every 
 \draw[arrow] (docs) -- (mdlint);
 
 \end{tikzpicture}
-\caption{CI pipeline. Build matrix runs Debug and ASan configurations in parallel. Lint checks clang-format and cppcheck. Docs checks markdown.}
+\caption{Build, lint and documentation jobs. Debug and ASan run in parallel. Lint checks clang-format and cppcheck. Docs checks Markdown.}
 \label{fig:ci-pipeline}
 \end{figure}
 
@@ -1179,7 +1189,7 @@ Audio drivers & 12 (platform-specific) & 1 (SDL2\_mixer) \\
 Build system & Makefile & CMake with presets \\
 Static library decomposition & none & per-module \\
 Test suite & none & unit, integration, replay, fuzz \\
-CI & none & build + lint + docs \\
+CI & none & builds, tests, analysis and publication \\
 \bottomrule
 \end{tabularx}
 \end{table}

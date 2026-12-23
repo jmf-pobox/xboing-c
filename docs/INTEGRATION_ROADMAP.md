@@ -1,14 +1,14 @@
 # Integration Layer Roadmap
 
-Wiring 38 static libraries (12 game systems, 7 UI sequencers, 5 persistence
-modules, 11 SDL2 platform modules, 1 privilege module, 2 shared utility
-libraries) into a playable SDL2 game binary.
+All six integration phases are complete. The SDL2 game builds 40 static
+libraries, including the checked filesystem and private file writers.
+See [the modern architecture](ARCHITECTURE_MODERN.pdf) for the module
+groups and [testing](TESTING.md) for the current regression suites.
 
 ## File Structure
 
 ```text
 src/
-  game_context.h      — master context struct (all module pointers + game state)
   game_main.c         — main(), SDL2 init, event pump, top-level loop
   game_init.c         — create/destroy all modules, wire callback tables
   game_callbacks.c    — callback implementations (sound, score, message, events)
@@ -19,7 +19,7 @@ src/
   game_rules.c        — game rule logic (level complete, ball death, bonus spawning)
   sprite_catalog.h    — texture key constants and lookup helpers
 include/
-  game_context.h      — public header for game_ctx_t
+  game_context.h      — game_ctx_t, containing module pointers and game state
 ```
 
 ## Phases
@@ -101,7 +101,7 @@ Phase 6: ALL → 6.3 → 6.4
 
 ## Key Risks
 
-1. **Sprite mapping** — 188 XPM→PNG sprites, naming must match texture cache keys
+1. **Sprite mapping** — 180 PNGs under `assets/images/`; names must match texture cache keys
 2. **Frame timing** — legacy usleep(ms*400) vs SDL2 fixed timestep
 3. **Bonus spawning** — 120-line switch with 27 cases, exact probability distribution
 4. **Color cycling** — legacy palette cycling vs SDL_SetTextureColorMod

@@ -132,8 +132,8 @@ Print the option summary and exit.
 Print the version and exit.
 .TP
 .B -setup
-Print the resolved level, sound, and score paths and exit. Useful for
-diagnosing an installation.
+Print the configured directories and file paths and exit. The global
+score path can appear here even when the shared board is inactive.
 .TP
 .B -scores
 Print high scores to standard output and exit: your personal table always,
@@ -246,43 +246,80 @@ which installs setgid
 .B games
 and stores the table under
 .IR /var/games/xboing/ .
-Unprivileged installs (for example via Homebrew, or a build run from the
-source tree) have no shared table; there
+Homebrew and development builds use only the personal table unless
+.B XBOING_SCORE_FILE
+selects a shared file. Without an active shared table,
 .B -scores
-prints only your personal scores (it does not reference the Debian
-.I /var/games
-path), and the in-game global high-score screen shows an empty board. If
-you achieve the top global score you are prompted for a short message
-displayed under the Boing Master's name.
+reports only personal scores. The attract screens show personal scores
+when the global table is empty and personal entries exist, even if you
+press H. After a game, the personal table appears if the global table
+did not accept the score. A new top global score allows you to enter
+a short message under the Boing Master's name.
+.PP
+If a score file cannot be read, check the path with
+.B -setup
+and read the message from
+.BR -scores .
+The same message can indicate a missing file or a file that cannot
+be opened. Check whether the file exists, who owns it and whether you
+have permission to read it and access its parent directories.
+Back up any existing file before playing again. A nonempty shared table that
+cannot be parsed or uses an unsupported version is preserved. Ask the
+administrator to restore a known good copy while the game is stopped,
+preserving ownership and permissions. Leave the lock file in place.
 .SH ENVIRONMENT
 Paths are resolved using the XDG Base Directory specification, with
 optional overrides:
 .TP
 .B XBOING_LEVELS_DIR
-Directory containing the level files (overrides the installed location).
+First directory searched for level files. The editor also writes here,
+so choose a writable directory. Without this override, the editor writes
+under your personal data directory in
+.IR xboing/levels/ .
 .TP
 .B XBOING_SOUND_DIR
-Directory containing the sound files (overrides the installed location).
+Sound directory reported by
+.BR -setup .
+In 2.5.3 playback searches for an installed sounds directory separately.
+To use custom WAV files, put them in
+.I xboing/sounds/
+under a directory listed first in
+.BR XDG_DATA_DIRS .
 .TP
 .B XBOING_SCORE_FILE
-Path to the global high-score file (override for tests or administration).
+Global score file for an unprivileged run. The setgid Debian installation
+ignores this variable and uses the system table.
 .TP
 .B XDG_DATA_HOME
 Per-user data directory for personal scores and saved games
 (default ~/.local/share).
 .TP
 .B XDG_DATA_DIRS
-System data directories searched for installed levels and sounds.
+Colon-separated system data directories searched for installed levels,
+images, fonts and sounds (default /usr/local/share:/usr/share).
 .PP
-The override variables take precedence over the compiled-in and XDG
-locations.
+Use absolute paths or relative paths such as ./levels. Spaces and UTF-8
+names are supported. Avoid control characters, malformed UTF-8 and
+parent directory components (..). Overlong paths are rejected rather
+than shortened. In search-only directories, XBoing can open standard
+game files and numbered levels. Custom file names require permission
+to list the directory.
 .SH FILES
 .TP
 .I ~/.local/share/xboing/personal-scores.dat
 Per-user personal high-score table ($XDG_DATA_HOME/xboing/).
 .TP
-.I ~/.local/share/xboing/
-Saved games and other per-user data.
+.I ~/.local/share/xboing/save-info.dat, ~/.local/share/xboing/save-level.dat
+Saved game and level data. Existing legacy files
+.I ~/.xboing-savinf
+and
+.I ~/.xboing-savlev
+take precedence for their respective parts.
+.TP
+.I ~/.local/share/xboing/config.toml
+Player preferences. The paths under ~/.local/share use
+.B XDG_DATA_HOME
+when set.
 .TP
 .I /var/games/xboing/scores.dat
 Shared global high-score table (Debian package only; setgid

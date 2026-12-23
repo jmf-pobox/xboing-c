@@ -5,17 +5,19 @@
 | File | Name | Triggers | Jobs |
 |------|------|----------|------|
 | `lint.yml` | Lint | Push to master, PRs | `clang-format` check, `cppcheck` on src/ and tests/ |
-| `test.yml` | Build & Test | Push to master, PRs | Matrix: Debug build + ctest, ASan build + ctest |
+| `test.yml` | Build & Test | Push to master, PRs, nightly | Debug and sanitizer tests, Debian and Homebrew installs |
 | `nix.yml` | Nix development | Push to master, PRs | `make nix-check` on Linux x86-64, Linux ARM64 and Apple Silicon macOS |
-| `docs.yml` | Docs | Push to master, PRs | `markdownlint` on all .md files |
+| `docs.yml` | Docs | Markdown changes on master or PRs | `markdownlint` on Markdown files |
+| `biff-notify.yml` | Biff CI Notifications | Selected push workflows fail | Notify the project through Biff |
 | `sonar.yml` | SonarQube | Push to master, PRs, manual | Offline scope check, Nix changed-line coverage and two OIDC-authenticated quality gates; see `docs/CI.md` |
 | `apt.yml` | Publish APT | Successful Release, manual | Test upgrades, sign the APT index and deploy to GitHub Pages |
 | `release.yml` | Release | `v*` tag push | Build .deb, publish Release, SLSA provenance, smoke-install, build + upload Homebrew bottles (`bottle`), emit tap-bump notes (`bottle-notes`) — see `docs/RELEASING.md` |
 
 ## Local Parity
 
-`make check` runs every CI gate locally. Always run it before pushing.
-CI should never find something `make check` didn't.
+Run `make check` on the Debian host before pushing. Hosted CI adds
+cross-platform installs and authenticated SonarQube scans. Use
+`make nix-check` on Apple Silicon; see `docs/BUILDING.md`.
 
 ## Rules
 

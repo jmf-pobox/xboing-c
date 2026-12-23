@@ -21,6 +21,9 @@ direnv or an active development shell.
 | `nix run .#quality` | Check formatting, static analysis, Markdown, audio and developer scripts |
 | `nix run .#verify` | Run quality, test and sanitize |
 | `nix run .#visual` | Compare gameplay with the original X11 references under Xvfb (Linux) |
+| `nix run .#automation` | Run startup, gameplay, generated scenarios and exact pixel checks on Linux |
+| `nix run .#stress` | Repeat the Linux gameplay scenario five times and compare checkpoints |
+| `nix run .#replay -- build/automation/<run>/scenario.json` | Replay a recorded Linux scenario in a fresh directory |
 | `nix run .#coverage` | Run instrumented tests and report coverage with gcovr (Linux) |
 | `nix run .#changed-coverage -- origin/master` | Measure changed C and Python lines in a clean Linux checkout and write reports under `build/nix/sonar` |
 | `nix flake check -L` | Build and run the native tests from the flake source in the Nix build environment |
@@ -47,6 +50,32 @@ The deterministic `visual` command needs no API key. To update pins, run
 `nix flake update nixpkgs` or `nix develop -c uv lock --upgrade`, review
 the corresponding lockfile and run `make nix-check`.
 
+### Project commands in OpenCode
+
+The checkout includes 15 commands in `.opencode/commands/`. Use
+`/nix/build`, `/nix/test`, `/nix/quality`, `/nix/sanitize`, `/nix/verify`
+and `/nix/diagnose` for development. `/xboing/run` opens the game.
+Linux also supports `/nix/coverage`, `/nix/automation`, `/xboing/visual`
+and the five [scenario commands](TESTING.md#linux-game-automation).
+The formatter uses `clang-format` from `PATH`.
+
+### Custom sound assets
+
+In 2.5.3 `xboing -setup` reports `XBOING_SOUND_DIR`, but the audio
+loader uses the installed asset search. Put the WAV files in
+`$HOME/game-data/xboing/sounds/` and set the search path directly on the
+game process after building. For a native build, use `./build/xboing` in
+place of `./build/nix/debug/xboing`.
+
+```bash
+nix run .#build
+XDG_DATA_DIRS="$HOME/game-data:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ./build/nix/debug/xboing
+```
+
+The loader selects a whole directory. Include all sounds you want to play.
+Set `XDG_DATA_DIRS` on the executable itself because the Nix development
+environment can change the search path.
+
 ## Native build commands
 
 Run these outside the Nix shell so CMake selects the host toolchain.
@@ -72,7 +101,7 @@ On Linux with SDL versions before 2.24, three window tests use a
 virtual X11 display provided by Xvfb.
 
 ```bash
-sudo apt install build-essential devscripts debhelper cmake lintian apt-utils gnupg xvfb xauth \
+sudo apt install build-essential devscripts debhelper cmake pkg-config lintian apt-utils gnupg xvfb xauth \
     libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libsdl2-ttf-dev libcmocka-dev
 dpkg-buildpackage -us -uc -b
 sudo apt install "../$(bash packaging/apt/deb-name.sh)"  # installs /usr/games/xboing
@@ -116,10 +145,13 @@ Key targets:
 | `make asan` | Configure + build the sanitizer preset |
 | `make asan-test` | Run ctest under ASan + UBSan |
 | `make run` | Build and run the game |
-| `make check` | Run every CI gate locally (see Quality Gates) |
+| `make check` | Run the native checks and the Nix checks on this host (see Quality Gates) |
 | `make dev-check` | Run source quality, debug and sanitizer checks |
 | `make native-check` | Run the native development and packaging checks without Nix |
-| `make nix-check` | Evaluate the platform matrix, test the flake build, check the Python lock and run Nix verification |
+| `make nix-check` | Evaluate the platform matrix, test the flake build, check the Python lock, run verification and run automation on Linux |
+| `make sonar-scope` | Check scanner settings and archive command generation offline |
+| `make sonar-archive` | Write `build/sonar/archive.json` for the Linux archive scan |
+| `make formula-coverage` | Check the Homebrew formula and generate its coverage report using Homebrew Ruby |
 | `make format` | Apply clang-format in-place |
 | `make format-check` | Check formatting without modifying |
 | `make cppcheck-src` | Static analysis on src/ |
@@ -212,3 +244,10 @@ safety net for a 30-year-old C codebase.
 | `test.yml` | Matrix build: Debug + ASan, ctest |
 | `nix.yml` | Pinned development environment on all three Nix platforms |
 | `docs.yml` | markdownlint |
+| `sonar.yml` | Scope checks, changed-line coverage and both hosted quality gates |
+| `release.yml` | Debian and Homebrew publication, provenance and install checks |
+| `apt.yml` | Signed APT publication and upgrade checks |
+| `biff-notify.yml` | Notifications for selected failed push workflows |
+
+See [the workflow map](CI.md#workflow-map) for triggers and
+[the release guide](RELEASING.md) for updating the public tap.

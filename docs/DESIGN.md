@@ -4842,9 +4842,8 @@ overrides, and never splits a UTF-8 character when shortening a label.
 file names against the selected directory when listing is permitted.
 Search-only directories allow XBoing's standard file names and numbered
 levels from `src/game_files.h`. Custom names require directory listings.
-Both paths check
-the opened file's type and identity before I/O and
-rejects symbolic links while elevated.
+Both paths check the opened file's type and identity before I/O and
+reject symbolic links while elevated.
 `src/private_file.c` uses the same directory descriptor for temporary
 file creation, cleanup and replacement, even if the parent is renamed.
 `src/highscore_io.c` locks the sidecar and updates the same open score file.

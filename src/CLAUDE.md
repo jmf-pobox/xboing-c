@@ -25,9 +25,11 @@ via `sdl2_state_transition()`.
 
 ### Compile Defines
 
-`HIGH_SCORE_FILE`, `LEVEL_INSTALL_DIR`, `SOUNDS_DIR`, `AUDIO_FILE`
-default to relative paths. Runtime overrides: `XBOING_SCORE_FILE`,
-`XBOING_LEVELS_DIR`, `XBOING_SOUND_DIR`.
+The SDL2 build sets `XBOING_DATA_DIR` from CMake's installation prefix.
+`src/paths.c` resolves XDG directories and `XBOING_LEVELS_DIR`.
+Setgid launches ignore `XBOING_SCORE_FILE`. In 2.5.3 `-setup` reports
+`XBOING_SOUND_DIR`, but playback looks up `sounds` through the installed
+data directories. See `xboing.man.in` for the `XDG_DATA_DIRS` workaround.
 
 ## Code Conventions
 

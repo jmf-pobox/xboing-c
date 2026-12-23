@@ -323,9 +323,10 @@ lines from stdout via a FIFO, and captures the X11 window via
 ImageMagick `import` on every signal. The script terminates on
 `XBOING_SNAPSHOT_DONE` OR when the binary exits (FIFO EOF).
 
-**Requires a visible X11 display.** `import -window` needs a real
-window — headless runs (`SDL_VIDEODRIVER=offscreen`) won't work.
-Use `make capture` targets on a workstation, not in CI.
+**Requires a mapped X11 window.** `import -window` can capture a window
+on a desktop X server or on Xvfb. `SDL_VIDEODRIVER=offscreen` provides
+no X11 window. Use `make modern-screen` for interactive capture or
+`nix run .#automation` for the isolated Linux checks used in CI.
 
 ### Adding a new screen to the capture pipeline
 
@@ -592,6 +593,7 @@ Feed malformed data to parsers and deserializers.
 
 - Level file parsers
 - Save file deserializers
+- High-score JSON parsing
 - Config file parsers
 - Asset loaders
 
@@ -610,6 +612,11 @@ libFuzzer (built into clang) or AFL++.
 
 ## CI Coverage
 
+The Linux 2.5.3 build registers 71 CTest tests. Check the current build
+with `ctest --test-dir build/nix/debug -N` or `ctest --test-dir build -N`.
+CTest includes `test_attract_screenshots` and bounded inputs for the four
+parser fuzz harnesses. Long-running libFuzzer campaigns are manual.
+
 | Layer | Runs in CI | Runs locally |
 |-------|-----------|-------------|
 | Unit tests | Yes (`test.yml`) | `make test` |
@@ -618,8 +625,14 @@ libFuzzer (built into clang) or AFL++.
 | Replay/golden | Yes (`test.yml`) | `make test` |
 | Visual fidelity (LLM) | No | `make visual-check` |
 | Headless screen transitions | Yes (CTest) | `make test` or `make asan-test` |
-| Fuzz testing | No | Manual |
+| Parser smoke inputs | Yes (CTest) | `ctest --test-dir build -R test_fuzz` |
+| Continuous fuzz testing | No | Manual, Clang and libFuzzer |
+| Live X11 gameplay and generated scenarios | Yes (`nix.yml`, both Linux CPUs) | `nix run .#automation` |
+| Repeated gameplay checkpoints | No | `nix run .#stress` |
 | Format check | Yes (`lint.yml`) | `make format-check` |
-| cppcheck | Yes (`lint.yml`) | `make cppcheck-src` |
+| cppcheck | Yes (`lint.yml`) | `make cppcheck` |
 | Markdown lint | Yes (`docs.yml`) | `make lint` |
-| Debian package | No | `make deb-lint` |
+| Debian package and installed game | Yes (`test.yml`, `release.yml`) | `make deb-lint` and `make lts-check` |
+| Signed APT upgrade | Yes (`apt.yml`) | `make apt-test` on amd64 |
+| Homebrew install and bottles | Yes (`test.yml`, `release.yml`) | `make bottle` on a disposable Homebrew installation |
+| SonarQube scope and coverage | Yes (`sonar.yml`) | `make sonar-scope` and `nix run .#changed-coverage -- origin/master` on Linux |
