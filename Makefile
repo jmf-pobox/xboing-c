@@ -506,7 +506,10 @@ sonar-scope: ## Check the maintained and archived SonarQube scan boundaries offl
 
 sonar-archive: ## Generate Linux compilation commands for every tracked archived C file.
 	mkdir -p build/sonar
-	python3 scripts/sonar_archive.py > build/sonar/archive.json
+	set -eu; tmp=$$(mktemp build/sonar/archive.XXXXXXXX); \
+	trap 'rm -f "$$tmp"' EXIT; \
+	python3 scripts/sonar_archive.py > "$$tmp"; \
+	mv "$$tmp" build/sonar/archive.json
 
 quality: ## Run formatting, static analysis, lint and developer tool checks.
 	$(MAKE) sonar-scope
