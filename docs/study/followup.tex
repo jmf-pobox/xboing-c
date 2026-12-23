@@ -16,22 +16,22 @@ have removed much of the work required to keep the game available.
     \node[anchor=west] at (\amount,-\row) {\amount};
   }
 \end{tikzpicture}
-\caption{How many of the 59 merges changed each selected directory? Counts
+\caption{How many of the \StudyFollowup{} merges changed each selected directory? Counts
 overlap. A change to a test and its implementation contributes to both.
 Root files such as the Makefile fall outside these eight directories.}
 \label{fig:paths}
 \end{figure}
 
-Only 12 changes touched \filename{src/}. One of the others,
+Only \StudyGameChanges{} changes touched \filename{src/}. One of the others,
 PR~\#233, decided whether a player received a binary or a failed download.
 Another, PR~\#268, reopened a visual defect without changing the renderer.
-Counting production code would miss both. Conversely, 37 changes to
-\filename{.beads/} do not represent 37 separate investigations. A release
+Counting production code would miss both. Conversely, \StudyTrackerChanges{} changes to
+\filename{.beads/} do not represent as many separate investigations. A release
 PR can include an export alongside its implementation.
 
 \subsection{A change in the record of work}
 
-The September ledger contained 113 missions. December contained 115.
+The September ledger contained \StudyFirstLedger{} missions. December contained \StudyLastLedger{}.
 The two additions describe different outcomes:
 
 \begin{description}[leftmargin=1em,style=nextline]
@@ -71,20 +71,21 @@ PR interval & Merged & Copilot & Cursor & Qodo & None of these \\
 \end{tabular*}
 \end{table}
 
-Of the last 59, 22 had only Copilot among these accounts, 29 had Copilot
-and Qodo, five had Copilot and Cursor, and three had all three. This
+Of the last \StudyFollowup{}, \StudyCopilotOnly{} had only Copilot among these accounts,
+\StudyWithQodo{} had Copilot and Qodo, \StudyWithCursor{} had Copilot and Cursor,
+and \StudyAllThree{} had all three. This
 reconciles the overlapping columns. A Qodo summary posted as an issue
 comment, a local review and a review submitted through GitHub are distinct
 events. Only the third enters this table. Missing review records cannot
 tell us whether a person read the patch elsewhere.
 
 \paragraph{Attribution.}
-Fourteen of the 59 commit messages contain a line beginning
+Of the \StudyFollowup{} commit messages, \StudyClaude{} contain a line beginning
 \code{Co-authored-by: Claude}, ignoring case. None have a line beginning
 \code{Mission:} or \code{Delegation:}. The two new ledger entries,
-14 co-author markers and 59 reviewed changes have different denominators.
+\StudyClaude{} co-author markers and \StudyFollowup{} reviewed changes measure different events.
 A squash merge can combine several authors, tasks and rounds of review.
-We cannot use subtraction to assign the other 45 changes to people.
+We cannot use subtraction to assign the remaining changes to people.
 
 \paragraph{What the tooling retained.}
 PR~\#243 tracked three local review checklists. PRs \#246 and \#248--250

@@ -57,7 +57,7 @@ subject. It found the squash message ending in \code{(\#228)} and missed
 the older form \code{Merge pull request \#89}. Joining the GitHub merge
 commit IDs to reachable Git history recovered 19 such merges: PRs
 \#1--9, \#11, \#20 and \#82--89. The error affected both endpoints
-equally. The original method happened to give the correct increase of 59.
+equally. The original method happened to give the correct increase of \StudyFollowup{}.
 The highest PR number is a third quantity: two numbers through \#288
 have no merged record into \code{master} in the extract.
 
@@ -84,22 +84,22 @@ Gain & Mechanism & Evidence in the December inventory \\
 
 \paragraph{Issue history.}
 The September report cites a local \code{bd stats} reading of 240 closed
-out of 261. The export at \code{659c717} contains 269 closed out of 296
+out of 261. The export at \code{659c717} contains \StudyFirstClosed{} closed out of \StudyFirstIssues{}
 unique IDs. The report merge, \code{90e6059}, retains those counts.
 Two days after the cutoff, PR~\#235 documented a machine with 263 local
 records against 296 in Git. Importing the 33 missing records restored
 that machine's history. This establishes a mechanism for divergence.
 It does not identify which 35 records were absent from the earlier tally.
 
-We therefore matched IDs between the committed exports. All 269 closed
-issues were closed at both endpoints. Of 27 open in September, 11 closed,
-15 stayed open and one was deferred. Of 31 additional records, 26 were
+We therefore matched IDs between the committed exports. All \StudyFirstClosed{} closed
+issues were closed at both endpoints. Of \StudyFirstOpen{} open in September, \StudyRetired{} closed,
+\StudyStillOpen{} stayed open and one was deferred. Of \StudyAdditional{} additional records, \StudyNewClosed{} were
 closed by December, four were open and one deferred. The increase in
-closed records is $11+26=37$. Only 11 represent retirement of the
+closed records is $\StudyRetired+\StudyNewClosed=\StudyChangeClosed$. Only \StudyRetired{} represent retirement of the
 September backlog. Endpoint matching cannot reveal every temporary
 reopening: PR~\#268 supplies a concrete example in the shake investigation.
 
 \paragraph{What a day measures.}
-The 59 later merge commits have 14 distinct author dates. Nineteen share
+The \StudyFollowup{} later merge commits have \StudyExtraDates{} distinct author dates. Nineteen share
 19 December. Dividing PRs by those dates would treat a batch of merges
 as a timed work session. No such interpretation is used here.

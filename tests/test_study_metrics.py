@@ -77,11 +77,15 @@ class StudyMetrics(unittest.TestCase):
         data = json.loads((study.DATA / "measurements.json").read_text())
         data["months"]["2026-10"] += 1
         data["months"]["2026-12"] -= 1
+        data["paths"]["src/"] = 13
+        data["commit_markers"]["Co-authored-by: Claude"] = 15
         output = io.StringIO()
         with redirect_stdout(output):
             study.comparison(data)
         self.assertIn(r"\newcommand{\StudyOctober}{3}", output.getvalue())
         self.assertIn(r"\newcommand{\StudyDecember}{40}", output.getvalue())
+        self.assertIn(r"\newcommand{\StudyGameChanges}{13}", output.getvalue())
+        self.assertIn(r"\newcommand{\StudyClaude}{15}", output.getvalue())
 
     def test_reconstruction(self):
         # Stand in for history and external tools in shallow CI checkouts.
