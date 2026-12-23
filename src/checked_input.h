@@ -96,10 +96,12 @@ static inline bool checked_path_copy(char *dst, size_t size, const char *src)
         size_t width = printable_width(p);
         if (width == 0 || width >= size - used)
             return false;
-        for (size_t i = 0; i < width; ++i)
-            dst[used++] = p[i];
-        dst[used] = '\0';
+        used += width;
     }
+    /* Publish only a complete validated path, never a usable prefix. */
+    for (size_t i = 0; i < used; ++i)
+        dst[i] = src[i];
+    dst[used] = '\0';
     return true;
 }
 

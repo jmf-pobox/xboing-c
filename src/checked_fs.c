@@ -51,8 +51,11 @@ int checked_parent(const char *path, char *leaf, size_t size, bool create)
         return -1;
     char *slash = strrchr(copy, '/');
     const char *name = slash ? slash + 1 : copy;
-    if (!safe_leaf(name) || !checked_path_copy(leaf, size, name))
+    /* The entire path, including this final component, was validated above. */
+    size_t length = strlen(name);
+    if (!safe_leaf(name) || length >= size)
         return -1;
+    memcpy(leaf, name, length + 1);
     if (slash)
         slash[slash == copy ? 1 : 0] = '\0';
     else
