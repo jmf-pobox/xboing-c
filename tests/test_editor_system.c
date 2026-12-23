@@ -815,7 +815,9 @@ static void test_key_name(void **vstate)
 {
     test_fixture_t *f = (test_fixture_t *)*vstate;
 
+    editor_system_set_level_title(f->editor, "Café\r\n\033 Island");
     editor_system_key_input(f->editor, EDITOR_KEY_NAME);
+    assert_string_equal(f->state.last_message, "Name: Café Island");
     assert_int_equal(editor_system_get_state(f->editor), EDITOR_STATE_DIALOGUE);
 
     editor_system_dialogue_result(f->editor, 0, "My Level");

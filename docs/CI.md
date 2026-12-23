@@ -65,6 +65,25 @@ locally. If it fails, merge the target branch into the PR branch.
 Both scans wait up to 600 seconds for their quality gate. A failed gate
 fails the job. Only scan jobs receive `id-token: write`.
 
+### New code across releases
+
+Both `master` branches use SonarQube's `previous_version` definition.
+Leave `sonar.projectVersion` unset in both jobs. The analysis history for
+both projects records `not provided` across the 2.5.2 release. Publishing
+a tag therefore keeps outstanding changes in the same review period.
+The archive follows its own history, independent of SDL releases.
+Pull requests compare with their target branch.
+
+When checking a release, compare the `VERSION` events in
+`api/project_analyses/search` with the period date in
+`api/qualitygates/project_status` for each project. Investigate any date
+change before adopting a new baseline. Never use a build number or commit
+as a project version.
+
+The APT build uses `apt.dockerfile` and its matching
+`apt.dockerfile.dockerignore`. Sonar treats `Dockerfile.*` as build
+instructions, including a file named `Dockerfile.dockerignore`.
+
 Run `nix run .#changed-coverage -- origin/master` from a clean Linux
 checkout. The default base is `origin/master`. CI uses the PR base, the
 previous push revision or `HEAD^` for manual runs. The Linux coverage job

@@ -24,10 +24,15 @@
  * Requires: SDL_VIDEODRIVER=dummy, SDL_AUDIODRIVER=dummy
  */
 
+#include <errno.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include <cmocka.h>
 
@@ -38,6 +43,7 @@
 #include "game_context.h"
 #include "game_init.h"
 #include "game_rules.h"
+#include "level_system.h"
 #include "message_system.h"
 #include "paddle_system.h"
 #include "sdl2_audio.h"
@@ -85,11 +91,49 @@ static int teardown(void **vstate)
 }
 
 /* =========================================================================
- * Fix 2a: game_rules_next_level clears reverse
+ * Level transitions: title display and clearing reverse
  *
  * Canonical reference: original/file.c:122 — SetReverseOff() inside
  * SetupStage, which is called on every level transition.
  * ========================================================================= */
+
+static void test_next_level_title_boundary(void **vstate)
+{
+    fixture_t *f = *vstate;
+    game_ctx_t *ctx = f->ctx;
+    assert_true(mkdir(".tmp", 0700) == 0 || errno == EEXIST);
+    char dir[] = ".tmp/title-XXXXXX";
+    assert_non_null(mkdtemp(dir));
+    char path[128];
+    snprintf(path, sizeof(path), "%s/level02.data", dir);
+    FILE *file = fopen(path, "w");
+    if (!file)
+        rmdir(dir);
+    assert_non_null(file);
+    char title[77];
+    memset(title, 'A', sizeof(title) - 1);
+    title[sizeof(title) - 1] = '\0';
+    fprintf(file, "%s猫\n120\n", title);
+    for (int row = 0; row < LEVEL_GRID_ROWS; ++row)
+        fputs("r........\n", file);
+    int result = fclose(file);
+    if (result == 0)
+    {
+        memcpy(ctx->paths.xboing_levels_dir, dir, sizeof(dir));
+        ctx->level_number = 1;
+        game_rules_next_level(ctx);
+    }
+    unlink(path);
+    rmdir(dir);
+    assert_int_equal(result, 0);
+    assert_int_equal(ctx->level_number, 2);
+    assert_int_equal(strlen(level_system_get_title(ctx->level)), 79);
+    /* Reserve both separators and never display a partial UTF-8 character. */
+    char expected[80];
+    snprintf(expected, sizeof(expected), "- %.75s -", title);
+    assert_string_equal(message_system_get_text(ctx->message), expected);
+    assert_string_equal(message_system_get_default(ctx->message), expected);
+}
 
 static void test_next_level_clears_reverse(void **vstate)
 {
@@ -631,7 +675,8 @@ static void test_skip_level_sets_message(void **vstate)
     game_ctx_t *ctx = f->ctx;
 
     message_system_set(ctx->message, "- unrelated pre-existing message -", 0, 0);
-    assert_string_equal(message_system_get_text(ctx->message), "- unrelated pre-existing message -");
+    assert_string_equal(message_system_get_text(ctx->message),
+                        "- unrelated pre-existing message -");
 
     game_rules_skip_level(ctx, 99);
 
@@ -792,6 +837,7 @@ int main(void)
 {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test_setup_teardown(test_next_level_clears_reverse, setup, teardown),
+        cmocka_unit_test_setup_teardown(test_next_level_title_boundary, setup, teardown),
         cmocka_unit_test_setup_teardown(test_ball_died_clears_reverse, setup, teardown),
 
         /* Play-test fidelity guards (xboing-hay,
@@ -802,8 +848,8 @@ int main(void)
                                         teardown),
         cmocka_unit_test_setup_teardown(test_ball_died_four_balls_paddle_reexpands_each_respawn,
                                         setup, teardown),
-        cmocka_unit_test_setup_teardown(test_check_playtest_clears_board_no_bonus_transition,
-                                        setup, teardown),
+        cmocka_unit_test_setup_teardown(test_check_playtest_clears_board_no_bonus_transition, setup,
+                                        teardown),
         cmocka_unit_test_setup_teardown(test_check_real_game_clears_board_reaches_bonus, setup,
                                         teardown),
 

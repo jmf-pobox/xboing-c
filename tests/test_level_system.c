@@ -547,6 +547,25 @@ static void test_background_many_cycles(void **state)
  * Group 6: Error handling
  * ========================================================================= */
 
+static void test_format_title(void **state)
+{
+    (void)state;
+    char label[16] = "unchanged";
+    level_system_format_title(NULL, sizeof(label), "A");
+    level_system_format_title(label, 0, "A");
+    assert_string_equal(label, "unchanged");
+    level_system_format_title(label, 4, "A");
+    assert_string_equal(label, "");
+    level_system_format_title(label, 5, "");
+    assert_string_equal(label, "-  -");
+    level_system_format_title(label, sizeof(label), NULL);
+    assert_string_equal(label, "- Untitled -");
+    level_system_format_title(label, 9, "A\r\n\033猫B");
+    assert_string_equal(label, "- A猫 -");
+    level_system_format_title(label, 8, "A猫B");
+    assert_string_equal(label, "- A -");
+}
+
 static void test_single_line_title(void **state)
 {
     (void)state;
@@ -629,6 +648,7 @@ int main(void)
     const struct CMUnitTest tests[] = {
         /* Group 1: Lifecycle */
         cmocka_unit_test(test_create_destroy),
+        cmocka_unit_test(test_format_title),
         cmocka_unit_test(test_create_initial_state),
         cmocka_unit_test(test_destroy_null_safe),
 

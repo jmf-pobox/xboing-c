@@ -4702,7 +4702,7 @@ frame intervals in the test environment, not physical input latency.
 **Date:** 2026-12-19
 
 **Implementation:** `CMakeLists.txt`, `tests/CMakeLists.txt`,
-`packaging/apt/Dockerfile`, `packaging/apt/test-platforms.sh`,
+`packaging/apt/apt.dockerfile`, `packaging/apt/test-platforms.sh`,
 `.github/workflows/test.yml` and `.github/workflows/release.yml`.
 
 **Context.** Ubuntu 22.04 rejected the 2.5.1 package because it required
@@ -4790,6 +4790,11 @@ compiler and headers from the signed Nix cache using CMake's compilation
 database. The archive keeps automatic C configuration. Both scans use
 the same revision.
 
+Both projects retain their own `previous_version` period with
+`sonar.projectVersion` unset. A release tag must not move the review
+boundary and drop unaddressed changes from the gate. See
+[the release checks](CI.md#new-code-across-releases).
+
 **Consequences.** No stored scan token is required. Each PR head must
 include its base revision. Fork and Dependabot PRs retain the offline
 scope check. A failed quality gate fails its scan job.
@@ -4857,3 +4862,6 @@ work. Use a direct path instead of a `..` component. Unprivileged reads
 can follow links to regular files. Saving over a link replaces it and
 leaves its target alone. Parent directories remain trusted. The level format and the
 installed global leaderboard's ownership and locking contract are unchanged.
+Unlike byte truncation in `original/file.c:149`, message labels reserve
+room for the closing separator and stop before a partial UTF-8 character.
+This affects display only. The stored title retains its original capacity.

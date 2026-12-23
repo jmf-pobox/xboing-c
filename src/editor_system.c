@@ -933,12 +933,12 @@ static void finish_set_time(editor_system_t *ctx, int cancelled, const char *inp
 
 static void begin_set_name(editor_system_t *ctx)
 {
-    char str[80];
-
     if (ctx->cb.on_request_input_dialogue == NULL)
         return;
 
-    snprintf(str, sizeof(str), "Name: %s", ctx->level_title);
+    /* original/editor.c:968: show the current name before editing it. */
+    char str[sizeof("Name: ") - 1 + EDITOR_LEVEL_NAME_MAX] = "Name: ";
+    single_line_copy(str + sizeof("Name: ") - 1, EDITOR_LEVEL_NAME_MAX, ctx->level_title);
     show_message(ctx, str, 0);
 
     if (ctx->cb.on_request_input_dialogue("Input new name for level please.", 0, ctx->user_data))

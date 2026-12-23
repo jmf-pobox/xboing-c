@@ -1105,10 +1105,7 @@ static void editor_cb_on_set_name(const char *name, void *ud)
     level_system_set_title(ctx->level, name);
 
     char msg[80];
-    if (name != NULL && name[0] != '\0')
-        snprintf(msg, sizeof(msg), "- %s -", name);
-    else
-        snprintf(msg, sizeof(msg), "- Untitled -");
+    level_system_format_title(msg, sizeof(msg), name && *name ? name : NULL);
     message_system_set_default(ctx->message, msg);
 }
 
