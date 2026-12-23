@@ -34,7 +34,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
         lint format format-check docs-gen docs-pdf \
         cppcheck cppcheck-src cppcheck-tests \
         tidy quality dev-check native-check check ci script-paths coverage-test nix-check \
-        audio-literals audio-literals-check sonar-scope sonar-base sonar-revision sonar-coverage changed-coverage formula-coverage \
+        audio-literals audio-literals-check sonar-scope sonar-archive sonar-base sonar-revision sonar-coverage changed-coverage formula-coverage \
         golden-screen golden-all golden-bonus golden-bonus-all \
         modern-screen modern-bonus modern-bonus-all bonus-fixtures \
         original-build capture-original golden-gameplay gameplay-pixels visual-check visual-check-setup
@@ -503,6 +503,13 @@ changed-coverage: ## Measure C and Python coverage against COVERAGE_BASE (defaul
 
 sonar-scope: ## Check the maintained and archived SonarQube scan boundaries offline.
 	python3 tests/test_sonar_scope.py
+
+sonar-archive: ## Generate Linux compilation commands for every tracked archived C file.
+	mkdir -p build/sonar
+	set -eu; tmp=$$(mktemp build/sonar/archive.XXXXXXXX); \
+	trap 'rm -f "$$tmp"' EXIT; \
+	python3 scripts/sonar_archive.py > "$$tmp"; \
+	mv "$$tmp" build/sonar/archive.json
 
 quality: ## Run formatting, static analysis, lint and developer tool checks.
 	$(MAKE) sonar-scope
