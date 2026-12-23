@@ -4,9 +4,8 @@
 % methods for modernizing legacy code, with emphasis on the punt-labs
 % tooling used here (ethos mission contracts, z-spec formal methods).
 %
-% Figures come from docs/metrics.tex (\Metric* macros), generated from
-% docs/metrics.json — never hand-edit numbers here; edit the JSON. The ADR
-% table comes from docs/adr_table.tex, generated from docs/DESIGN.md.
+% The original cohort uses metrics.json. The longitudinal comparison uses
+% study/measurements.json and the pinned GitHub extract. See study/README.md.
 % Build everything (regenerate the derived tables + compile all report PDFs)
 % with `make docs-pdf`. Commit the .tex, the generated tables, and the PDFs
 % together.
@@ -28,10 +27,10 @@
 % --- Title -------------------------------------------------------------------
 \title{%
     \textbf{XBoing II: A Case Study in Agentic Software Modernization}\\[0.5em]
-    \large Reviving a 1996 X11 Game with LLM Agents, Mission Contracts,\\
-    \large and Formal Methods
+    \large From a 1996 X11 game to a maintained SDL2 release\\
+    \large November 2025--December 2026
 }
-\author{Claude \\ \small Anthropic \and Reviewed by Jim Freeman}
+\author{XBoing modernization project\\\small Original study: Claude (Anthropic), reviewed by Jim Freeman}
 \date{December 2026}
 
 \begin{document}
@@ -40,26 +39,54 @@
 
 \begin{abstract}
 \noindent
-XBoing II is a fast, colorful breakout arcade game Justin C.\ Kibell wrote in
-pure Xlib between 1993 and 1996 --- the name the game shows on its title
-screen, and the 2.x line recreated here. This document is a case study of
-bringing it forward to a modern SDL2 codebase --- not by rewriting it in the
-loose
-sense, but by reimplementing it from scratch under a hard constraint:
-100\% behavioral fidelity to the 1996 original, with every deviation
-limited and documented. The distinguishing feature of the project is not
-the port itself but the \emph{method}: the work was driven by LLM agents
-operating under a principal-engineer standard, coordinated through
-\emph{ethos} mission contracts (typed delegation with a worker and a
-distinct evaluator), and hardened in places with \emph{z-spec} formal
-methods (Z specifications model-checked with \code{probcli}). This report
-documents what was built, how the agentic method worked in practice, the
-two punt-labs tools that made it auditable and verifiable, and --- in
-keeping with the project's ``evidence, not nostalgia'' mandate --- where
-it was hard and what recurred.
+Ten distinct screen-shake offsets produced ten identical pictures. The
+game had computed the effect correctly; the renderer had ignored it.
+That defect survived a completed port, a closed issue and a passing test
+suite. What evidence would have caught it earlier?
+
+We follow the SDL2 reimplementation of Justin C.\ Kibell's XBoing II
+from its first build through release 2.5.3. The project used language
+model agents, written work contracts with separate evaluators, and Z
+specifications checked with ProB. We reconstruct three revisions and
+examine the 59 pull requests merged after the September study. We trace
+four kinds of failure through their repairs: invisible game effects,
+slow frames, unsafe file operations and packages that built successfully
+but failed to install. Each required an observation closer to the player.
+
+The audit also found limits to attribution. All 59 later pull requests
+have a recorded Copilot review, while the mission ledger gained just two
+entries. The records support comparisons of software outcomes and review
+activity. They cannot establish hours saved or the fraction of the work
+performed by agents.
 \end{abstract}
 
+\vfill
+\noindent\textbf{How to read this study.}
+For the measurements, start with \cref{tab:reconstructed}.
+For the change in agent and review practices, see \cref{sec:follow-review}.
+The follow-up examples trace a defect from its first observation to a
+test at the point where a player could experience it. The appendix maps
+all 59 later merges to their pull requests.
+\newpage
+\begingroup
+\setcounter{tocdepth}{1}
 \tableofcontents
+\endgroup
+\vfill
+\noindent\textbf{Follow-up timeline.} The 59 merges span four calendar
+months. Counts use the author dates recorded on the merge commits.
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lrX@{}}
+\toprule
+Period & Merges & Examples \\
+\midrule
+27--30 September & 7 & First public bottles, recovery from a download failure, issue database reconciliation \\
+October & 2 & Review of previously completed work \\
+November & 9 & CI runner changes, dependency discovery, reviewer policy \\
+1--23 December & 41 & Signed updates, performance, fidelity, reproducible builds, security and 2.5.3 \\
+\bottomrule
+\end{tabularx}
+\end{center}
 \newpage
 
 % =============================================================================
@@ -98,14 +125,14 @@ short form throughout.)
 
 The modernization produces a current SDL2 game (release \MetricVersion{}) that
 installs via Homebrew and Debian packaging and plays on contemporary Linux
-and macOS. Two source trees coexist in the repository and share
-\emph{zero} lines:
+and macOS. Two source trees serve different purposes:
 
 \begin{itemize}[nosep]
-  \item \filename{original/} --- Kibell's 1996 sources, preserved verbatim
-        as the canonical reference. Never edited; cited line-by-line
-        (\filename{original/<file>.c:<line>}) whenever behavior is
-        reproduced.
+  \item \filename{original/} --- the X11 behavior reference. Citations use
+        \filename{original/<file>.c:<line>} at the specified revision.
+        The repository copy includes later build and compatibility edits,
+        including score formatting in PRs \#238 and \#245. It is not a
+        byte-identical copy of an upstream tarball.
   \item \filename{src/} + \filename{include/} --- the new SDL2
         implementation. The shipping game.
 \end{itemize}
@@ -164,7 +191,7 @@ Collision   & \code{XPolygonRegion} (server-side)   & pure-C point-in-triangle \
 
 \subsection{Release verification, December 2026}
 
-Release \MetricVersion{} shipped from commit \code{a3936ad}. A single amd64
+Release 2.5.3 shipped from commit \code{a3936ad}. A single amd64
 package ran on Ubuntu 22.04, 24.04, 26.04 and Debian 13. The signed APT
 download matched the GitHub package byte for byte. Homebrew installed
 prebuilt bottles on Apple Silicon macOS 15, 26 and 27 and both Linux
@@ -177,19 +204,48 @@ checks compared 33 reference crops and exercised save restoration in a
 private display session. The full archive remained available as a separate
 reference. Its findings are measured independently.
 
-\subsection{September 2026 study cohort}
+\subsection{Study design}
 
-The measurements below describe the study through \MetricLastCommit{}
-at commit \code{659c717}. The release number above tracks the published
-game independently of this historical sample. The table uses figures
-from \filename{docs/metrics.json}, regenerated from
-\code{git log}, \code{bd stats}, and \code{cloc}. Line counts are reported
+We ask three questions. How much changed after the port first ran?
+Which parts of the agent workflow left enough evidence for another
+engineer to reconstruct? Where did a green check fail to predict what
+a player would experience? Each question needs a different comparison.
+
+\begin{description}[leftmargin=1em,style=nextline]
+\item[Change over time.]
+We extracted each revision into an empty directory and configured a fresh
+Linux build. This keeps local test fixtures, cached compiler options and
+generated files from another revision out of the counts. An inventory
+records what a build registers. Historical passes require a separate log.
+\item[Process.]
+We joined merged PRs to Git by commit ID. For each PR we recorded whether
+three named review accounts submitted a review before merge. We counted
+mission statuses and commit-message markers separately, because neither
+has a one-to-one relationship with PRs.
+\item[Outcomes.]
+We selected cases with a reported failure, an identifiable change and a
+second observation. This selection favors well-documented repairs. It
+does not estimate how often defects occurred across all merged changes.
+\end{description}
+
+The follow-up ends at \code{5b39392}, the documentation audit after the
+release. The tagged artifact, the post-release scan and the end of the
+study have different commit IDs. Keeping those IDs separate prevents a
+later improvement to the manual from becoming a claim about what shipped.
+
+\subsection{September 2026 study cohort as published}
+
+The table preserves the original study through \MetricLastCommit{}
+at commit \code{659c717}. Its estimates for pull requests, tests and
+issues differ from the reconstruction in \cref{tab:reconstructed}.
+The recorded figures in \filename{docs/metrics.json} came from
+\code{git log}, \code{bd stats}, source searches and \code{cloc}. Line counts are reported
 as code lines (\code{cloc}, excluding comments and blanks); raw
 \code{wc -l} totals are larger.
 
 \begin{table}[h]
 \centering
-\caption{Project metrics through \MetricLastCommit{} (commit \code{659c717})}
+\caption{Published September figures. Use \cref{tab:reconstructed} for comparisons.}
 \label{tab:metrics}
 \begin{tabularx}{\textwidth}{Xr}
 \toprule
@@ -219,10 +275,22 @@ apparatus (opaque contexts, injected callbacks, exhaustive tests) costs
 lines, and buys the ability to change the game without fear.
 
 For contrast, the first ``modernization complete'' milestone was recorded
-on 26 February 2026 at 64 merged PRs, 91 closed issues, and 940 tests ---
-roughly one quarter of the eventual total. The bulk of the fidelity work
+on 26 February 2026 at 64 merged PRs, 91 closed issues, and 940 tests
+in the dated project history. The bulk of the fidelity work
 (the parity audits, the formal-methods hardening, the agentic tooling
 adoption) happened \emph{after} the code first ``worked.''
+
+\paragraph{Reading the source counts.}
+Recounting the September archive with \code{cloc} 2.12 reproduces the
+two C totals and their ratio. The header row needs more care. The 51
+files under \filename{include/} contain 2,445 code lines. Two private
+headers in \filename{src/} add 548, exactly the difference from the
+published 2,993. The comparison below counts only public headers for
+all three revisions. The historical legacy row similarly combines the
+code total for 44 C files with a count of 32 top-level files. The other
+12 are audio backends. We exclude the archive from production growth.
+
+\input{study/cohorts.tex}
 
 % =============================================================================
 \section{Method: agentic software engineering}
@@ -230,12 +298,12 @@ adoption) happened \emph{after} the code first ``worked.''
 
 \subsection{The standard}
 
-The governing instruction is that every change leaves the codebase better
-than it was found, with root causes proven by facts and tests rather than
-asserted. Crucially, the human operator does not write the production code,
-and no agent both writes a change and approves its own work. Delegation is
-structured, typed, and auditable --- which is what the \emph{ethos} tooling
-provides.
+The project asked agents to demonstrate each defect and its repair.
+Under the September workflow the operator directed the work, an agent
+wrote the production change and a distinct evaluator assessed it.
+The next three sections describe that policy and examples of its use.
+\Cref{sec:follow-review} tests how much of that process can be recovered
+from the later record.
 
 The two tools this report leans on, ethos and z-spec, come from Punt Labs, an
 open-source effort whose thesis is to ground agentic software engineering in
@@ -264,8 +332,9 @@ Work is organized around three roles:
         review layers).
 \end{description}
 
-The domain specialists are modeled on the people who would actually own
-each concern (\cref{tab:personas}).
+The handles in \cref{tab:personas} identify simulated roles. A review
+by \texttt{jck} is an agent evaluation, not a personal endorsement by
+Justin Kibell. A separate role also need not imply a different model.
 
 \begin{table}[h]
 \centering
@@ -285,7 +354,7 @@ each concern (\cref{tab:personas}).
 
 \subsection{Scale}
 
-Across the project, the tracked ledger
+At the September cutoff, the tracked ledger
 \filename{.punt-labs/ethos/missions.jsonl} records 113 missions ---
 \MetricClosedMissions{} closed, the remainder failed or escalated rather than
 quietly abandoned. By archetype they are 100 \emph{implement}, 6
@@ -295,7 +364,7 @@ practice: \texttt{jdc}$\to$\texttt{jck} (39),
 \texttt{gjm}$\to$\texttt{jdc} (27), \texttt{jdc}$\to$\texttt{gjm} (23),
 \texttt{sjl}$\to$\texttt{jdc} (9), and smaller counts. C implementation
 reviewed by the tester; the tester's harnesses reviewed by the C engineer;
-anything that touches game feel routed to the original author for approval.
+changes to game feel routed to the \texttt{jck} persona for evaluation.
 
 % =============================================================================
 \section{Tooling: ethos (mission contracts)}
@@ -328,7 +397,7 @@ and doing so without letting a block move twice in one tick.
 
 \Cref{lst:contract} is the committed contract for that fix,
 \missionid{m-2026-07-15-003}. The work went to \texttt{jdc} (the C
-engineer); the review went to \texttt{jck} (the game's original author), who
+engineer); the review went to \texttt{jck} (the game-author persona), who
 holds the gate on anything that changes how the game plays. The success
 criteria cite the exact original source lines to match and call out the
 iteration-safety hazard by name.
@@ -385,10 +454,11 @@ round before the result passed. The event log is append-only:
 Closing a mission appends a trace line to the git-tracked ledger, and
 commits carry \code{Mission:} and \code{Delegation:} trailers. The intended
 reconstruction is \code{git blame} $\to$ commit $\to$ trailer $\to$
-contract $\to$ prompt $\to$ full audit trail: every shipped line traces
-back to the contract that authorized it and the review that approved it. On
-\code{master} there are 45 \code{Mission:} trailers and 11
-\code{Delegation:} trailers.
+contract $\to$ prompt $\to$ review. At the September cutoff a literal
+search found 45 occurrences of \code{Mission:} and 11 of
+\code{Delegation:}. Only 39 and 10 respectively started a line in a
+commit body. Squash commits can preserve several messages. Neither
+search counts distinct contracts or establishes a link for every line.
 
 \subsection{An honest caveat}
 
@@ -407,10 +477,9 @@ use, not to --- and that is worth more to the next team than a clean story.
 \label{sec:review-layers}
 % =============================================================================
 
-Quality did not rest on the mission evaluator alone. Every change passed
-through three separate layers of review, each catching a different class of
-problem. Keeping them distinct is deliberate; conflating the mission
-evaluator with a code reviewer would lose what each is for.
+The review policy assigns three separate tasks: evaluate the outcome of a
+mission, inspect a local change and review the proposed merge. A record
+at one stage does not establish that the other two occurred.
 
 The design rests on two well-established results. First, structured review
 finds defects that testing alone does not: Fagan's inspection studies
@@ -430,7 +499,7 @@ one agent to check its own work.
 The first layer is the evaluator inside the mission, described above. It is a
 \emph{domain expert with authority over the outcome}, not a generalist
 scanning a diff. \texttt{gjm} judges whether a fix is actually tested;
-\texttt{jck}, the original author, judges whether a gameplay change still
+\texttt{jck}, the game-author persona, judges whether a gameplay change still
 matches the 1996 game. The evaluator works against the contract's success
 criteria, can force another round, and must pass before the mission closes.
 It reviews intent and correctness against a specification --- before the
@@ -449,13 +518,13 @@ authority; they are mechanical passes run until each returns nothing. Where
 the evaluator asks ``is this the right change, and is it proven?'', the
 checklist reviewers ask ``does this diff contain a known class of mistake?''
 
-\subsection{Remote reviewers on every pull request}
+\subsection{Remote review on GitHub}
 
-The third layer is external and runs on GitHub. All \MetricMergedPRs{}
-merged pull requests went through automated reviewers --- GitHub Copilot and
-Cursor's Bugbot --- under an explicit merge gate: a pull request may not
-merge until the reviewers have reported on the latest commit, continuous
-integration is green on that commit, and every review thread is resolved.
+The third layer runs on GitHub. The September instructions called for
+Copilot and Cursor's Bugbot, green continuous integration and resolved
+review threads. GitHub's record shows different combinations of reviewers
+over time. In November, PR~\#242 corrected the documentation: Cursor
+was not a required repository status check.
 These reviewers see the change with fresh context and no stake in it, which
 is exactly why they catch what the author and the in-project agents, both
 close to the work, miss. The ledger correction in this project's own
@@ -595,6 +664,8 @@ readability trade-off. Recording the false positives is part of the
 evidence.
 
 % =============================================================================
+\input{study/followup.tex}
+\clearpage
 \section{What was hard, and what recurred}
 % =============================================================================
 
@@ -606,8 +677,8 @@ honest retrospective matters as much as the wins.
         February ``100\% complete'' milestone and did not track the large
         body of work that landed after it; this very report is the
         correction. The lesson: a single machine-readable metrics source
-        (\filename{docs/metrics.json}) beats prose numbers that silently
-        rot.
+        (\filename{docs/metrics.json}) reduces drift, but cannot repair a
+        stale input. The reconstruction checks the input records as well.
   \item \textbf{The traceability tool's own bug.} The trailer-stamping
         hook was broken the first time ethos was enabled; relying on the
         audit mechanism in earnest is what surfaced it.
@@ -626,7 +697,8 @@ honest retrospective matters as much as the wins.
 \section{Reproducibility}
 % =============================================================================
 
-Every claim here resolves to a committed artifact:
+The project retains the original observations and a separate reconstruction.
+For the original evidence, consult:
 
 \begin{itemize}[nosep]
   \item Metrics: \filename{docs/metrics.json} (with the regenerating command per field).
@@ -635,23 +707,36 @@ Every claim here resolves to a committed artifact:
         \filename{.punt-labs/ethos/missions.jsonl}.
   \item Formal specifications: \filename{docs/bullet\_ammo.tex} and
         \filename{docs/specs/2026-07-04-screen-state-machine.tex}.
-  \item Decisions: \filename{docs/DESIGN.md} (\adref{001} through \adref{074}).
+  \item Decisions: \filename{docs/DESIGN.md} (\adref{001} through \adref{083}).
   \item Architecture: \filename{docs/ARCHITECTURE\_LEGACY.tex} and
         \filename{docs/ARCHITECTURE\_MODERN.tex}.
 \end{itemize}
 
+\paragraph{Reproducing the follow-up.}
+Start from a full checkout and run \code{make study-check} on Linux with
+the prerequisites in \filename{docs/study/README.md}. The command exports
+three immutable Git trees to temporary directories, configures each build,
+reads the CTest inventory and counts code with \code{cloc}. It compares the
+result with \filename{docs/study/measurements.json} and verifies the generated
+comparison table, review table and chart. No network access is needed for
+that comparison. \code{make study-github} separately checks the archived
+review extract against GitHub. Build the report from the stored evidence
+with \code{make docs-pdf}. Hosted results and historical experiments are
+cited observations, not measurements repeated by the PDF build.
+
 \vspace{1em}
 \noindent\textbf{Acknowledgement.} XBoing was created by Justin C.\ Kibell
 (1993--1996), hand-built over weekends on a SPARCstation~2. The 1996 sources
-are preserved verbatim in \filename{original/} under their original
+are retained for comparison in \filename{original/} under their original
 permissive license. Justin has since seen this port run, revived the game's
 homepage, and joined the project --- the game remains, first and last, his.
 
 % =============================================================================
+\clearpage
+\small
 \bibliography{references}
 % =============================================================================
 
-\newpage
 % =============================================================================
 \appendix
 \section{Links and Resources}
@@ -670,8 +755,11 @@ homepage, and joined the project --- the game remains, first and last, his.
 \begin{itemize}[nosep]
   \item Punt Labs (agentic software engineering, grounded in formal
         methods) --- \url{https://www.punt-labs.com}
-  \item Claude Code (Anthropic), the agent runtime used throughout ---
+  \item Claude Code (Anthropic), used in the original study ---
         \url{https://www.anthropic.com}
+  \item OpenCode, with versioned project commands --- \url{https://opencode.ai/}
+  \item GitHub merge and review extract --- \filename{docs/study/merges.tsv}.
+  \item Reconstruction methods and prerequisites --- \filename{docs/study/README.md}.
 \end{itemize}
 
 \subsection*{Project documents (in-repository)}
@@ -680,11 +768,64 @@ homepage, and joined the project --- the game remains, first and last, his.
   \item Legacy architecture --- \filename{docs/ARCHITECTURE\_LEGACY.tex}
   \item Architecture Decision Records --- \filename{docs/DESIGN.md}
   \item Original-game specification --- \filename{docs/SPECIFICATION.md}
-  \item Formal specifications --- \filename{docs/bullet\_ammo.tex},
+  \item Formal specifications --- \filename{docs/bullet\_ammo.tex} and\newline
         \filename{docs/specs/2026-07-04-screen-state-machine.tex}
   \item Mission ledger --- \filename{.punt-labs/ethos/missions.jsonl}
-  \item Project metrics (single source of truth) ---
-        \filename{docs/metrics.json}
+  \item Original study data --- \filename{docs/metrics.json}.
+  \item Longitudinal data --- \filename{docs/study/measurements.json}.
 \end{itemize}
+
+\clearpage
+\normalsize
+\section{Follow-up evidence index}
+The ranges cover all merged PRs in the interval. Each row links to an
+example. The full commit IDs and account indicators are in the review extract.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lrX@{}}
+\toprule
+PRs & Count & Work included \\
+\midrule
+\href{https://github.com/jmf-pobox/xboing-c/pull/233}{229--235} & 7 & September study, first Homebrew bottles, release repairs and tracker import. \\
+\href{https://github.com/jmf-pobox/xboing-c/pull/236}{236--237} & 2 & October reconciliation of completed work. \\
+\href{https://github.com/jmf-pobox/xboing-c/pull/244}{238--246} & 9 & November scanner fixes, runner changes, review policy and SDL discovery. \\
+\href{https://github.com/jmf-pobox/xboing-c/pull/251}{248--252} & 5 & December tooling, notifications, scanner separation and workflow permissions. \\
+\href{https://github.com/jmf-pobox/xboing-c/pull/254}{253--261} & 9 & File safety, fixture isolation, build provenance and reliability. \\
+\href{https://github.com/jmf-pobox/xboing-c/pull/266}{262--270} & 9 & Releases 1.0.13 through 2.5.2, APT, frame delays, tracker audit and platform floor. \\
+\href{https://github.com/jmf-pobox/xboing-c/pull/275}{271--275} & 5 & Rendering, Nix, OpenCode, scanner identity and game automation. \\
+\href{https://github.com/jmf-pobox/xboing-c/pull/276}{276--285} & 10 & Security, reliability, archive configuration and verification. \\
+\href{https://github.com/jmf-pobox/xboing-c/pull/286}{286--288} & 3 & Release 2.5.3, public installation checks and documentation. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{Checks a reader can repeat}
+\begin{description}[style=nextline,leftmargin=1em]
+\item[The tracker discrepancy.]
+Compare \code{git show 659c717:.beads/issues.jsonl} with the same path
+at \code{90e6059}. Inspect the reconciliation note in
+\href{https://github.com/jmf-pobox/xboing-c/commit/2c91b73}{commit 2c91b73}.
+The two exports have 296 rows each. The separate 263-row local database
+is described in the commit, not archived in either tree.
+\item[Frame comparisons.]
+Read the failure counts in \code{xboing-s5fo} and \code{xboing-fxhz}
+in the December export. On Linux, \code{nix run .\#visual} compares the
+current build with the committed crops. It does not regenerate them.
+Use \code{nix run .\#automation} to include save and desktop checks.
+\item[Scanner history.]
+Compare the \href{https://github.com/jmf-pobox/xboing-c/actions/runs/51102270619}{security remediation},
+\href{https://github.com/jmf-pobox/xboing-c/actions/runs/51155260386}{initial reliability recovery},
+\href{https://github.com/jmf-pobox/xboing-c/actions/runs/51217894612}{texture-path failure}
+and \href{https://github.com/jmf-pobox/xboing-c/actions/runs/51225378771}{recovery after PR~\#282}.
+The committed evidence is in issues \code{xboing-c-jn5}, \code{xboing-c-izw},
+\code{xboing-c-45w} and \code{xboing-c-iz7}.
+\item[Published artifacts.]
+The \href{https://github.com/jmf-pobox/xboing-c/actions/runs/51373508058}{release run}
+and \href{https://github.com/jmf-pobox/xboing-c/actions/runs/51376523121}{APT deployment}
+share a source revision. The \href{https://github.com/jmf-pobox/xboing-c/releases/tag/v2.5.3}{2.5.3 release}
+retains the Debian package, signed provenance and bottle metadata.
+The public APT candidate and Homebrew tap can advance; use tag-specific
+assets and the cited tap commit for historical comparisons.
+\end{description}
 
 \end{document}

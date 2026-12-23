@@ -1,0 +1,106 @@
+\clearpage
+\section{Three views of the same project}
+\label{sec:cohorts}
+
+The February milestone said that every epic was complete. The very next
+pull request began wiring the game together. Both statements make sense
+once we specify what was being counted. The boards tracked the work known
+at the time. The integration work exposed another set of questions.
+
+We chose three last-included pull requests so each observation has a
+recoverable source tree. Dates use the author date on the merge commit.
+The first boundary is a proxy for the dated milestone, which did not
+identify its exact commit. In particular, it is \emph{not} the end of
+26 February: PR~\#65 also landed that day.
+
+\input{study/comparison.tex}
+\begin{table}[htbp]
+\centering\small
+\caption{Cumulative counts from fixed Git trees. The last column compares
+September with December. A dash means there was no tracked mission ledger.}
+\label{tab:reconstructed}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+ & 26 Feb & 26 Sep & 23 Dec & Change \\
+Last PR & \#64 & \#228 & \#288 & \\
+Revision & \code{a5d5de0} & \code{659c717} & \code{5b39392} & \\
+\midrule
+\StudyRows
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\textbf{November 2025 to February 2026: components.}
+The February tree has 34 C files under \filename{src/} and 14,581 raw
+lines, exactly the milestone's source count. CTest lists 40 entries.
+The February note reports 265 commits and 940 tests. At PR~\#64 we can
+recover 162 reachable commits and 925 CMocka registration lines. Local
+branches, individual assertions and unreleased work cannot be reconstructed
+from that tree. We preserve the original figures in the milestone record.
+
+\textbf{Integration through September: behavior.}
+Between PRs \#65 and \#81 the project connected the modules into a game.
+The editor, save format and timing audits followed. Public header code
+fell by 323 lines while game C code grew by 8,925. An API line count
+alone would have suggested contraction during the largest expansion.
+
+\textbf{Late September to December: maintenance.}
+For every net line added to game C files, just over three were added to
+test C files. This is a ratio of changes in two stocks, not a measure of
+labor. It omits the Python runner, shell helpers, fixtures and workflows.
+
+\clearpage
+\subsection{Why the September figures changed}
+
+\paragraph{Merged work.}
+The original command looked for a parenthesized PR number in each commit
+subject. It found the squash message ending in \code{(\#228)} and missed
+the older form \code{Merge pull request \#89}. Joining the GitHub merge
+commit IDs to reachable Git history recovered 19 such merges: PRs
+\#1--9, \#11, \#20 and \#82--89. The error affected both endpoints
+equally. The original method happened to give the correct increase of 59.
+The highest PR number is a third quantity: two numbers through \#288
+have no merged record into \code{master} in the extract.
+
+\paragraph{Test scope.}
+The published count added one wrapper to 50 literal CMake declarations.
+One wrapper can register many tests. Configuring the historical checkout
+on Linux and asking CTest for its JSON inventory yielded 62 entries.
+One, \code{test\_attract\_screenshots}, was disabled. December retained
+all 62 names, enabled that test and added nine. A comparison of 51 with
+71 would have doubled the observed increase in enabled tests.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}r l X@{}}
+\toprule
+Gain & Mechanism & Evidence in the December inventory \\
+\midrule
+5 & Bounded parser inputs & Four parser harnesses and their common input helper \\
+2 & File boundaries & Private writes and command-line output \\
+2 & Game fixtures & Bonus fixture files and gameplay pixel comparisons \\
+1 & Reactivation & Attract screenshots with software rendering and sound disabled \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\paragraph{Issue history.}
+The September report cites a local \code{bd stats} reading of 240 closed
+out of 261. The export at \code{659c717} contains 269 closed out of 296
+unique IDs. The report merge, \code{90e6059}, retains those counts.
+Two days after the cutoff, PR~\#235 documented a machine with 263 local
+records against 296 in Git. Importing the 33 missing records restored
+that machine's history. This establishes a mechanism for divergence.
+It does not identify which 35 records were absent from the earlier tally.
+
+We therefore matched IDs between the committed exports. All 269 closed
+issues were closed at both endpoints. Of 27 open in September, 11 closed,
+15 stayed open and one was deferred. Of 31 additional records, 26 were
+closed by December, four were open and one deferred. The increase in
+closed records is $11+26=37$. Only 11 represent retirement of the
+September backlog. Endpoint matching cannot reveal every temporary
+reopening: PR~\#268 supplies a concrete example in the shake investigation.
+
+\paragraph{What a day measures.}
+The 59 later merge commits have 14 distinct author dates. Nineteen share
+19 December. Dividing PRs by those dates would treat a batch of merges
+as a timed work session. No such interpretation is used here.
