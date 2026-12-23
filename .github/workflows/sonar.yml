@@ -54,11 +54,11 @@ jobs:
           nix run .#changed-coverage -- "$BASE"
           cat build/nix/sonar/changed.md >> "$GITHUB_STEP_SUMMARY"
       - name: Read archived compiler flags without generating files in original
-        run: python3 scripts/sonar_archive.py > build/nix/sonar/archive.json
+        run: make sonar-archive
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archive-commands
-          path: build/nix/sonar/archive.json
+          path: build/sonar/archive.json
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
