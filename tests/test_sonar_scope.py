@@ -2,10 +2,32 @@
 
 from configparser import ConfigParser
 from pathlib import Path
+import subprocess
+import runpy
 import unittest
 
 
 class SonarScope(unittest.TestCase):
+    def test_archive_commands(self):
+        root = Path(__file__).resolve().parents[1]
+        archive = root / "original"
+        commands = runpy.run_path(str(root / "scripts/sonar_archive.py"))[
+            "archive_commands"
+        ]()
+        tracked = subprocess.check_output(
+            ["git", "ls-files", "*.c"], cwd=archive, text=True
+        ).splitlines()
+        self.assertIn("audio/LINUXaudio.c", tracked)
+        self.assertIn("test_blocks.c", tracked)
+        self.assertCountEqual([entry["file"] for entry in commands], tracked)
+        for entry in commands:
+            self.assertEqual(entry["directory"], str(archive))
+            args = entry["arguments"]
+            self.assertEqual(args[0], "/usr/bin/gcc")
+            self.assertIn('-DLEVEL_INSTALL_DIR="../levels"', args)
+            self.assertIn("-I./include", args)
+            self.assertEqual(args[-2:], ["-c", entry["file"]])
+
     def test_docker_build_inputs(self):
         apt = Path(__file__).resolve().parents[1] / "packaging" / "apt"
         build = apt / "apt.dockerfile"
@@ -38,6 +60,10 @@ class SonarScope(unittest.TestCase):
                 }
                 if exclusions:
                     expected["sonar.exclusions"] = exclusions
+                if name == "original":
+                    expected["sonar.cfamily.compile-commands"] = (
+                        "build/sonar/archive.json"
+                    )
                 if name == "maintained":
                     expected.update(
                         {
