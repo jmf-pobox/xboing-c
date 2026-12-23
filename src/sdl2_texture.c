@@ -8,6 +8,7 @@
 #include "sdl2_texture.h"
 #include "checked_fs.h"
 #include "checked_input.h"
+#include "texture_key.h"
 
 #include <dirent.h>
 #include <stdbool.h>
@@ -220,12 +221,14 @@ static bool has_png_extension(const char *name)
  * and .png suffix.  Writes into key_buf (which must be at least
  * SDL2T_MAX_KEY_LEN + 1 bytes).  Returns false if the key would be too long.
  */
-static bool derive_key(const char *path, size_t base_dir_len, char *key_buf)
+bool texture_key_from_path(const char *path, size_t capacity, size_t base_dir_len, char *key_buf)
 {
     /* checked_child_path inserts a slash after the root, even when the
      * configured directory already ends in one. Check before indexing. */
-    size_t path_len = strlen(path);
-    if (base_dir_len >= path_len || path[base_dir_len] != '/')
+    if (base_dir_len >= capacity)
+        return false;
+    size_t path_len = strnlen(path, capacity);
+    if (path_len == capacity || base_dir_len >= path_len || path[base_dir_len] != '/')
     {
         return false;
     }
@@ -305,7 +308,7 @@ static int scan_directory(sdl2_texture_t *ctx, const char *dir_path, size_t base
         if (has_png_extension(entry->d_name))
         {
             char key_buf[SDL2T_MAX_KEY_LEN + 1];
-            if (!derive_key(full_path, base_dir_len, key_buf))
+            if (!texture_key_from_path(full_path, sizeof(full_path), base_dir_len, key_buf))
             {
                 failures++;
                 continue;

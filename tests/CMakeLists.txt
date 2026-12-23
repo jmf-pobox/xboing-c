@@ -173,6 +173,7 @@ endif()
 # Uses SDL_VIDEODRIVER=dummy and real PNGs from assets/images/.
 if(SDL2_FOUND AND SDL2_image_FOUND)
     add_executable(test_sdl2_texture test_sdl2_texture.c)
+    target_include_directories(test_sdl2_texture PRIVATE ${CMAKE_SOURCE_DIR}/src)
     target_compile_options(test_sdl2_texture PRIVATE ${XBOING_STRICT_WARNINGS} -Werror ${CMOCKA_WARNING_FIXUPS})
     target_link_libraries(test_sdl2_texture PRIVATE
         sdl2_texture sdl2_renderer ${CMOCKA_LIBRARIES})

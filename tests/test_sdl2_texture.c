@@ -19,6 +19,7 @@
 
 #include "sdl2_renderer.h"
 #include "sdl2_texture.h"
+#include "texture_key.h"
 
 /* =========================================================================
  * Helpers
@@ -318,6 +319,25 @@ static void test_bulk_load_subdir(void **state)
     sdl2_renderer_destroy(rctx);
 }
 
+static void test_texture_key_bounds(void **state)
+{
+    (void)state;
+    char key[SDL2T_MAX_KEY_LEN + 1];
+    const char path[] = "img/a.png";
+    assert_false(texture_key_from_path(path, sizeof(path), sizeof(path), key));
+    assert_false(texture_key_from_path(path, sizeof(path), sizeof(path) - 1, key));
+    assert_false(texture_key_from_path(path, sizeof(path) - 1, 3, key));
+    assert_false(texture_key_from_path(path, sizeof(path), 1, key));
+    assert_false(texture_key_from_path("img/a", sizeof("img/a"), 3, key));
+    char longest[sizeof("img/.png") + SDL2T_MAX_KEY_LEN + 1];
+    memset(longest, 'a', sizeof(longest));
+    memcpy(longest, "img/", 4);
+    memcpy(longest + sizeof(longest) - sizeof(".png"), ".png", sizeof(".png"));
+    assert_false(texture_key_from_path(longest, sizeof(longest), 3, key));
+    assert_true(texture_key_from_path(path, sizeof(path), 3, key));
+    assert_string_equal(key, "a");
+}
+
 /* TC-14: Keys for nested subdirectories include the relative path. */
 static void test_bulk_load_nested_keys(void **state)
 {
@@ -493,6 +513,7 @@ int main(void)
         /* Group 4: Bulk loading */
         cmocka_unit_test(test_bulk_load_subdir),
         cmocka_unit_test(test_bulk_load_nested_keys),
+        cmocka_unit_test(test_texture_key_bounds),
         cmocka_unit_test(test_bulk_load_root_flat_keys),
         /* Group 5: Integration */
         cmocka_unit_test(test_full_load_count),
