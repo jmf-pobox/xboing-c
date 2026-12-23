@@ -1,6 +1,22 @@
 # Reproducing the XBoing modernization study
 
-The [PDF](../MODERNIZATION_CASE_STUDY.pdf) compares three committed trees.
+The [field guide](../MODERNIZATION_CASE_STUDY.pdf) walks through the
+engineering work. The [measurement supplement](methods.tex) compares three
+committed trees and documents the tracker and review counts. It uses the
+same LaTeX packages and generated tables. Build it separately from the
+repository root:
+
+```bash
+make docs-gen
+mkdir -p build/study
+(
+  cd docs
+  pdflatex -halt-on-error -output-directory=../build/study study/methods.tex
+  pdflatex -halt-on-error -output-directory=../build/study study/methods.tex
+)
+```
+
+Open `build/study/methods.pdf` for the historical measurements.
 The original [September measurements](../metrics.json) remain available
 for comparison. Their version field tracks the game release independently.
 

@@ -1,0 +1,44 @@
+\label{sec:exercise}
+\subsection*{Repeat the first exercise on Linux}
+Start in a full checkout of \url{https://github.com/jmf-pobox/xboing-c}.
+Install the native development dependencies listed in
+\filename{docs/BUILDING.md}, plus the X11 and Xpm development headers
+(\code{libx11-dev} and \code{libxpm-dev} on Ubuntu). Run this in Bash.
+It builds four test programs from the February tree in a temporary
+directory. The changed scoring rule exists only there.
+
+\begin{lstlisting}[language={},numbers=none,basicstyle=\ttfamily\footnotesize,upquote=true]
+(
+  set -eo pipefail
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  git archive a5d5de0 | tar -xf - -C "$work"
+  cd "$work"
+  unset DISPLAY WAYLAND_DISPLAY
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+  cmake --build build --target test_score test_level_parse test_ball_math test_blocks
+  ctest --test-dir build -R '^test_(score|level_parse|ball_math|blocks)$' -V
+  sed 's/else if (x4_active)/if (x4_active)/' src/score_logic.c > changed.c
+  cc -Iinclude tests/test_score.c changed.c -lcmocka -o changed-test
+  if ./changed-test > result 2>&1; then echo 'Unexpected pass'; exit 1; fi
+  grep -E 'FAILED.*test_multiplier_both_x2_wins' result
+  ./build/tests/test_score
+)
+\end{lstlisting}
+
+Look for the single failure \code{test\_multiplier\_both\_x2\_wins} in the
+altered copy, then 16 passes in the unaltered score suite. The shipped
+game has no dependency on this historical build. For a current checkout,
+\code{nix run .\#test} runs the modern suite.
+
+\subsection*{Source and scope}
+Justin C.\ Kibell wrote XBoing II in Xlib. The project used the X11
+game as its behavior reference and released the SDL2 version on Linux
+and macOS. Source citations refer to the tree at \code{5b39392} unless
+another commit is given. ADR numbers refer to architecture decisions in
+\filename{docs/DESIGN.md}. The movement example adapts the July 15, 2026
+assignment \code{m-2026-07-15-003} and \adref{070}.
+The \href{https://github.com/jmf-pobox/xboing-c/tree/master/docs/study}{supporting data}
+contains the three historical builds' measurements and review analysis.
+The original case study was written by Claude (Anthropic) and reviewed
+by Jim Freeman. This edition focuses on the engineering practice.

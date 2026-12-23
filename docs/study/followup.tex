@@ -1,117 +1,5 @@
-\section{What happened after the port was complete?}
-\label{sec:follow-review}
-
-The unit of observation for the follow-up is a merged pull request.
-The boundary starts with the report itself, PR~\#229, and ends with
-the documentation audit, PR~\#288. We kept changes to the tracker,
-documentation and build environment in the sample. Removing them would
-have removed much of the work required to keep the game available.
-
-\begin{figure}[htbp]
-\centering
-\begin{tikzpicture}[x=0.21cm,y=0.64cm,font=\small]
-  \foreach \row/\amount/\name in \StudyPaths {
-    \node[anchor=east] at (-1,-\row) {\name};
-    \fill[blue!65!black] (0,-\row+0.21) rectangle (\amount,-\row-0.21);
-    \node[anchor=west] at (\amount,-\row) {\amount};
-  }
-\end{tikzpicture}
-\caption{How many of the \StudyFollowup{} merges changed each selected directory? Counts
-overlap. A change to a test and its implementation contributes to both.
-Root files such as the Makefile fall outside these eight directories.}
-\label{fig:paths}
-\end{figure}
-
-Only \StudyGameChanges{} changes touched \filename{src/}. One of the others,
-PR~\#233, decided whether a player received a binary or a failed download.
-Another, PR~\#268, reopened a visual defect without changing the renderer.
-Counting production code would miss both. Conversely, \StudyTrackerChanges{} changes to
-\filename{.beads/} do not represent as many separate investigations. A release
-PR can include an export alongside its implementation.
-
-\subsection{A change in the record of work}
-
-The September ledger contained \StudyFirstLedger{} missions. December contained \StudyLastLedger{}.
-The two additions describe different outcomes:
-
-\begin{description}[leftmargin=1em,style=nextline]
-\item[Homebrew bottles, \missionid{m-2026-09-27-001}.]
-The contract assigns implementation to \code{sjl} and evaluation to
-\code{jdc}. Its acceptance criteria name three runners, a stable source
-formula and a release URL. It closed. The first tagged build still exposed
-two problems: how the job recognized a successful install and how a
-customer fetched the bottle. The contract is evidence of an intended test;
-the distribution record tells us which parts actually worked.
-\item[Scanner separation, \missionid{m-2026-12-19-005}.]
-The ledger marks this mission abandoned. The linked issue
-\code{xboing-c-8ex} records verification of both project bindings.
-PR~\#251 delivered the split. Counting abandoned missions as failed
-features would classify this change incorrectly.
-\end{description}
-
 \clearpage
-\subsection{How much of the method can we still observe?}
-
-We counted each named GitHub account at most once per PR, using reviews
-submitted by the merge time. This test is deliberately weak. A review can
-be a comment, an approval or a request for changes. The record does not
-by itself show that a reviewer inspected the final revision.
-
-\begin{table}[htbp]
-\centering\small
-\caption{PRs with a review from each named account. A PR can have several.
-The last column counts PRs without a review from any of these three accounts.}
-\label{tab:reviews}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
-\toprule
-PR interval & Merged & Copilot & Cursor & Qodo & None of these \\
-\midrule
-\StudyReviewRows
-\bottomrule
-\end{tabular*}
-\end{table}
-
-Of the last \StudyFollowup{}, \StudyCopilotOnly{} had only Copilot among these accounts,
-\StudyWithQodo{} had Copilot and Qodo, \StudyWithCursor{} had Copilot and Cursor,
-and \StudyAllThree{} had all three. This
-reconciles the overlapping columns. A Qodo summary posted as an issue
-comment, a local review and a review submitted through GitHub are distinct
-events. Only the third enters this table. Missing review records cannot
-tell us whether a person read the patch elsewhere.
-
-\paragraph{Attribution.}
-Of the \StudyFollowup{} commit messages, \StudyClaude{} contain a line beginning
-\code{Co-authored-by: Claude}, ignoring case. None have a line beginning
-\code{Mission:} or \code{Delegation:}. The two new ledger entries,
-\StudyClaude{} co-author markers and \StudyFollowup{} reviewed changes measure different events.
-A squash merge can combine several authors, tasks and rounds of review.
-We cannot use subtraction to assign the remaining changes to people.
-
-\paragraph{What the tooling retained.}
-PR~\#243 tracked three local review checklists. PRs \#246 and \#248--250
-covered ethos maintenance, Quarry project search, reviewer configuration
-and Biff notifications. PR~\#273 put OpenCode commands in the repository;
-PR~\#275 added six more. At the cutoff, eight commands under \code{/nix/}
-and seven under \code{/xboing/} described how to run or diagnose the
-build and game. A contributor could repeat a recorded scenario without
-reconstructing the originating conversation.
-
-The tracked ethos session directories include selected July, August,
-September and November material. The report PR itself committed previously
-untracked July records. A commit date is therefore a poor proxy for the
-time of a conversation. We found no complete, comparable series of session
-transcripts, token bills, elapsed human effort or intervention times in the
-study artifacts. This study cannot price the port or estimate an agent's
-productivity advantage over a human team.
-
-\paragraph{Practical consequence.}
-For a future experiment, give each work item an identifier carried through
-the contract, PR, test run and released artifact. Record the revision a
-review assessed. Without that join, the strongest retrospective question
-is whether the delivered behavior can still be demonstrated.
-
-\clearpage
-\section{Seeing the failure: motion, pixels and replay}
+\section{Compare the result the user actually sees}
 
 \subsection{A correct offset and a stationary screen}
 
@@ -121,27 +9,27 @@ and playfield in one window. Moving that whole window would shake the
 score as well. Testing the computed offset alone missed the most important
 question: which pixels moved?
 
-The tracker audit in PR~\#268 found ten nonzero offsets with identical
-output. PR~\#271 applied the offset to the playfield background, clip,
-border and objects. A test now compares frames with a known displacement
-and checks that the status display stays fixed. A fresh board clears the
+Capture one frame at rest. Apply a known offset to the playfield background,
+clip, border and objects. Compare the overlapping region after adjusting
+for that displacement, then compare the score panel without adjusting it.
+A fresh board clears the
 transient offset; a pause preserves it. Turning the effect off is another
 test case, because an unconditional translation could pass the first check.
 
 \begin{table}[htbp]
-\centering\small
-\caption{Selected failures before PR~\#271. Counts are differing pixels in
-specific crops. Zero applies to the sampled crops after repair.}
-\begin{tabularx}{\linewidth}{@{}Xrrl@{}}
-\toprule
-Observation & Before & After & Reference in \filename{original/} \\
-\midrule
-Red Killer ball & 316 & 0 & \filename{ball.c:390--422} \\
-Normal roll at tick 15 & 83 & 0 & \filename{ball.c:390--422} \\
-First explosion grid & 7,387 & 0 & \filename{blocks.c:863--968} \\
-Bullet at top edge & 36 & 0 & \filename{gun.c:173--215} \\
-\bottomrule
-\end{tabularx}
+	\centering\small
+	\caption{Selected failures before PR~\#271. Counts are differing pixels in
+		specific crops. Zero applies to the sampled crops after repair.}
+	\begin{tabularx}{\linewidth}{@{}Xrrl@{}}
+		\toprule
+		Observation            & Before & After & Reference in \filename{original/} \\
+		\midrule
+		Red Killer ball        & 316    & 0     & \filename{ball.c:390--422}        \\
+		Normal roll at tick 15 & 83     & 0     & \filename{ball.c:390--422}        \\
+		First explosion grid   & 7,387  & 0     & \filename{blocks.c:863--968}      \\
+		Bullet at top edge     & 36     & 0     & \filename{gun.c:173--215}         \\
+		\bottomrule
+	\end{tabularx}
 \end{table}
 
 The original driver reads the mapped play window with \code{XGetImage}
@@ -165,31 +53,31 @@ The shake tests use comparisons between SDL frames, separate from those
 33 original references.
 
 \clearpage
-\subsection{Following a moving ball across a process boundary}
+\section{Carry a difficult case through a restart}
 
 One test can save the current score and immediately read it back. That
 test may pass even if a new game process throws away the saved velocity
-and places the ball on the paddle. The December runner uses two observers:
+and places the ball on the paddle. XBoing uses two observers:
 the C harness can see exact simulation state; a second process sees what
 an installed player can see. The handoff between them is the save file.
 
 \begin{figure}[htbp]
-\centering
-\begin{tikzpicture}[box/.style={draw=blue!55!black,rounded corners,align=center,
-  text width=3.85cm,minimum height=1.3cm,font=\small,fill=blue!4},
-  arrow/.style={-{Stealth},thick,blue!55!black}]
-\node[box] (a) at (0,0) {C replay harness\\Seed, movement, ticks};
-\node[box] (b) at (5,0) {Disposable profile\\Version 2 save files};
-\node[box] (c) at (10,0) {Desktop game\\\code{xboing -load}};
-\draw[arrow] (a) -- (b); \draw[arrow] (b) -- (c);
-\node[box] (d) at (0,-2.2) {Compare checkpoints\\Position, score, pause};
-\node[box] (e) at (10,-2.2) {Compare live crops\\Pause, resume, quit};
-\node[box] (f) at (5,-2.2) {Run directory\\Scenario, logs, images};
-\draw[arrow] (a) -- (d); \draw[arrow] (c) -- (e);
-\draw[arrow] (d) -- (f); \draw[arrow] (e) -- (f);
-\end{tikzpicture}
-\caption{What survives a restart? Simulation checks and desktop observations
-share a private profile during a run. A replay gets a fresh directory.}
+	\centering
+	\begin{tikzpicture}[box/.style={draw=blue!55!black,rounded corners,align=center,
+				text width=3.85cm,minimum height=1.3cm,font=\small,fill=blue!4},
+		arrow/.style={-{Stealth},thick,blue!55!black}]
+		\node[box] (a) at (0,0) {C replay harness\\Seed, movement, ticks};
+		\node[box] (b) at (5,0) {Disposable profile\\Version 2 save files};
+		\node[box] (c) at (10,0) {Desktop game\\\code{xboing -load}};
+		\draw[arrow] (a) -- (b); \draw[arrow] (b) -- (c);
+		\node[box] (d) at (0,-2.2) {Compare checkpoints\\Position, score, pause};
+		\node[box] (e) at (10,-2.2) {Compare live crops\\Pause, resume, quit};
+		\node[box] (f) at (5,-2.2) {Run directory\\Scenario, logs, images};
+		\draw[arrow] (a) -- (d); \draw[arrow] (c) -- (e);
+		\draw[arrow] (d) -- (f); \draw[arrow] (e) -- (f);
+	\end{tikzpicture}
+	\caption{What survives a restart? Simulation checks and desktop observations
+		share a private profile during a run. A replay gets a fresh directory.}
 \end{figure}
 
 \filename{scripts/game\_session.py} manages a private Xvfb server,
@@ -215,17 +103,17 @@ The first test tolerates small differences in desktop rendering; the
 second can expose an error as small as a 36-pixel impact. Replaying
 input does not reproduce the window server's schedule.
 
-\paragraph{A remaining source of uncertainty.}
-The paddle capture once failed during SDL initialization with X11
-unavailable. A retry passed. Separately, a keyboard sanitizer test exceeded
-its 30-second limit under load. Both remained open at the cutoff. A
-successful retry establishes that the failure is intermittent, without
-identifying its cause (issues \code{xboing-c-tz6} and \code{xboing-c-3xp}).
+\lesson{Save the moment just before the failure.}
+To check a collision on level 25, put the ball just before contact and
+save the partly damaged block with it. Keep the input file and expected
+next event together. Shorten the replay until it still reproduces the
+failure. Keep a separate test for reaching that state through normal play:
+an artificial fixture can describe a state that no user could reach.
 
 \clearpage
-\section{Performance under contention}
+\section{Measure performance where the delay occurs}
 
-\subsection{Why a stationary label costs a frame}
+\subsection{Count how often an unchanged label is drawn}
 
 In the original game, shadow and foreground are separate draws
 (\filename{original/misc.c:122--185}). At level one the SDL implementation
@@ -249,18 +137,18 @@ All three changes landed together. The trial cannot apportion the gain
 among them.
 
 \begin{table}[htbp]
-\centering\small
-\caption{Two paired release-build trials, PR~\#266 and \adref{077}.
-The 95th percentile describes the slow end of the frame interval distribution.}
-\begin{tabularx}{\linewidth}{@{}Xrr@{}}
-\toprule
-Measurement & Before & After \\
-\midrule
-Software rendering, 95th percentile & 37 ms & 22 ms \\
-Mesa OpenGL, 95th percentile & 32--34 ms & 27 ms \\
-Text uploads per frame after warmup & 20 & $<0.1$ \\
-\bottomrule
-\end{tabularx}
+	\centering\small
+	\caption{Two paired release-build trials, PR~\#266 and \adref{077}.
+		The 95th percentile describes the slow end of the frame interval distribution.}
+	\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+		\toprule
+		Measurement                         & Before    & After  \\
+		\midrule
+		Software rendering, 95th percentile & 37 ms     & 22 ms  \\
+		Mesa OpenGL, 95th percentile        & 32--34 ms & 27 ms  \\
+		Text uploads per frame after warmup & 20        & $<0.1$ \\
+		\bottomrule
+	\end{tabularx}
 \end{table}
 
 \subsection{What the trial establishes}
@@ -273,14 +161,18 @@ frame fell by about 38\%. The project compared eight fixed-seed frames
 on each renderer and found no byte differences across those 16 pairs.
 
 The trial kept the simulation timestep, frame limit and input handling
-fixed. It did not measure the interval from pressing a key to seeing a
-physical display change. Two pairs cannot support an estimate of variation
-across hardware. The numbers here come from the recorded experiment;
-this reconstruction did not repeat the timing trial. The separate
-question of finer timer resolution remained open (\code{xboing-p77}).
+fixed. Two pairs cannot estimate variation across hardware. Frame
+intervals alone cannot measure the delay from a key press to a physical
+display change.
+
+\lesson{Give the optimizer a budget and a constraint.}
+Have an agent count an expensive operation before proposing a cache.
+Specify the workload, the slow percentile that matters and a memory
+ceiling. Keep a fixed input for comparing output. If a change is faster
+because it skipped work that a user can see, reject it.
 
 \clearpage
-\section{When better analysis made the dashboard worse}
+\section{Use a scanner to choose the next experiment}
 
 \subsection{First define the program being measured}
 
@@ -299,37 +191,40 @@ through GitHub OpenID Connect. The two jobs wait for their respective
 gates. This separation also matters when a pull request changes the
 build scripts themselves.
 
-\begin{table}[htbp]
-\centering\small
-\caption{Selected maintained-project observations. Counts refer to the
-whole branch unless the entry explicitly says new code.}
-\begin{tabularx}{\linewidth}{@{}lX@{}}
-\toprule
-Evidence & What the observation established \\
-\midrule
-PR~\#274, run \href{https://github.com/jmf-pobox/xboing-c/actions/runs/50842503942}{50842503942} &
-The PR passed. The subsequent branch gate failed: the new-code security rating was E. The investigation recorded 71 open security findings, nine on new code. \\
-\code{3b434e4}, PR~\#276 & Three security findings remained overall, zero on new code. Security was B overall and A on new code. Both gates passed. \\
-\code{ec2bb59}, PR~\#278 & The maintained bug count fell from three to zero. Reliability reached A. Security remained B. \\
-\href{https://github.com/jmf-pobox/xboing-c/actions/runs/51210015828}{\code{330258d}}, PR~\#280 & The last three security reports cleared. A branch-only reliability report stopped the gate again. \\
-\href{https://github.com/jmf-pobox/xboing-c/actions/runs/51225378771}{\code{a426584}}, PR~\#282 & After two more fixes, the branch had zero open issues and three A ratings. \\
-\href{https://github.com/jmf-pobox/xboing-c/actions/runs/51380150009}{\code{36691ab}}, PR~\#287 & Post-release coverage was 88.0\% overall and 84.8\% on new code. Both gates passed again. \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\subsection*{Ask the agent for a failing input}
+For each report, have the agent name the source of the data, the first
+validation step and the operation that could hurt a user. Then ask for
+a harmless fixture that distinguishes a real failure from a theoretical
+path. Run it under the account that would actually use the program.
 
-\paragraph{Why both observations matter.}
-PRs compare with their target. The two main branches retained their
-separate 19 December \code{previous\_version} periods, with the project
-version unset. A tag did not reset either period. A passing PR was
-therefore insufficient evidence for the overall grade. More precise
-analysis can also reveal a problem along a path that has existed for
-months. The sequence above measures what the analyzer reported. It
-cannot date the introduction of every defect or demonstrate that all
-71 findings were independently exploitable.
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}XXX@{}}
+		\toprule
+		Concern             & Negative test                                                                                   & Behavior to preserve                                                    \\
+		\midrule
+		Unsafe editor write & Put a link at the destination pointing to a disposable sentinel. Verify the sentinel survives.  & A player whose home directory is a link can still read personal scores. \\
+		Invalid path        & Supply a parent traversal after a valid prefix. Inspect the destination buffer after rejection. & Names with spaces and complete UTF-8 characters still work.             \\
+		Untrusted title     & Include a line break or a character crossing the byte limit.                                    & Normal names keep their letters and both separators.                    \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+\lesson{Check the result again after merging.}
+The first improved analysis passed on the pull request, then failed on
+the main branch. Pull requests compare with their target; the branch
+had a different review period. The investigation recorded 71 security
+findings. After the file and text changes, three remained overall and
+none on new code. Further checks of the merged program exposed two
+path-handling problems in succession. The final scan returned zero open
+issues with the thresholds and review period intact.
+
+Scanner reports identify paths to investigate. They cannot tell you
+whether a player can recover a damaged save. Keep the failing examples
+and their legitimate counterparts in the test suite even after the
+dashboard turns green.
 
 \clearpage
-\subsection{Three different contracts for copying data}
+\section{Protect the user's data during the transition}
 
 The same string can be harmless on a screen and dangerous as a file
 name. A useful test starts with what the player stands to lose. Consider
@@ -337,35 +232,35 @@ a player who has edited a level, earned a score and then installs an
 upgrade. Each operation imposes a different requirement on the writer.
 
 \begin{description}[leftmargin=1em,style=nextline]
-\item[Display text: preserve readable characters.]
-The original formats a level name between two separators
-(\filename{original/file.c:149}, \filename{original/preview.c:133}).
-The editor uses a different prefix (\filename{original/editor.c:968}).
-The remaining three scanner reports concerned formatted strings at these
-display boundaries. A long title ending in a multibyte character exposed
-a separate visible defect: byte truncation could drop the closing label
-and split the character. The formatter reserves four separator bytes
-and a terminator in an 80-byte buffer. It copies at most 75 complete
-UTF-8 bytes and strips controls. The stored title keeps its original
-capacity. This is defense at a display boundary, not evidence that the
-game was writing an attacker-controlled terminal log.
+	\item[Display text: preserve readable characters.]
+	      The original formats a level name between two separators
+	      (\filename{original/file.c:149}, \filename{original/preview.c:133}).
+	      The editor uses a different prefix (\filename{original/editor.c:968}).
+	      The remaining three scanner reports concerned formatted strings at these
+	      display boundaries. A long title ending in a multibyte character exposed
+	      a separate visible defect: byte truncation could drop the closing label
+	      and split the character. The formatter reserves four separator bytes
+	      and a terminator in an 80-byte buffer. It copies at most 75 complete
+	      UTF-8 bytes and strips controls. The stored title keeps its original
+	      capacity. This is defense at a display boundary, not evidence that the
+	      game was writing an attacker-controlled terminal log.
 
-\item[Paths: preserve the entire name or reject it.]
-Stripping characters could select a different file. One test rejected a
-parent traversal but left \code{ok/} in the destination. PR~\#281 validates
-the entire input before copying. It checks the remaining byte count before
-reading a continuation byte. PR~\#282 separately checks that the texture
-root ends at a separator inside the supplied buffer. This prevents a
-relative key from beginning in the middle of a directory name.
+	\item[Paths: preserve the entire name or reject it.]
+	      Stripping characters could select a different file. One test rejected a
+	      parent traversal but left \code{ok/} in the destination. PR~\#281 validates
+	      the entire input before copying. It checks the remaining byte count before
+	      reading a continuation byte. PR~\#282 separately checks that the texture
+	      root ends at a separator inside the supplied buffer. This prevents a
+	      relative key from beginning in the middle of a directory name.
 
-\item[Files: preserve the right identity.]
-The original opened destinations directly (\filename{original/file.c:274}
-and \filename{original/highscore.c:946}). A test showed that a symbolic
-link could redirect a level save to a sentinel file. For personal data
-the port creates a unique private file beside its destination, closes it
-and renames it using the same open directory. New private directories use
-mode 0700; new private files use 0600. This protects each file separately.
-It cannot make a pair of save files one atomic transaction.
+	\item[Files: preserve the right identity.]
+	      The original opened destinations directly (\filename{original/file.c:274}
+	      and \filename{original/highscore.c:946}). A test showed that a symbolic
+	      link could redirect a level save to a sentinel file. For personal data
+	      the port creates a unique private file beside its destination, closes it
+	      and renames it using the same open directory. New private directories use
+	      mode 0700; new private files use 0600. This protects each file separately.
+	      It cannot make a pair of save files one atomic transaction.
 \end{description}
 
 The Debian leaderboard must keep its owner, group and inode across
@@ -382,10 +277,10 @@ PR~\#278 bounded a 256-entry sound history and tested the 257th append.
 It corrected ownership of offscreen render buffers and removed an
 unreachable editor return. The dialogue capture had leaked 1,656,000
 bytes. A tool used to prove visual correctness had its own reliability
-defect (issue \code{xboing-c-izw}).
+defect. Run the same memory checks on the harness and on the program.
 
 \clearpage
-\section{The release as an experiment}
+\section{Test the package on the oldest supported system}
 
 \subsection{Reproducing development and reproducing an installation}
 
@@ -407,18 +302,18 @@ dependency through its window tests. Three tests could run under Xvfb
 instead. PR~\#269 kept the runtime requirement at SDL 2.0.18.
 
 \begin{table}[htbp]
-\centering\small
-\caption{Delivery tests for 2.5.3. The unit of replication changes by channel.}
-\begin{tabularx}{\linewidth}{@{}lXX@{}}
-\toprule
-Channel & What varied & What had to agree \\
-\midrule
-Debian package & Ubuntu 22.04, 24.04, 26.04 and Debian 13 on amd64 & One package built on the oldest Ubuntu target installed and launched on all four. \\
-Signed APT & Network download and local installation & Candidate version, signature, package bytes and a headless launch on 22.04. \\
-Homebrew & Three Apple Silicon systems and two Linux architectures & Each bottle matched its own digest, reported the expected architecture and ran without a source rebuild. \\
-Public tap & A clean Linux x86-64 client after the formula update & Homebrew's receipt confirmed a bottle installation. The game reported 2.5.3 and remained running until timeout. \\
-\bottomrule
-\end{tabularx}
+	\centering\small
+	\caption{What the 2.5.3 release had to demonstrate on each channel.}
+	\begin{tabularx}{\linewidth}{@{}lXX@{}}
+		\toprule
+		Channel        & What varied                                             & What had to agree                                                                                               \\
+		\midrule
+		Debian package & Ubuntu 22.04, 24.04, 26.04 and Debian 13 on amd64       & One package built on the oldest Ubuntu target installed and launched on all four.                               \\
+		Signed APT     & Network download and local installation                 & Candidate version, signature, package bytes and a headless launch on 22.04.                                     \\
+		Homebrew       & Three Apple Silicon systems and two Linux architectures & Each bottle matched its own digest, reported the expected architecture and ran without a source rebuild.        \\
+		Public tap     & A clean Linux x86-64 client after the formula update    & Homebrew's receipt confirmed a bottle installation. The game reported 2.5.3 and remained running until timeout. \\
+		\bottomrule
+	\end{tabularx}
 \end{table}
 
 \subsection{Why a version number was a compatibility fix}
@@ -432,7 +327,7 @@ Debian changelog and tag together. An upgrade from 2.5.2 to 2.5.3 on
 Ubuntu 24.04 also preserved the score file's contents and permissions.
 
 \clearpage
-\subsection{Three failures that a successful build could hide}
+\section{Install through the same channel as the user}
 
 \paragraph{The installation worked but the test failed.}
 During the 1.0.12 release, Homebrew printed color escapes ahead of its
@@ -479,55 +374,5 @@ Together with the Debian package and attestation those account for the
 provenance job attaches the attestation. A failure in that interval can
 leave an unverified public download. Signed APT publication depends on
 verification and the tap still needs a separate update. A successful
-2.5.3 run does not make these steps atomic (issue \code{xboing-gqhx}).
-
-\clearpage
-\section{What the follow-up changes about the method}
-
-The February milestone asked whether the components existed. September
-asked which details of the original game the implementation preserved.
-December added a practical question: would a player keep the same scores,
-see the same behavior and receive the tested binary after an upgrade?
-The evidence accumulated at different points in that sequence.
-
-\begin{table}[htbp]
-\centering\small
-\caption{A test can be accurate about its own subject and still miss the failure.}
-\begin{tabularx}{\linewidth}{@{}XXX@{}}
-\toprule
-Passing observation & Failure still possible & Additional observation \\
-\midrule
-Shake state changes & Playfield never moves & Compare shifted pixels and fixed status display. \\
-Save parses & New process resets the ball & Restore a moving ball; exercise the ordinary launch path. \\
-Path appears in setup & Playback reads a different directory & Trace the WAV file actually opened. \\
-PR gate passes & Branch analysis reports defects & Query both project results at the merge revision. \\
-Local bottle installs & Public URL returns 404 & Install through the public tap and read the receipt. \\
-Mission closes & Released behavior remains wrong & Check the outcome in the environment that consumes it. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-One finding in the last PR illustrates the value of leaving an answer
-open. In 2.5.3, \code{-setup} reported \code{XBOING\_SOUND\_DIR}.
-A trace showed that playback opened another directory. Setting
-\code{XDG\_DATA\_DIRS} directly on the executable caused it to open the
-intended WAV file. The documentation recorded the workaround and the
-tracker retained the bug (\code{xboing-c-oyr}). A passing release and
-zero scanner findings coexisted with a reproducible player-visible defect.
-
-\subsection{Limits on inference}
-
-This is one project with a surviving reference implementation and a
-maintainer who knew the game. A migration with no runnable reference
-would need different evidence. The sample includes merged PRs, leaving
-out work discarded before review. It has no matched team working without
-agents. Review accounts can share underlying technology, and repeated
-checks can share the same mistaken assumption. No causal comparison of
-reviewer quality or agent productivity follows from these counts.
-
-The clearest result is operational. When the implementation and its test
-agreed on the wrong thing, a different observation exposed the mistake.
-The next team can plan those observations before delegating work: name
-the file, frame or installed process that must change; specify what must
-remain invariant; keep the failing example; then verify the released
-result independently of the worker's account.
+2.5.3 run does not make these steps atomic. Check that the attestation
+exists and verifies before recommending the download to users.
