@@ -140,7 +140,10 @@ void level_system_set_time_bonus(level_system_t *ctx, int seconds);
 void level_system_set_title(level_system_t *ctx, const char *title);
 
 /* Format the original "- title -" label. Preserve complete UTF-8 characters
- * and both separators. A NULL title selects the default "Untitled". */
+ * and both separators. A NULL title selects the default "Untitled".
+ * The label and title must not overlap. Both separators and the terminator
+ * need five bytes; capacities 1–4 produce an empty string. A NULL label or
+ * zero capacity causes no write. */
 void level_system_format_title(char *label, size_t capacity, const char *title);
 
 /* =========================================================================
