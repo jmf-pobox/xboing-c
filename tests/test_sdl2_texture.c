@@ -19,7 +19,7 @@
 
 #include "sdl2_renderer.h"
 #include "sdl2_texture.h"
-#include "texture_key.h"
+#include "sdl2_texture_internal.h"
 
 /* =========================================================================
  * Helpers

@@ -1,5 +1,7 @@
-#ifndef XBOING_TEXTURE_KEY_H
-#define XBOING_TEXTURE_KEY_H
+#ifndef XBOING_SDL2_TEXTURE_INTERNAL_H
+#define XBOING_SDL2_TEXTURE_INTERNAL_H
+
+#include "sdl2_texture.h"
 
 #include <stdbool.h>
 #include <stddef.h>

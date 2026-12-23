@@ -8,7 +8,7 @@
 #include "sdl2_texture.h"
 #include "checked_fs.h"
 #include "checked_input.h"
-#include "texture_key.h"
+#include "sdl2_texture_internal.h"
 
 #include <dirent.h>
 #include <stdbool.h>
