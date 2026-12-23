@@ -258,9 +258,12 @@ a short message under the Boing Master's name.
 .PP
 If a score file cannot be read, check the path with
 .B -setup
-and inspect the error with
+and read the message from
 .BR -scores .
-Back up the file before playing again. A nonempty shared table that
+The same message can indicate a missing file or a file that cannot
+be opened. Check whether the file exists, who owns it and whether you
+have permission to read it and access its parent directories.
+Back up any existing file before playing again. A nonempty shared table that
 cannot be parsed or uses an unsupported version is preserved. Ask the
 administrator to restore a known good copy while the game is stopped,
 preserving ownership and permissions. Leave the lock file in place.
