@@ -140,7 +140,7 @@ jobs:
         if: matrix.scope == 'original'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxpm-dev libcmocka-dev libaudio-dev librplay-dev
+          sudo apt-get install -y --no-install-recommends libxpm-dev libcmocka-dev libaudio-dev librplay3-dev
           git -C original ls-files -z '*.c' | sort -z > build/sonar/tracked
           jq -e --arg dir "$PWD/original" '
             length > 0 and all(.[]; .directory == $dir and .arguments[0] == "/usr/bin/gcc"
