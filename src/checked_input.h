@@ -9,14 +9,18 @@
 
 /* Keep complete UTF-8 sequences together, including continuation bytes that
  * look like C1 controls in isolation. Reject malformed and overlong encodings. */
-static inline size_t printable_width(const char *s)
+static inline size_t printable_width(const char *s, size_t remaining)
 {
+    if (!remaining)
+        return 0;
     const unsigned char *p = (const unsigned char *)s;
     if (p[0] < 0x80)
         return p[0] >= 0x20 && p[0] != 0x7f ? 1 : 0;
     if (p[0] < 0xc2 || p[0] > 0xf4)
         return 0;
     size_t width = p[0] < 0xe0 ? 2 : (p[0] < 0xf0 ? 3 : 4);
+    if (width > remaining)
+        return 0;
     unsigned int code = p[0] & (0x7fu >> width);
     for (size_t i = 1; i < width; ++i)
     {
@@ -41,16 +45,19 @@ static inline const char *single_line_copy(char *dst, size_t size, const char *s
     size_t used = 0;
     if (size == 0)
         return "";
-    while (*src)
+    size_t remaining = strlen(src);
+    while (remaining)
     {
-        size_t width = printable_width(src);
+        size_t width = printable_width(src, remaining);
         if (!width)
         {
             ++src;
+            --remaining;
             continue;
         }
         if (width >= size - used)
             break;
+        remaining -= width;
         for (size_t i = 0; i < width; ++i)
             dst[used++] = *src++;
     }
@@ -62,16 +69,16 @@ static inline const char *single_line_copy(char *dst, size_t size, const char *s
 static inline size_t print_single_line(FILE *stream, const char *text)
 {
     size_t bytes = 0;
-    while (*text)
+    size_t remaining = strlen(text);
+    while (remaining)
     {
-        size_t width = printable_width(text);
+        size_t width = printable_width(text, remaining);
         if (width)
-        {
             bytes += fwrite(text, 1, width, stream);
-            text += width;
-        }
         else
-            ++text;
+            width = 1;
+        text += width;
+        remaining -= width;
     }
     return bytes;
 }
@@ -85,21 +92,26 @@ static inline bool checked_path_copy(char *dst, size_t size, const char *src)
     dst[0] = '\0';
     if (!src || !*src)
         return false;
+    size_t length = strlen(src);
+    if (length >= size)
+        return false;
     size_t used = 0;
     bool component_start = true;
-    while (src[used])
+    while (used < length)
     {
         const char *p = src + used;
         if (component_start && strcspn(p, "/") == 2 && strncmp(p, "..", 2) == 0)
             return false;
         component_start = *p == '/';
-        size_t width = printable_width(p);
-        if (width == 0 || width >= size - used)
+        size_t width = printable_width(p, length - used);
+        if (width == 0)
             return false;
-        for (size_t i = 0; i < width; ++i)
-            dst[used++] = p[i];
-        dst[used] = '\0';
+        used += width;
     }
+    /* Publish only a complete validated path, never a usable prefix. */
+    for (size_t i = 0; i < length; ++i)
+        dst[i] = src[i];
+    dst[length] = '\0';
     return true;
 }
 

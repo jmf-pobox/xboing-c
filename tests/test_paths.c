@@ -241,6 +241,16 @@ static void test_checked_text(void **state)
         "\xff", "\xe2\x80\xa9"};
     for (size_t i = 0; i < sizeof(bad) / sizeof(*bad); i++)
         assert_false(checked_path_copy(line, sizeof(line), bad[i]));
+    assert_false(checked_path_copy(line, sizeof(line), "ok/../other"));
+    assert_string_equal(line, "");
+    assert_false(checked_path_copy(line, 4, "A猫"));
+    assert_string_equal(line, "");
+    assert_true(checked_path_copy(line, 5, "A猫"));
+    assert_string_equal(line, "A猫");
+    assert_int_equal(printable_width("", 0), 0);
+    assert_int_equal(printable_width("猫", 2), 0);
+    assert_int_equal(printable_width("猫", 3), 3);
+    assert_false(checked_child_path(line, sizeof(line), "abcde\xe2", "b"));
     assert_true(checked_child_path(line, 6, "./a", "b"));
     assert_string_equal(line, "./a/b");
     assert_false(checked_child_path(line, 5, "./a", "b"));
