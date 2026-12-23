@@ -1,3 +1,14 @@
+xboing (2.5.3-1) unstable; urgency=medium
+
+  * Restore the red Killer ball, screen shake, block explosions and
+    impact effects from the original game.
+  * Protect saved games, scores and preferences during file updates.
+    Preserve unreadable score files and reject unsafe paths.
+  * Keep level titles on one line without splitting UTF-8 characters.
+    Check texture paths before deriving cache keys.
+
+ -- J Freeman <jmf@pobox.com>  Wed, 23 Dec 2026 07:09:00 -0800
+
 xboing (2.5.2-1) unstable; urgency=medium
 
   * Support Ubuntu 22.04, 24.04 and 26.04 LTS and Debian 13 with one
