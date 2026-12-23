@@ -4,6 +4,7 @@ from contextlib import redirect_stdout
 import io
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -12,6 +13,19 @@ from scripts import study_metrics as study
 
 
 class StudyMetrics(unittest.TestCase):
+    def test_index_partitions_every_followup_merge(self):
+        rows = study.read_merges((study.DATA / "merges.tsv").read_text())
+        report = (study.DATA.parent / "MODERNIZATION_CASE_STUDY.tex").read_text()
+        ranges = re.findall(r"\\StudyRange\{(\d+)\}\{(\d+)\}\{(\d+)\}", report)
+        indexed = []
+        for first, last, example in ranges:
+            numbers = range(int(first), int(last) + 1)
+            self.assertIn(int(example), numbers)
+            indexed.extend(numbers)
+        self.assertEqual(
+            indexed, sorted(r["number"] for r in rows.values() if r["number"] > 228)
+        )
+
     def test_reviews_count_once_before_merge(self):
         review = {"author": {"login": "cursor"}, "submittedAt": "2026-10-01T10:00:00Z"}
         late = {

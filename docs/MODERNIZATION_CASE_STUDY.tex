@@ -782,20 +782,22 @@ homepage, and joined the project --- the game remains, first and last, his.
 The ranges cover all merged PRs in the interval. Each row links to an
 example. The full commit IDs and account indicators are in the review extract.
 
+% The index test checks that the inclusive ranges match every follow-up merge.
+\newcommand{\StudyRange}[3]{\href{https://github.com/jmf-pobox/xboing-c/pull/#3}{#1--#2} & \the\numexpr#2-#1+1\relax}
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}lrX@{}}
 \toprule
 PRs & Count & Work included \\
 \midrule
-\href{https://github.com/jmf-pobox/xboing-c/pull/233}{229--235} & 7 & September study, first Homebrew bottles, release repairs and tracker import. \\
-\href{https://github.com/jmf-pobox/xboing-c/pull/236}{236--237} & 2 & October reconciliation of completed work. \\
-\href{https://github.com/jmf-pobox/xboing-c/pull/244}{238--246} & 9 & November scanner fixes, runner changes, review policy and SDL discovery. \\
-\href{https://github.com/jmf-pobox/xboing-c/pull/251}{248--252} & 5 & December tooling, notifications, scanner separation and workflow permissions. \\
-\href{https://github.com/jmf-pobox/xboing-c/pull/254}{253--261} & 9 & File safety, fixture isolation, build provenance and reliability. \\
-\href{https://github.com/jmf-pobox/xboing-c/pull/266}{262--270} & 9 & Releases 1.0.13 through 2.5.2, APT, frame delays, tracker audit and platform floor. \\
-\href{https://github.com/jmf-pobox/xboing-c/pull/275}{271--275} & 5 & Rendering, Nix, OpenCode, scanner identity and game automation. \\
-\href{https://github.com/jmf-pobox/xboing-c/pull/276}{276--285} & 10 & Security, reliability, archive configuration and verification. \\
-\href{https://github.com/jmf-pobox/xboing-c/pull/286}{286--288} & 3 & Release 2.5.3, public installation checks and documentation. \\
+\StudyRange{229}{235}{233} & September study, first Homebrew bottles, release repairs and tracker import. \\
+\StudyRange{236}{237}{236} & October reconciliation of completed work. \\
+\StudyRange{238}{246}{244} & November scanner fixes, runner changes, review policy and SDL discovery. \\
+\StudyRange{248}{252}{251} & December tooling, notifications, scanner separation and workflow permissions. \\
+\StudyRange{253}{261}{254} & File safety, fixture isolation, build provenance and reliability. \\
+\StudyRange{262}{270}{266} & Releases 1.0.13 through 2.5.2, APT, frame delays, tracker audit and platform floor. \\
+\StudyRange{271}{275}{275} & Rendering, Nix, OpenCode, scanner identity and game automation. \\
+\StudyRange{276}{285}{276} & Security, reliability, archive configuration and verification. \\
+\StudyRange{286}{288}{286} & Release 2.5.3, public installation checks and documentation. \\
 \bottomrule
 \end{tabularx}
 \end{center}
