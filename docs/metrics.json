@@ -3,8 +3,8 @@
   "generated_at": "2026-09-27",
   "snapshot_ref": "origin/master @ 659c717",
   "version": {
-    "value": "2.5.2",
-    "source": "CMakeLists.txt:2 project(xboing VERSION 2.5.2)",
+    "value": "2.5.3",
+    "source": "CMakeLists.txt:2 project(xboing VERSION 2.5.3)",
     "cmd": "grep -E 'project\\(xboing VERSION' CMakeLists.txt"
   },
   "work_span": {
