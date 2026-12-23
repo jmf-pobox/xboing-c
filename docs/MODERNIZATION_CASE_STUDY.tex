@@ -19,6 +19,7 @@
 % scripts/gen_metrics_tex.sh. Never hand-edit metrics here — edit the JSON
 % and regenerate so every figure stays in sync with its source.
 \input{metrics.tex}
+\input{study/comparison.tex}
 
 % Bibliography (bibtex + natbib; biber is broken on the build host).
 \usepackage[numbers,sort&compress]{natbib}
@@ -48,12 +49,12 @@ We follow the SDL2 reimplementation of Justin C.\ Kibell's XBoing II
 from its first build through release 2.5.3. The project used language
 model agents, written work contracts with separate evaluators, and Z
 specifications checked with ProB. We reconstruct three revisions and
-examine the 59 pull requests merged after the September study. We trace
+examine the \StudyFollowup{} pull requests merged after the September study. We trace
 four kinds of failure through their repairs: invisible game effects,
 slow frames, unsafe file operations and packages that built successfully
 but failed to install. Each required an observation closer to the player.
 
-The audit also found limits to attribution. All 59 later pull requests
+The audit also found limits to attribution. All \StudyFollowup{} later pull requests
 have a recorded Copilot review, while the mission ledger gained just two
 entries. The records support comparisons of software outcomes and review
 activity. They cannot establish hours saved or the fraction of the work
@@ -66,24 +67,24 @@ For the measurements, start with \cref{tab:reconstructed}.
 For the change in agent and review practices, see \cref{sec:follow-review}.
 The follow-up examples trace a defect from its first observation to a
 test at the point where a player could experience it. The appendix maps
-all 59 later merges to their pull requests.
+all \StudyFollowup{} later merges to their pull requests.
 \newpage
 \begingroup
 \setcounter{tocdepth}{1}
 \tableofcontents
 \endgroup
 \vfill
-\noindent\textbf{Follow-up timeline.} The 59 merges span four calendar
+\noindent\textbf{Follow-up timeline.} The \StudyFollowup{} merges span four calendar
 months. Counts use the author dates recorded on the merge commits.
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}lrX@{}}
 \toprule
 Period & Merges & Examples \\
 \midrule
-27--30 September & 7 & First public bottles, recovery from a download failure, issue database reconciliation \\
-October & 2 & Review of previously completed work \\
-November & 9 & CI runner changes, dependency discovery, reviewer policy \\
-1--23 December & 41 & Signed updates, performance, fidelity, reproducible builds, security and 2.5.3 \\
+27--30 September & \StudySeptember & First public bottles, recovery from a download failure, issue database reconciliation \\
+October & \StudyOctober & Review of previously completed work \\
+November & \StudyNovember & CI runner changes, dependency discovery, reviewer policy \\
+1--23 December & \StudyDecember & Signed updates, performance, fidelity, reproducible builds, security and 2.5.3 \\
 \bottomrule
 \end{tabularx}
 \end{center}

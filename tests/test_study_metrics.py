@@ -73,6 +73,16 @@ class StudyMetrics(unittest.TestCase):
         with self.assertRaises(ValueError):
             study.read_merges(rows[0] + "\n" + rows[1][:-1] + "2")
 
+    def test_timeline_uses_measured_counts(self):
+        data = json.loads((study.DATA / "measurements.json").read_text())
+        data["months"]["2026-10"] += 1
+        data["months"]["2026-12"] -= 1
+        output = io.StringIO()
+        with redirect_stdout(output):
+            study.comparison(data)
+        self.assertIn(r"\newcommand{\StudyOctober}{3}", output.getvalue())
+        self.assertIn(r"\newcommand{\StudyDecember}{40}", output.getvalue())
+
     def test_reconstruction(self):
         # Stand in for history and external tools in shallow CI checkouts.
         # make study-check exercises the same path with all three real trees.
