@@ -222,15 +222,17 @@ static bool has_png_extension(const char *name)
  */
 static bool derive_key(const char *path, size_t base_dir_len, char *key_buf)
 {
-    /* Skip base_dir prefix and trailing slash. */
-    const char *rel = path + base_dir_len;
-    if (*rel == '/')
+    /* checked_child_path inserts a slash after the root, even when the
+     * configured directory already ends in one. Check before indexing. */
+    size_t path_len = strlen(path);
+    if (base_dir_len >= path_len || path[base_dir_len] != '/')
     {
-        rel++;
+        return false;
     }
+    const char *rel = path + base_dir_len + 1;
 
     /* Strip .png suffix. */
-    size_t rel_len = strlen(rel);
+    size_t rel_len = path_len - base_dir_len - 1;
     if (rel_len < 4)
     {
         return false;

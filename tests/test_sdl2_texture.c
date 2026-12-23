@@ -327,7 +327,8 @@ static void test_bulk_load_nested_keys(void **state)
 
     sdl2_texture_config_t cfg = sdl2_texture_config_defaults();
     cfg.renderer = sdl2_renderer_get(rctx);
-    cfg.base_dir = "assets/images";
+    /* A trailing slash in the root must not become part of the key. */
+    cfg.base_dir = "assets/images/";
 
     sdl2_texture_status_t status;
     sdl2_texture_t *ctx = sdl2_texture_create(&cfg, &status);
