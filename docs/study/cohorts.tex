@@ -31,16 +31,16 @@ Revision & \code{a5d5de0} & \code{659c717} & \code{5b39392} & \\
 
 \textbf{November 2025 to February 2026: components.}
 The February tree has 34 C files under \filename{src/} and 14,581 raw
-lines, exactly the milestone's source count. CTest lists 40 entries.
+lines, exactly the milestone's source count. CTest lists \StudyFirstTests{} entries.
 The February note reports 265 commits and 940 tests. At PR~\#64 we can
-recover 162 reachable commits and 925 CMocka registration lines. Local
+recover \StudyFirstCommits{} reachable commits and \StudyFirstCases{} CMocka registration lines. Local
 branches, individual assertions and unreleased work cannot be reconstructed
 from that tree. We preserve the original figures in the milestone record.
 
 \textbf{Integration through September: behavior.}
 Between PRs \#65 and \#81 the project connected the modules into a game.
 The editor, save format and timing audits followed. Public header code
-fell by 323 lines while game C code grew by 8,925. An API line count
+fell by \StudyHeaderDrop{} lines while game C code grew by \StudySourceGain{}. An API line count
 alone would have suggested contraction during the largest expansion.
 
 \textbf{Late September to December: maintenance.}
@@ -55,7 +55,7 @@ labor. It omits the Python runner, shell helpers, fixtures and workflows.
 The original command looked for a parenthesized PR number in each commit
 subject. It found the squash message ending in \code{(\#228)} and missed
 the older form \code{Merge pull request \#89}. Joining the GitHub merge
-commit IDs to reachable Git history recovered 19 such merges: PRs
+commit IDs to reachable Git history recovered \StudyMissedMerges{} such merges: PRs
 \#1--9, \#11, \#20 and \#82--89. The error affected both endpoints
 equally. The original method happened to give the correct increase of \StudyFollowup{}.
 The highest PR number is a third quantity: two numbers through \#288
@@ -64,10 +64,10 @@ have no merged record into \code{master} in the extract.
 \paragraph{Test scope.}
 The published count added one wrapper to 50 literal CMake declarations.
 One wrapper can register many tests. Configuring the historical checkout
-on Linux and asking CTest for its JSON inventory yielded 62 entries.
+on Linux and asking CTest for its JSON inventory yielded \StudyMiddleTests{} entries.
 One, \code{test\_attract\_screenshots}, was disabled. December retained
-all 62 names, enabled that test and added nine. A comparison of 51 with
-71 would have doubled the observed increase in enabled tests.
+all \StudyMiddleTests{} names, enabled that test and added nine. A comparison of \MetricCtestSuites{} with
+\StudyLastTests{} would have doubled the observed increase in enabled tests.
 
 \begin{center}\small
 \begin{tabularx}{\linewidth}{@{}r l X@{}}

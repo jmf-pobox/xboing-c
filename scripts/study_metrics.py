@@ -264,6 +264,13 @@ def prose_counts(data):
     overlap = data["review_overlap"]
     movement = data["issue_transitions"]
     values = {
+        "HeaderDrop": data["february"]["public_headers"] - old["public_headers"],
+        "SourceGain": f"{old['src_c'] - data['february']['src_c']:,}",
+        "FirstCommits": data["february"]["commits"],
+        "FirstCases": data["february"]["cmocka"],
+        "FirstTests": data["february"]["registered"],
+        "MiddleTests": old["registered"],
+        "MissedMerges": old["merged"] - old["subject_matches"],
         "Followup": total,
         "GameChanges": data["paths"]["src/"],
         "TrackerChanges": data["paths"][".beads/"],

@@ -78,6 +78,8 @@ class StudyMetrics(unittest.TestCase):
         data["months"]["2026-10"] += 1
         data["months"]["2026-12"] -= 1
         data["paths"]["src/"] = 13
+        data["february"]["public_headers"] += 1
+        data["february"]["src_c"] += 1
         data["commit_markers"]["Co-authored-by: Claude"] = 15
         output = io.StringIO()
         with redirect_stdout(output):
@@ -85,6 +87,8 @@ class StudyMetrics(unittest.TestCase):
         self.assertIn(r"\newcommand{\StudyOctober}{3}", output.getvalue())
         self.assertIn(r"\newcommand{\StudyDecember}{40}", output.getvalue())
         self.assertIn(r"\newcommand{\StudyGameChanges}{13}", output.getvalue())
+        self.assertIn(r"\newcommand{\StudyHeaderDrop}{324}", output.getvalue())
+        self.assertIn(r"\newcommand{\StudySourceGain}{8,924}", output.getvalue())
         self.assertIn(r"\newcommand{\StudyClaude}{15}", output.getvalue())
 
     def test_reconstruction(self):
