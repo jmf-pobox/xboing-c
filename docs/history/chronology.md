@@ -191,7 +191,7 @@ The /autopilot skill automated the full loop: claim bead → branch → implemen
 - **editor_system**: 1199 lines of X11-coupled editor code → callback-based pure C
 - **presents_system**: 14-state sequencer with complex animation timing
 
-## Final Tally
+## February 2026 milestone totals
 
 ```text
 91 beads total
@@ -203,3 +203,23 @@ The /autopilot skill automated the full loop: claim bead → branch → implemen
 18,574 lines of legacy code (still builds and runs)
 0 beads remaining
 ```
+
+## 23 December 2026: XBoing 2.5.3
+
+The editor parity work merged in [PR #176](https://github.com/jmf-pobox/xboing-c/pull/176).
+The [editor handoff](2026-07-12-editor-handoff.md) preserves the original
+audit and testing notes.
+
+The SDL2 release sequence resumed at 2.5.0 to support upgrades from
+Debian's 2.4 package. The 2.5.2 release established the Ubuntu 22.04
+build and five Homebrew bottles. The 2.5.3 release restored gameplay
+effects (PR #271), introduced pinned development tools and automation
+(PRs #272, #273 and #275), and tightened file and text handling
+(PRs #276, #280, #281 and #282). PRs #274 and #284 separated and
+improved the two SonarQube scans. PR #278 corrected reliability issues
+in the test suites.
+
+The [2.5.3 tag](https://github.com/jmf-pobox/xboing-c/releases/tag/v2.5.3)
+points to `a3936ad` (PR #286). At `36691ab` (PR #287), the Beads export
+contained 325 records: 304 closed, 20 open and one deferred. See the
+[release verification](../CI.md#signed-apt-publication) for package evidence.

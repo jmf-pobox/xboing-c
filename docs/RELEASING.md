@@ -5,11 +5,20 @@ Homebrew bottle artifacts CI produces, and the manual step that bumps
 the Homebrew tap. Read `docs/CI.md` first for the workflow map this
 runbook drives.
 
+## Current release
+
+[XBoing 2.5.3](https://github.com/jmf-pobox/xboing-c/releases/tag/v2.5.3)
+ships as source archives, `xboing_2.5.3-1_amd64.deb`, signed APT updates
+and five Homebrew bottles. The 12 uploaded assets are the Debian package,
+its signed provenance, five bottle archives and five JSON metadata files.
+GitHub provides the source archives separately. See [CI evidence](CI.md#signed-apt-publication).
+
 ## Overview
 
 Pushing a `v*` tag (strict `vMAJOR.MINOR.PATCH`, no
 pre-release/build suffix — see "Strict semver" below) to
-`.github/workflows/release.yml` runs, in order:
+`.github/workflows/release.yml` starts the following jobs. After publication,
+provenance, installation checks and bottle builds can run in parallel:
 
 1. `build` — runs quality gates, computes the tag tarball's sha256 and
    runs `make lts-check`. Publish the tested `.tmp/lts/` package from
@@ -27,14 +36,14 @@ pre-release/build suffix — see "Strict semver" below) to
    Release, assembles the tap's `bottle do ... end` block with the
    real per-platform sha256s, and appends it to the Release notes.
 
-Steps 1–4 exist before this document; steps 5–6 are what makes
-`brew install jmf-pobox/xboing/xboing` pour a prebuilt bottle instead
-of compiling from source (bead xboing-157).
+Wait for every job to succeed. A public GitHub release can appear before
+its provenance and bottles are ready. Publication remains open until
+the signed repository and public tap have both been verified.
 
 ## Signed APT repository
 
-Use the same game version everywhere. Tag `v2.5.0` uses Debian version
-`2.5.0-1` and filename `xboing_2.5.0-1_amd64.deb`. Run `make check` on
+Use the same game version everywhere. Tag `v2.5.3` uses Debian version
+`2.5.3-1` and filename `xboing_2.5.3-1_amd64.deb`. Run `make check` on
 amd64 before tagging.
 
 After `Release` succeeds, `Publish APT` runs on `master`. It checks the
@@ -63,9 +72,33 @@ works and that `/usr/games/xboing -version` matches after installation.
 
 ## Cutting a release
 
+1. Prepare a branch from `master`. Set the CMake project version and
+   `XBOING_MAN_DATE`, add the Debian changelog stanza and update the
+   README, AppStream releases and `docs/metrics.json` version fields.
+   Keep historical measurements tied to their original snapshot.
+2. Run `make docs-pdf` and inspect the generated tables and reports.
+   Validate `appstreamcli validate --no-net packaging/com.github.xboing.metainfo.xml`.
+   Check the generated manual header with `grep '^\.TH' build/xboing.6`.
+3. Run `make check` outside Nix. Test an upgrade from the last published
+   package in a disposable installation. Compare score contents, owner,
+   group and modes before and after. Confirm the new binary launches.
+4. Merge the reviewed PR and verify the `master` checks. From a clean,
+   synchronized `master`, check the intended version and create a new
+   annotated tag. Stop if that tag already exists locally or remotely.
+
 ```bash
-git tag -a v2.5.0 -m 'XBoing 2.5.0'
-git push origin v2.5.0
+set -eu
+git switch master
+git pull --ff-only origin master
+test -z "$(git status --porcelain)"
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/master)"
+version=$(bash packaging/game-version.sh)
+bash packaging/apt/deb-name.sh "$version"
+tag="v$version"
+remote=$(git ls-remote origin "refs/tags/$tag")
+test -z "$remote"
+git tag -a "$tag" -m "XBoing $version"
+git push origin "refs/tags/$tag"
 ```
 
 Watch the `Release` workflow run to completion, then open the
@@ -88,7 +121,11 @@ human does the bump:
 4. Also update the `url` / `sha256` (or `head`) stanza to point at
    this tag, same as any ordinary tap bump — the bottle block alone
    does not pin the source.
-5. Commit and push directly to the tap repo. There is no PR review
+5. Download the source tarball and all five bottle archives. Compare
+   their SHA-256 values with the release notes, bottle JSON and formula.
+   Verify the source URL and `root_url` reference the same tag. Check
+   `ruby -c Formula/xboing.rb` before publishing.
+6. Commit and push directly to the tap repo. There is no PR review
    gate on the tap today.
 
 ## MANUAL post-tap-bump verification (the only real-tap pour check)
@@ -113,12 +150,20 @@ by hand:
    (On a machine that already has it: `brew reinstall
    jmf-pobox/xboing/xboing` instead.)
 
-2. Confirm the install log says `==> Pouring
-   xboing--<version>.<bottle-tag>.bottle.tar.gz` — not `==> Installing
-   xboing` followed by a `cmake`/`make` compile log. If it built from
+2. Confirm the install log contains `==> Pouring` and the XBoing bottle
+   filename, such as `xboing-2.5.3.x86_64_linux.bottle.tar.gz`.
+   If it built from
    source, the tap's `bottle do` block, `url`/`sha256` pin, or bottle
-   tag doesn't match this machine — recheck step 4 above.
-3. `xboing -version` matches the tag; the game launches.
+   tag may be wrong. Recheck the formula and hashes against the release.
+3. Check the receipt and exercise the installed binary from the game checkout:
+
+   ```bash
+   brew info --json=v2 jmf-pobox/xboing/xboing | jq -e '.formulae[0].installed[0].poured_from_bottle == true'
+   bash packaging/homebrew/verify-bottle.sh "$(bash packaging/game-version.sh)" xboing
+   ```
+
+4. Record the release run, APT deployment, tap commit and upgrade results
+   in Beads. Export and commit the verification record through a PR.
 
 This is a manual step by design (bead xboing-157): CI cannot exercise
 the real tap before a human commits the bump, so this is not
@@ -219,7 +264,7 @@ OS family — it is pinned to the exact combination CI built it on:
   objects. This is a known Linuxbrew constraint, not something this
   release pipeline works around; see Homebrew's own docs on
   "glibc bottle compatibility" if a user reports this.
-- Anyone outside the bottled combination gets the pre-existing
+- Anyone outside the bottled combination gets the standard
   source-build path automatically — Homebrew's normal fallback when
   no bottle matches, not a special case this pipeline adds.
 

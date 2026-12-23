@@ -69,9 +69,11 @@ with visible artifacts are work in progress, not code-complete.
 
 ### Gate 2: Quality gates pass
 
-`make check` must pass: format-check, cppcheck, markdownlint, ctest
-debug, ctest asan, dpkg-buildpackage, lintian. Zero warnings, zero
-errors.
+Run `make check` outside the Nix shell on a Debian-family host. It runs
+source checks, debug and sanitizer tests, native packaging and Nix checks.
+On amd64 this includes signed APT and Docker installation tests. On Apple
+Silicon run `make nix-check` and use hosted Debian checks. See the
+[quality gates](BUILDING.md#quality-gates) for prerequisites.
 
 ### Gate 3: Local code review
 
@@ -104,6 +106,8 @@ user has said to proceed autonomously.
 - ADR in `docs/DESIGN.md` if design decisions were made
 - Update `README.md` if user-facing behavior changed
 - Update `resume.md` if project state materially advanced
+- After Beads changes, export with `bd export -o .beads/issues.jsonl`,
+  review the diff and stage the export with the change.
 
 ### Gate 8: PR
 

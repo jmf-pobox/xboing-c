@@ -355,9 +355,8 @@ Or click "Update branch" in the PR UI. Both preserve SHAs. **Never
 
 ## Post-Merge Cleanup
 
-**Mandatory after every merge. No asking, no waiting for
-confirmation.** A merged PR with the local branch left behind is
-unfinished work. Run all four steps in sequence:
+After every merge, return to `master` and update it. If the merge
+command already removed the local branch, skip the deletion step.
 
 ```bash
 git checkout master
@@ -366,24 +365,21 @@ git branch -d <branch>
 git fetch --prune origin
 ```
 
-**Order matters:** `git branch -d` must come before `git fetch --prune`.
-A squash-merge creates a new SHA on master, so the local branch's
-tip is not reachable from master. `git branch -d` succeeds because
-the remote-tracking ref still exists and points at the same SHA.
-If the order is reversed (prune before delete), `-d` will refuse.
-Use `-D` only after verifying the branch has no commits beyond
-`origin/<branch>` via `git log <branch> ^master`.
-
-The `--delete-branch` flag on merge already deletes the remote
-branch; the local branch and stale refs need explicit cleanup.
+A squash merge creates a new commit on `master`. Deleting the local
+branch with `-d` can fail after pruning its upstream. Before using `-D`,
+compare `git rev-parse <branch>` with the merged PR's `headRefOid` from
+`gh pr view <number> --json state,baseRefName,headRefOid,mergeCommit`.
+Confirm the state is `MERGED`, the base is `master`, and the merge commit
+is an ancestor of `origin/master`. Preserve branches with additional work.
 
 ## CI Workflows
 
-| Workflow | Triggers | What it runs |
-|----------|----------|-------------|
-| `lint.yml` | Push to master, PRs | clang-format, cppcheck |
-| `test.yml` | Push to master, PRs | Matrix: Debug + ASan builds, ctest |
-| `docs.yml` | Push to master, PRs | markdownlint |
+The [workflow map](CI.md#workflow-map) lists triggers for all eight
+workflows. PRs run formatting, static analysis, debug and sanitizer tests,
+install checks, the Nix matrix and offline SonarQube scope checks. Markdown
+changes also run markdownlint. Eligible branches run both hosted SonarQube
+gates. Include the target revision before requesting review; check with
+`make sonar-base COVERAGE_BASE=origin/master`.
 
 ## Session Close Protocol
 

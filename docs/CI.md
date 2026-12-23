@@ -16,8 +16,19 @@ the why.
 | `.github/workflows/release.yml` | `v*` tag push | Build .deb, publish Release, SLSA provenance, smoke-install both artifacts, build + upload Homebrew bottles, emit tap bump notes |
 | `.github/workflows/sonar.yml` | Push to master, PRs, manual | Check scan scope and analyze maintained and archived code separately |
 | `.github/workflows/apt.yml` | Successful Release, manual | Test, sign and publish the amd64 APT repository on GitHub Pages |
+| `.github/workflows/biff-notify.yml` | Completion of Build & Test, Docs, Lint or Release | Notify Biff on failed push runs from this repository |
 
 ## Signed APT publication
+
+The [2.5.3 release](https://github.com/jmf-pobox/xboing-c/actions/runs/51373508058)
+and [signed deployment](https://github.com/jmf-pobox/xboing-c/actions/runs/51376523121)
+completed on 23 December 2026. Ubuntu 22.04 verified the embedded key,
+selected `2.5.3-1`, downloaded the same bytes as GitHub and launched the
+game. An Ubuntu 24.04 upgrade from `2.5.2-1` retained the score contents,
+ownership and permissions. The public package SHA-256 was
+`0074dca5e8285d4c659ff2b429625bc2a4dd4c02fe437ea37d09b605dc23c6d5`.
+
+### Upgrade from the original Debian package
 
 The [2.5.0 release](https://github.com/jmf-pobox/xboing-c/actions/runs/50528558928)
 triggered [APT publication](https://github.com/jmf-pobox/xboing-c/actions/runs/50529928898).
@@ -40,6 +51,13 @@ for screenshots, logs, scenario records and gameplay crops. See
 [Linux game automation](TESTING.md#linux-game-automation) for replay commands.
 
 ## SonarQube security ratings
+
+The [post-release scan](https://github.com/jmf-pobox/xboing-c/actions/runs/51380150009)
+of `36691ab` passed both gates. The maintained project reported zero open
+issues, zero security hotspots and A ratings for security, reliability and
+maintainability. Coverage was 88.0% overall and 84.8% on new code. These
+measurements apply to the SDL2 project. The separate archive preserves
+historical findings and has no release target for retired operating systems.
 
 `make sonar-scope` checks both configurations offline, including on fork
 PRs. The maintained project covers source outside `original/` and skips
@@ -243,16 +261,18 @@ could not have exercised it.
 ### Other gates in `release.yml`
 
 - **Strict-semver validation** (meta step) — implicit rehearsal: pushing
-  any tag not matching `^v[0-9]+\.[0-9]+\.[0-9]+$` fails at line 50. Not
+  any tag not matching `^v[0-9]+\.[0-9]+\.[0-9]+$` fails during validation. Not
   formally rehearsed; the regex is simple enough that inspection suffices.
 - **Formula rewrite post-condition** (smoke-brew) — grep check that the
   awk rewrite produced a `url` line. Untested; would require an
   indent-drift in `packaging/homebrew/xboing.rb` to observe.
 - **SLSA provenance** (`provenance` job) — verified on
-  [v1.0.13](https://github.com/jmf-pobox/xboing-c/releases/tag/v1.0.13).
+  [v2.5.3](https://github.com/jmf-pobox/xboing-c/releases/tag/v2.5.3).
   `slsa-verifier` 2.7.1 verified the published Debian package against
   its signed `.intoto.jsonl` attestation, source repository and tag.
-  The verified source commit was `272f3256c87c7dd8b1a41d4c954e67cfa7017a72`. The
+  The verified source commit was `a3936ad836d5165f237cacfb83a18d13f9fa6283`. The
+  earlier [v1.0.13](https://github.com/jmf-pobox/xboing-c/releases/tag/v1.0.13)
+  verification identified `272f3256c87c7dd8b1a41d4c954e67cfa7017a72`. The
   job only runs on a `v*` tag push, and the generator's upload step is
   gated on `inputs.upload-assets && startsWith(github.ref, 'refs/tags/')`,
   so there is no dry-run path — rehearsing it end-to-end would mean
@@ -284,7 +304,13 @@ could not have exercised it.
   attestation, then publish.
 
 - **`bottle` / `bottle-notes` jobs** (Homebrew bottling, bead xboing-157) —
-  [release run 50515149293](https://github.com/jmf-pobox/xboing-c/actions/runs/50515149293)
+  [2.5.3](https://github.com/jmf-pobox/xboing-c/actions/runs/51373508058)
+  installed and launched five bottles on Apple Silicon macOS 15, 26 and 27
+  and Linux x86-64 and ARM64. All five hashes matched the
+  [published tap](https://github.com/jmf-pobox/homebrew-xboing/commit/0984a8e).
+  A clean Linux x86-64 install from the tap reported `poured_from_bottle: true`
+  and passed the architecture, version and headless launch checks.
+  The earlier [release run 50515149293](https://github.com/jmf-pobox/xboing-c/actions/runs/50515149293)
   built, installed and launched the macOS Tahoe ARM64, Linux ARM64 and
   Linux x86-64 bottles. Each downloaded archive matched the SHA-256 in
   its JSON metadata and the generated formula block. The public tap
@@ -300,6 +326,9 @@ Actions and fetched scripts pinned by commit SHA, never floating
 tags — §9 applies to anything the runner executes, not just `uses:`
 steps:
 
+- `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1, SonarQube and Biff)
+- `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9` (v7.0.2, SonarQube)
+- `actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333` (v8.0.2, SonarQube)
 - `actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683` (v4.2.2)
 - `actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02` (v4.6.2)
 - `actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093` (v4.3.0)

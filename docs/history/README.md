@@ -17,6 +17,7 @@ mistakes recur? Where does the human still have to step in?
 
 | File | What it is |
 |------|------------|
+| [`2026-07-12-editor-handoff.md`](2026-07-12-editor-handoff.md) | Editor parity investigation, verification and commit history for merged PR #176. |
 | [`chronology.md`](chronology.md) | Rolling per-session log of the modernization: pre-Claude manual foundation → Session 1–4 → onward. Bead counts, PR counts, cumulative completion. Grows over time. |
 | [`2026-02-26-modernization-milestone.md`](2026-02-26-modernization-milestone.md) | Point-in-time snapshot at the first "modernization complete" milestone (91 beads closed, all 14 epics done, ~43,500 lines of modern C, ~64 merged PRs across 7 days of active work). |
 
