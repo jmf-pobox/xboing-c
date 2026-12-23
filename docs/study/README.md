@@ -52,8 +52,9 @@ python3 -B -m unittest discover -s tests -p test_study_metrics.py
 - The TSV records only PR number, merge ID and three binary indicators.
   A `1` means the named GitHub account submitted a review by merge time.
   The accounts are `copilot-pull-request-reviewer`, `cursor` and
-  `qodo-code-review`. The query pages through merged PRs into `master`
-  and rejects incomplete review lists for included PRs. Deleted accounts,
+  `qodo-code-review`. The query pages through merged PRs into `master`.
+  Larger review lists get a separate paginated query. The check rejects
+  incomplete lists for included PRs. Deleted accounts,
   issue comments and local reviews cannot establish a match. A `0` says
   nothing about review quality or human participation. Review intervals
   are disjoint; overall PR counts are cumulative.

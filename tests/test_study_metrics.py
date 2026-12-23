@@ -38,8 +38,16 @@ class StudyMetrics(unittest.TestCase):
             )
         self.assertFalse(study.read_merges(study.github_table([page], set())))
         pr["reviews"]["totalCount"] = 101
-        with self.assertRaises(ValueError):
-            study.reviewers(pr)
+        extra = dict(review, author={"login": "qodo-code-review"})
+        pages = [
+            {"data": {"repository": {"pullRequest": {"reviews": {"nodes": nodes}}}}}
+            for nodes in ([review] * 100, [extra])
+        ]
+        with patch.object(study, "run", return_value=json.dumps(pages)):
+            self.assertEqual(study.reviewers(pr), [0, 1, 1])
+        with patch.object(study, "run", return_value=json.dumps(pages[:1])):
+            with self.assertRaises(ValueError):
+                study.reviewers(pr)
 
     def test_committed_comparison(self):
         data = json.loads((study.DATA / "measurements.json").read_text())

@@ -30,17 +30,54 @@ QUERY = """query($endCursor:String) {
 }"""
 
 
+REVIEW_QUERY = """query($number:Int!, $endCursor:String) {
+  repository(owner:"jmf-pobox", name:"xboing-c") {
+    pullRequest(number:$number) {
+      reviews(first:100, after:$endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { author { login } submittedAt }
+      }
+    }
+  }
+}"""
+
+
 def run(*args):
     return subprocess.check_output(args, text=True)
 
 
+def review_pages(number):
+    pages = json.loads(
+        run(
+            "gh",
+            "api",
+            "graphql",
+            "--paginate",
+            "--slurp",
+            "-f",
+            "query=" + REVIEW_QUERY,
+            "-F",
+            f"number={number}",
+        )
+    )
+    return [
+        review
+        for page in pages
+        for review in page["data"]["repository"]["pullRequest"]["reviews"]["nodes"]
+    ]
+
+
 def reviewers(pr):
     reviews = pr["reviews"]
-    if len(reviews["nodes"]) != reviews["totalCount"]:
+    nodes = reviews["nodes"]
+    if len(nodes) < reviews["totalCount"]:
+        # The outer cursor pages PRs. Each long review list needs its own cursor.
+        nodes = review_pages(pr["number"])
+    if len(nodes) != reviews["totalCount"]:
         raise ValueError(f"Incomplete reviews for PR {pr['number']}")
     authors = {
         (review["author"] or {}).get("login")
-        for review in reviews["nodes"]
+        for review in nodes
         if review["submittedAt"] and review["submittedAt"] <= pr["mergedAt"]
     }
     return [int(account in authors) for account in ACCOUNTS]
