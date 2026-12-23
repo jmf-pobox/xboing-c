@@ -1,0 +1,145 @@
+{
+  "added_tests": [
+    "test_bonus_fixture_files",
+    "test_cli_output",
+    "test_fuzz_config_io",
+    "test_fuzz_highscore_io",
+    "test_fuzz_input",
+    "test_fuzz_level_parse",
+    "test_fuzz_savegame_io",
+    "test_gameplay_pixels",
+    "test_private_writes"
+  ],
+  "commit_markers": {
+    "Co-authored-by: Claude": 14,
+    "Delegation:": 0,
+    "Mission:": 0
+  },
+  "december": {
+    "adrs": 83,
+    "beads": {
+      "closed": 306,
+      "deferred": 2,
+      "open": 19
+    },
+    "cmocka": 1379,
+    "commits": 413,
+    "days": 68,
+    "disabled": [],
+    "enabled": 71,
+    "interval_reviews": {
+      "copilot": 59,
+      "cursor": 8,
+      "none": 0,
+      "qodo": 32
+    },
+    "merged": 286,
+    "missions": {
+      "abandoned": 1,
+      "closed": 108,
+      "escalated": 1,
+      "failed": 5
+    },
+    "public_headers": 2460,
+    "registered": 71,
+    "revision": "5b3939297b9ccd44cf40ae8184d1951efaf4fa85",
+    "src_c": 20232,
+    "subject_matches": 267,
+    "test_c": 22984,
+    "workflows": 8
+  },
+  "february": {
+    "adrs": 36,
+    "beads": {
+      "closed": 89,
+      "in_progress": 1,
+      "open": 1,
+      "tombstone": 1
+    },
+    "cmocka": 925,
+    "commits": 162,
+    "days": 8,
+    "disabled": [],
+    "enabled": 40,
+    "interval_reviews": {
+      "copilot": 41,
+      "cursor": 0,
+      "none": 23,
+      "qodo": 0
+    },
+    "merged": 64,
+    "missions": null,
+    "public_headers": 2768,
+    "registered": 40,
+    "revision": "a5d5de07f3df6103442e794f4181934ee67f02f6",
+    "src_c": 10895,
+    "subject_matches": 53,
+    "test_c": 13848,
+    "workflows": 3
+  },
+  "issue_transitions": {
+    "absent -> closed": 26,
+    "absent -> deferred": 1,
+    "absent -> open": 4,
+    "closed -> closed": 269,
+    "open -> closed": 11,
+    "open -> deferred": 1,
+    "open -> open": 15
+  },
+  "months": {
+    "2026-09": 7,
+    "2026-10": 2,
+    "2026-11": 9,
+    "2026-12": 41
+  },
+  "paths": {
+    ".beads/": 37,
+    ".github/workflows/": 18,
+    "docs/": 30,
+    "include/": 5,
+    "original/": 2,
+    "packaging/": 9,
+    "src/": 12,
+    "tests/": 23
+  },
+  "removed_tests": [],
+  "review_overlap": {
+    "copilot": 22,
+    "copilot+cursor": 5,
+    "copilot+cursor+qodo": 3,
+    "copilot+qodo": 29
+  },
+  "september": {
+    "adrs": 74,
+    "beads": {
+      "closed": 269,
+      "open": 27
+    },
+    "cmocka": 1337,
+    "commits": 354,
+    "days": 54,
+    "disabled": [
+      "test_attract_screenshots"
+    ],
+    "enabled": 61,
+    "interval_reviews": {
+      "copilot": 151,
+      "cursor": 111,
+      "none": 11,
+      "qodo": 0
+    },
+    "merged": 227,
+    "missions": {
+      "closed": 107,
+      "escalated": 1,
+      "failed": 5
+    },
+    "public_headers": 2445,
+    "registered": 62,
+    "revision": "659c717856700e6c2745790bd8d063719601b029",
+    "src_c": 19820,
+    "subject_matches": 208,
+    "test_c": 21742,
+    "workflows": 4
+  }
+}

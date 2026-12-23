@@ -19,7 +19,8 @@ the scripts directly from another script or doc.
 | `changed-coverage` | `changed-coverage.sh` (Linux Nix shell; invokes `make sonar-coverage`) |
 | `sonar-archive` | `sonar_archive.py` (Linux compiler commands for all tracked archive C sources) |
 | `golden-gameplay` | `capture_gameplay.sh` (build an isolated copy for reference capture) |
-| `docs-gen` | `gen_adr_table.sh` and `gen_metrics_tex.sh` |
+| `docs-gen` | `gen_adr_table.sh`, `gen_metrics_tex.sh` and `study_metrics.py table` |
+| `study-check`, `study-github` | `study_metrics.py` reconstructs the frozen snapshots and compares GitHub review records |
 | `smoke`, `gameplay`, `properties`, `replay`, `stress` | `game_automation.py` with private display and process helpers in `game_session.py` |
 
 ## Indirect (script-to-script)

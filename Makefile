@@ -31,7 +31,7 @@ DPKG_INTERMEDIATES := obj-*/ debian/.debhelper debian/files debian/*.substvars \
         asan asan-build asan-test \
         clean distclean \
         install uninstall deb deb-lint apt-test lts-deb lts-check dogfood bottle \
-        lint format format-check docs-gen docs-pdf \
+        lint format format-check docs-gen docs-pdf study-check study-github \
         cppcheck cppcheck-src cppcheck-tests \
         tidy quality dev-check native-check check ci script-paths coverage-test nix-check \
         audio-literals audio-literals-check sonar-scope sonar-archive sonar-base sonar-revision sonar-coverage changed-coverage formula-coverage \
@@ -424,9 +424,20 @@ format: ## Apply clang-format in-place to src/*.c and include/*.h.
 format-check: ## Check formatting without modifying files (mirrors lint.yml clang-format job).
 	clang-format --dry-run --Werror src/*.c include/*.h
 
-docs-gen: ## Regenerate derived LaTeX (docs/adr_table.tex from DESIGN.md, docs/metrics.tex from metrics.json; needs jq).
+study-github: ## Compare the frozen PR review extract with GitHub (requires gh and full history).
+	set -eu; tmp=$$(mktemp); trap 'rm -f "$$tmp"' EXIT; \
+	python3 scripts/study_metrics.py github > "$$tmp"; diff -u docs/study/merges.tsv "$$tmp"
+
+study-check: ## Reconstruct the three study snapshots locally (full history, Linux build tools and cloc).
+	set -eu; tmp=$$(mktemp); trap 'rm -f "$$tmp"' EXIT; \
+	python3 scripts/study_metrics.py measure > "$$tmp"; diff -u docs/study/measurements.json "$$tmp"; \
+	python3 scripts/study_metrics.py table > "$$tmp"; diff -u docs/study/comparison.tex "$$tmp"
+
+docs-gen: ## Regenerate the ADR table and both study data tables (jq and Python 3).
 	scripts/gen_adr_table.sh
 	scripts/gen_metrics_tex.sh
+	set -eu; tmp=$$(mktemp docs/study/comparison.XXXXXXXX); trap 'rm -f "$$tmp"' EXIT; \
+	python3 scripts/study_metrics.py table > "$$tmp"; chmod 644 "$$tmp"; mv "$$tmp" docs/study/comparison.tex
 
 docs-pdf: docs-gen ## Regenerate derived tables then compile the three report PDFs (needs jq, pdflatex + bibtex).
 	cd docs && pdflatex -interaction=nonstopmode -halt-on-error MODERNIZATION_CASE_STUDY.tex >/dev/null && bibtex MODERNIZATION_CASE_STUDY >/dev/null && pdflatex -interaction=nonstopmode -halt-on-error MODERNIZATION_CASE_STUDY.tex >/dev/null && pdflatex -interaction=nonstopmode -halt-on-error MODERNIZATION_CASE_STUDY.tex >/dev/null

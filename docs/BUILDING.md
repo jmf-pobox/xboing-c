@@ -166,6 +166,9 @@ Key targets:
 | `make golden-all` | Capture all attract screen goldens |
 | `make modern-screen` | Capture modern screenshots |
 | `make visual-check` | LLM-based visual comparison |
+| `make docs-pdf` | Rebuild the reports from the stored data with Python 3, jq, pdfLaTeX and BibTeX |
+| `make study-check` | Reconstruct historical measurements in temporary Linux builds; see [study prerequisites](study/README.md) |
+| `make study-github` | Compare the recorded merge and review data against GitHub with authenticated `gh` |
 
 ## Toolchain
 
