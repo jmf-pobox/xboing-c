@@ -53,12 +53,17 @@ jobs:
           if [[ "$BASE" =~ ^0+$ ]]; then BASE=HEAD^; fi
           nix run .#changed-coverage -- "$BASE"
           cat build/nix/sonar/changed.md >> "$GITHUB_STEP_SUMMARY"
-      - name: Read archived compiler flags without generating files in original
-        run: make sonar-archive
+      - name: Prepare archive headers and compiler commands without OIDC access
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxpm-dev libcmocka-dev libaudio-dev librplay3-dev
+          mkdir -p build/sonar/headers
+          cp -rL /usr/include/{X11,audio,cmocka.h,rplay.h} build/sonar/headers/
+          make sonar-archive
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: archive-commands
-          path: build/sonar/archive.json
+          path: build/sonar/
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -136,11 +141,12 @@ jobs:
         with:
           name: archive-commands
           path: build/sonar
-      - name: Install archive headers and verify the source list
+      - name: Verify archive headers and the complete source list
         if: matrix.scope == 'original'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxpm-dev libcmocka-dev libaudio-dev librplay3-dev
+          for header in X11/xpm.h audio/audiolib.h cmocka.h rplay.h; do
+            test -s "build/sonar/headers/$header"
+          done
           git -C original ls-files -z '*.c' | sort -z > build/sonar/tracked
           jq -e --arg dir "$PWD/original" '
             length > 0 and all(.[]; .directory == $dir and .arguments[0] == "/usr/bin/gcc"

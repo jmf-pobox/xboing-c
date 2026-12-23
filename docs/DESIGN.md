@@ -4787,7 +4787,9 @@ credentials for a short-lived token per project and waits for both
 quality gates. A job without OIDC access runs `scripts/changed-coverage.sh`
 through the Makefile and `flake.nix`. The maintained scanner restores the
 compiler and headers from the signed Nix cache using CMake's compilation
-database. The archive keeps automatic C configuration. Both scans use
+database. The archive uses the Linux compiler flags from its Makefile
+and a command for every tracked C source, including alternate audio
+backends. Header preparation runs without OIDC access. Both scans use
 the same revision.
 
 Both projects retain their own `previous_version` period with

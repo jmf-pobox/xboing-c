@@ -56,8 +56,30 @@ The macOS job sends the formula report to the maintained scan. The Linux
 coverage job sends CMake's compilation database and the C and Python reports.
 The scanner checks the revision and restores the compiler and headers
 from the signed Nix cache without running the project build. C tests and fuzz
-harnesses remain in the source analysis. The original scan uses automatic
-C configuration and receives no coverage reports.
+harnesses remain in the source analysis. The original scan receives no
+coverage reports.
+
+### Archive analysis and scanner warnings
+
+`make sonar-archive` writes `build/sonar/archive.json` on Linux. It reads
+the compile recipe with `make -Bn` and lists every tracked C file under
+`original/`, including the standalone tests and alternate audio drivers.
+The coverage job supplies X11, Xpm, CMocka, NAS and RPlay headers. The
+scanner checks the command list against Git before requesting a token.
+Compare the number of fully analyzed files and the statement parsing
+statistics in the archive log. A fully analyzed file can have parse errors.
+
+Linux lacks historical SDKs such as IRIX audio, Sun multimedia and BSD
+`sys/sblast.h`. The alternate drivers stay in scope. Their quoted project
+headers are separate from system headers, particularly SGI `<audio.h>`.
+Missing SDKs and incompatible declarations limit how much Sonar can parse.
+
+The scanner warns when the organization lacks the optional
+[cryptography inventory](https://docs.sonarsource.com/sonarqube-cloud/advanced-security/cryptographic-posture).
+SonarQube Cloud controls this feature. The Ruby analyzer also reports
+duplication data for `tests/test_formula.rb`. The scanner discards that
+data because duplication is measured on production sources. Keep the
+file classified as a test and retain the formula coverage import.
 
 Both scans check out the PR head and require it to include the target
 revision. Run `make sonar-base COVERAGE_BASE=origin/master` to check this

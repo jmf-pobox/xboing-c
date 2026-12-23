@@ -30,7 +30,12 @@ class SonarScope(unittest.TestCase):
             args = entry["arguments"]
             self.assertEqual(args[0], "/usr/bin/gcc")
             self.assertIn('-DLEVEL_INSTALL_DIR="../levels"', args)
-            self.assertIn("-I./include", args)
+            if entry["file"].startswith("audio/"):
+                self.assertIn("-iquote./include", args)
+                self.assertNotIn("-I./include", args)
+                self.assertIn(f'-DAUDIO_FILE="{entry["file"]}"', args)
+            else:
+                self.assertIn("-I./include", args)
             self.assertEqual(args[-2:], ["-c", entry["file"]])
 
     def test_reject_unexpected_archive_recipe(self):
