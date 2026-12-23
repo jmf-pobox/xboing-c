@@ -24,12 +24,14 @@
  * Requires: SDL_VIDEODRIVER=dummy, SDL_AUDIODRIVER=dummy
  */
 
+#include <errno.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include <cmocka.h>
@@ -99,11 +101,14 @@ static void test_next_level_title_boundary(void **vstate)
 {
     fixture_t *f = *vstate;
     game_ctx_t *ctx = f->ctx;
-    char dir[] = "title-XXXXXX";
+    assert_true(mkdir(".tmp", 0700) == 0 || errno == EEXIST);
+    char dir[] = ".tmp/title-XXXXXX";
     assert_non_null(mkdtemp(dir));
     char path[128];
     snprintf(path, sizeof(path), "%s/level02.data", dir);
     FILE *file = fopen(path, "w");
+    if (!file)
+        rmdir(dir);
     assert_non_null(file);
     char title[77];
     memset(title, 'A', sizeof(title) - 1);
@@ -111,12 +116,16 @@ static void test_next_level_title_boundary(void **vstate)
     fprintf(file, "%s猫\n120\n", title);
     for (int row = 0; row < LEVEL_GRID_ROWS; ++row)
         fputs("r........\n", file);
-    assert_int_equal(fclose(file), 0);
-    memcpy(ctx->paths.xboing_levels_dir, dir, sizeof(dir));
-    ctx->level_number = 1;
-    game_rules_next_level(ctx);
+    int result = fclose(file);
+    if (result == 0)
+    {
+        memcpy(ctx->paths.xboing_levels_dir, dir, sizeof(dir));
+        ctx->level_number = 1;
+        game_rules_next_level(ctx);
+    }
     unlink(path);
     rmdir(dir);
+    assert_int_equal(result, 0);
     assert_int_equal(ctx->level_number, 2);
     assert_int_equal(strlen(level_system_get_title(ctx->level)), 79);
     /* Reserve both separators and never display a partial UTF-8 character. */
