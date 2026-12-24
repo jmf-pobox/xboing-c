@@ -92,5 +92,5 @@ Recommended order after this doc:
 Reference material, as needed:
 
 - [docs/SPECIFICATION.md](docs/SPECIFICATION.md) — technical spec of the original game's 16 subsystems
-- [docs/MODERNIZATION_CASE_STUDY.tex](docs/MODERNIZATION_CASE_STUDY.tex) — modernization case study: method, tooling, outcomes
+- [AI-Assisted Software Modernization: XBoing II](docs/MODERNIZATION_CASE_STUDY.pdf) — implementation methods, test procedures and results
 - [docs/DESIGN.md](docs/DESIGN.md) — architecture decision records

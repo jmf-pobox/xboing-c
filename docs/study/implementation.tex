@@ -1,0 +1,359 @@
+\begin{center}
+	{\LARGE\bfseries AI-Assisted Software Modernization: XBoing II\par}
+	\medskip
+	December 2026
+\end{center}
+
+\section{Introduction}
+
+XBoing II is a C application originally developed for X11. Justin C.\ Kibell
+released version 2.4 in 1996. The modernization replaced the X11 display,
+input and platform-specific audio implementations with SDL2. The port
+retained the original level format, all 80 levels and the scoring rules.
+Version 2.5.3 runs on Linux and macOS.
+
+Development began with a parallel build system, automated characterization
+tests and the extraction of platform-independent C modules. These changes
+allowed individual subsystems to be replaced and tested while the original
+implementation remained available for comparison.
+
+AI agents performed dependency analysis, implementation, test development
+and code review. Maintainers selected reference cases, specified acceptance
+criteria and authorized changes to behavior. Verification included unit
+and integration tests, bounded model checking, comparisons with the X11
+executable and installation tests on each supported platform.
+
+\subsection{Implementation scope}
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}lXX@{}}
+		\toprule
+		Subsystem           & X11 implementation                            & SDL2 implementation                                            \\
+		\midrule
+		Build               & Makefile and Imake                            & CMake targets and Make commands                                \\
+		Display             & Xlib windows and graphics contexts            & SDL2 renderer and logical regions                              \\
+		Graphics            & XPM pixmaps                                   & PNG textures via SDL2\_image                                   \\
+		Fonts               & X11 bitmap fonts                              & Bundled TrueType fonts via SDL2\_ttf                           \\
+		Audio               & Platform-specific drivers and Sun audio files & SDL2\_mixer and WAV files                                      \\
+		Collision detection & Client-side Xlib region operations            & Rectangle and triangle intersection tests in C                 \\
+		Storage             & Compiled paths and binary records             & XDG directories, versioned JSON and a shared Debian score file \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+\subsection{Compatibility criteria}
+The reference implementation defines the expected behavior for unchanged
+operations. Exceptions include mid-flight save restoration, input mappings
+and platform-specific storage permissions. Each exception has a separate
+architecture decision record in \filename{docs/DESIGN.md} and is tested
+against the revised requirement.
+
+\clearpage
+\section{Test scaffolding}
+
+The original build coupled file parsing, game state, graphics and audio.
+Running a test of one operation required identifying which dependencies
+affected its result and which were needed only to link the executable.
+
+\subsection{Build configuration}
+The project added CMake alongside the existing Makefile. Separate debug
+and sanitizer configurations allowed the same source files to run with
+AddressSanitizer and UndefinedBehaviorSanitizer. CTest registered the test
+executables. CMocka supplied assertions and per-test setup and teardown.
+Xvfb provided a virtual X server for tests that required a window.
+
+The initial configuration supported three levels of isolation:
+\begin{enumerate}[nosep]
+	\item Compile a calculation directly into a test executable without
+	      linking the display, input or audio libraries.
+	\item Link selected application modules with substitutes for external
+	      functions. Retain all code responsible for the result under test.
+	\item Run the application with a display server and capture its output
+	      when window state or rendering affects the result.
+\end{enumerate}
+
+\subsection{Characterization of the original level parser}
+\code{ReadNextLevel} accepts a display, a window, a file path and a drawing
+flag. The test disabled drawing and linked the original file, block, level
+and error modules. The linker still required definitions for the X11 calls
+in those modules. Setting the time limit also invoked a window operation
+even when drawing was disabled.
+
+The test supplied a no-op implementation of \code{XClearWindow} and a
+placeholder region handle for \code{XPolygonRegion}. The parser never
+dereferenced the handle. This configuration was sufficient for testing
+the loaded grid. It could not validate region geometry or rendering.
+
+\begin{lstlisting}[language=C,numbers=none]
+/* Combined assertions from original/test_level_parse.c */
+int ok = ReadNextLevel(NULL, (Window)0, path, 0);
+assert_int_equal(ok, 1);
+assert_string_equal(levelTitle, "Genesis");
+assert_int_equal(GetLevelTimeBonus(), 120);
+\end{lstlisting}
+
+The input was \filename{levels/level01.data}. The fixture reset the frame
+counter, title and block array before each test. Other cases covered the
+last level, empty cells, block counters and missing files. Resetting the
+title prevented a value retained from a previous load from satisfying
+the assertion. This use of existing behavior as a regression baseline
+follows the characterization testing method described by Feathers
+\citep{feathers2004}.
+
+\clearpage
+\section{Extraction of pure C functions}
+
+\subsection{Score calculation}
+The original \code{ComputeScore} function reads two global flags. Its
+caller adds the result to a global score. A separate routine in the same
+file draws the score in an X11 window (\filename{original/score.c:174--198}).
+The extraction retained the arithmetic and branch order. It replaced the
+global reads with parameters and left the update and display operations
+in the caller and renderer.
+
+\begin{lstlisting}[language=C,numbers=none]
+/* src/score_logic.c, comments omitted */
+u_long score_apply_multiplier(u_long inc, int x2_active, int x4_active)
+{
+    if (x2_active)
+        inc *= 2;
+    else if (x4_active)
+        inc *= 4;
+
+    return inc;
+}
+\end{lstlisting}
+
+The function reads no mutable global state and has no side effects.
+The same \code{score\_logic} library supplies the game and the test
+executable. The library has no X11 or SDL dependency.
+
+\subsection{Verification of branch precedence}
+The table compares the original rule with a test mutation that replaces
+\code{else if} with a second independent \code{if}. The input increment
+is 100 in every case.
+
+\begin{center}\small
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrr@{}}
+		\toprule
+		Double flag & Quadruple flag & Original result & Mutated result \\
+		\midrule
+		Off & Off & 100 & 100 \\
+		On & Off & 200 & 200 \\
+		Off & On & 400 & 400 \\
+		On & On & 200 & 800 \\
+		\bottomrule
+	\end{tabular*}
+\end{center}
+
+Only the case with both flags enabled distinguishes the implementations.
+The mutation failed \code{test\_multiplier\_both\_x2\_wins}. The other
+15 scoring tests passed. All 16 passed with the original branch order.
+Appendix~\ref{sec:reproduction} contains the commands for this comparison.
+
+\subsection{Boundary selection}
+The scoring tests also evaluate values immediately below and at the
+100,000-point extra-life threshold. Bonus tests distinguish a coin count
+equal to the maximum from a count above it. These cases detect changes
+in comparison operators that leave typical inputs unaffected.
+
+\clearpage
+\section{State ownership and module interfaces}
+
+\subsection{Calculation and state changes}
+The function \code{score\_extra\_life\_threshold} returns the integer
+quotient of the score and 100,000. Awarding an extra life also requires
+the previous threshold. The X11 implementation stored that value in a
+static local variable (\filename{original/level.c:370--382}). The SDL2
+implementation stores it in the score object.
+
+\code{score\_system\_set} initializes the score and threshold without
+issuing an award. \code{score\_system\_add} updates the score, compares
+the thresholds and invokes the extra-life callback on an increase.
+The table reports a standalone test of both functions. The fourth operation
+sets the score directly to simulate restoration; it does not read a file.
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+		\toprule
+		Operation          & Score   & Threshold & Cumulative awards \\
+		\midrule
+		Initialize         & 99,999  & 0         & 0                 \\
+		Add one point      & 100,000 & 1         & 1                 \\
+		Add one point      & 100,001 & 1         & 1                 \\
+		Set restored value & 150,000 & 1         & 1                 \\
+		Add 50,000 points  & 200,000 & 2         & 2                 \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+The following program checks the cumulative callback count after each
+operation. Compile with \code{cc -Iinclude probe.c src/score\_system.c
+	src/score\_logic.c -o probe} and run \code{./probe}.
+
+\begin{lstlisting}[language=C,numbers=none,basicstyle=\ttfamily\footnotesize]
+#include <assert.h>
+#include <stddef.h>
+#include "score_system.h"
+static void award(u_long score, void *p) { (void)score; ++*(int *)p; }
+int main(void) {
+    int n = 0;
+    score_system_callbacks_t cb = { .on_extra_life = award };
+    score_system_t *s = score_system_create(&cb, &n, NULL);
+    assert(s);
+    score_system_set(s, 99999);       assert(n == 0);
+    score_system_add(s, 1, NULL);     assert(n == 1);
+    score_system_add(s, 1, NULL);     assert(n == 1);
+    score_system_set(s, 150000);      assert(n == 1);
+    score_system_add(s, 50000, NULL); assert(n == 2);
+    score_system_destroy(s);
+}
+\end{lstlisting}
+
+\subsection{Ball physics}
+The ball module owns the array of balls and their movement states. The
+caller supplies a structure containing the current simulation tick, speed,
+paddle position and velocity, dimensions and active effects. These values
+replace reads of external game variables.
+
+The callback interface separates queries from notifications. The module
+queries collision regions and available cells. A block-hit callback returns
+one of three results: bounce, absorption or teleportation. Other callbacks
+report score changes, sounds, messages and lifecycle events. The renderer
+reads a separate snapshot of each ball's position and animation state.
+
+A unit test can supply a collision result and verify the resulting velocity,
+score and event count without loading textures or opening an audio device.
+The stateful module uses C structures and callbacks. Its individual
+arithmetic functions can be tested independently of the module lifecycle.
+The interface is defined in \src{include/ball_system.h} (\adref{015}).
+
+\clearpage
+\section{Incremental replacement and integration}
+
+\subsection{Dependency order}
+The original ball code called \code{XRectInRegion} to identify the face
+of a block involved in a collision (\filename{original/ball.c:1387--1447}).
+The port introduced a callback for the result of that query. The ball
+response could then be tested before the replacement block geometry
+was available. The grid implementation subsequently supplied the callback.
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}p{3.3cm}XX@{}}
+		\toprule
+		Component               & Implementation                                                    & Verification                                                                 \\
+		\midrule
+		Ball arithmetic         & Isolated velocity normalization and collision calculations.       & Compare both components of each resulting velocity, including sign.          \\
+		Ball lifecycle          & Allocated and released slots in the ball array.                   & Fill the array, reject an additional ball and reuse a released slot.         \\
+		Wall and paddle contact & Advanced the simulation using supplied paddle values.             & Check a bounce, a miss and a sticky catch separately.                        \\
+		Block contact           & Supplied the collision face and block response through callbacks. & Check bounce, absorption and teleportation independently.                    \\
+		Grid geometry           & Replaced Xlib region queries with C geometry functions.           & Check edge and corner contacts and adjacent occupied blocks.                 \\
+		Game integration        & Connected level loading, rendering, input and scoring.            & Confirm that a hit changes the grid, score and rendered output consistently. \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+Pull requests \#34--36 separated ball management, wall and paddle
+interaction, and block and multiball collisions. Pull request \#37
+introduced the block grid. Integration proceeded from a static level
+display to playable levels and the demonstration cycle (\#65--67).
+
+\subsection{Repeated initialization}
+Starting a game after the demonstration cycle left the ball and paddle
+out of sync. Tests that entered play directly from a new process did not
+exercise this transition. The correction reset the grid, score, lives,
+paddle and ball on entry from the demonstration screens (\#68).
+
+For a stateful operation, the integration test should include a second
+invocation after completion, cancellation and failure. Each invocation
+should verify both the values that persist and the values that must be
+reset. Starting a new process between invocations removes the state needed
+to detect this class of error.
+
+\clearpage
+\section{AI-assisted implementation and review}
+
+\subsection{Assignment specification}
+The project used separate implementation and evaluation assignments.
+An assignment identified the source routines, permitted files, required
+behavior and tests. The following example concerns two block types that
+animated in place in the SDL2 port. The X11 version also changed their
+grid positions. A level containing an isolated moving block reproduced
+the difference.
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}p{3.2cm}X@{}}
+		\toprule
+		Field                 & Moving-block assignment and acceptance criteria                                                                 \\
+		\midrule
+		Reference             & \filename{original/blocks.c:1220--1256, 1364--1421, 1448--1474}.                                                \\
+		Change scope          & \filename{src/block\_system.c}, \filename{include/block\_system.h} and \filename{src/game\_modes.c}.            \\
+		Required behavior     & A roamer moves to an adjacent free cell. A drop block descends by one row. A block moves at most once per tick. \\
+		Excluded destinations & Occupied or exploding cells, cells containing an active ball and rows 15--17 on the zero-based 18-row grid.     \\
+		Preserved behavior    & Scoring, level format, artwork and the simulation clock.                                                        \\
+		Verification          & Compare free and obstructed destinations, check the source and destination cells and enforce the row limit.     \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+The original routine generated five eye positions but defined four
+movement directions. One value reused offsets from an earlier block.
+Treating that value as stationary would omit approximately one fifth of
+move attempts. The port maps the fifth value to left. This preserves the
+frequency of attempts while removing dependence on scan order
+(\adref{070}).
+
+\subsection{Independent acceptance test}
+The grid scan visits rows in increasing order. After a drop, the destination
+cell may be visited again in the same tick. The implementation assigns the
+relocated block a future deadline. The test places two drop blocks in row
+5 and a red block below the second. It advances until the first departure,
+with a limit of 2,500 ticks.
+
+The test requires the first source cell to be empty, the cell immediately
+below it to hold the drop block, and both cells in the obstructed column
+to remain unchanged. Stopping at the first departure distinguishes a
+double move in one tick from two valid moves in successive intervals.
+See \src{tests/test_block_system.c}.
+
+\clearpage
+\section{Verification of generated changes}
+
+\subsection{Review responsibilities}
+The project used local code inspection, separate evaluation of acceptance
+criteria and hosted pull request review. An additional review by a model
+can reproduce an error in the original interpretation. Independent inputs
+and executable comparisons provide a separate check on that interpretation
+\citep{fagan1976,boehm2001,huang2024}.
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}p{3.1cm}XX@{}}
+		\toprule
+		Operation           & Agent output                                                  & Maintainer verification                                                              \\
+		\midrule
+		Dependency analysis & Entry points, callers, data dependencies and external writes. & Trace a real input through the process. Confirm the files and services accessed.     \\
+		Test construction   & Fixture, expected result and a failing example.               & Confirm the expected result with the reference program or an approved specification. \\
+		Module extraction   & Implementation, interface and regression results.             & Compare outputs and side effects. Inspect changes to tolerances and test data.       \\
+		Integration         & Repeatable execution through the application entry point.     & Check restart, cancellation and repeated invocation.                                 \\
+		Delivery            & Build identity, package and installation logs.                & Verify the distributed artifact, permissions, upgrade and recovery procedures.       \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+\subsection{Assertion specificity}
+An early collision test accepted a change in either velocity component.
+It could therefore pass when the direction was incorrect. The revised
+test fixes the ball positions at $(200,50)$ and $(210,50)$ and the initial
+velocities at $(14,0)$ and $(-14,0)$. It checks the resulting velocities
+$(14,1)$ and $(-14,-1)$ individually.
+
+The vertical components result from a legacy calculation that subtracts
+a vertical coordinate from a horizontal coordinate. The extraction
+preserved this behavior for compatibility. The test documents the result
+of the original calculation. A change to the physics requires a separate
+decision and a revised expected result (\src{tests/test_ball_math.c}).
+
+The project records establish which changes were merged and which tests
+ran. They do not establish the proportion of code written by AI or a
+development cost reduction. A cost comparison would require equivalent
+tasks and measurements of implementation time, review, rework and
+integration defects with and without AI assistance.

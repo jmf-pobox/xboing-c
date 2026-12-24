@@ -1,6 +1,8 @@
 # Reproducing the XBoing modernization study
 
-The [PDF](../MODERNIZATION_CASE_STUDY.pdf) compares three committed trees.
+The [technical report](../MODERNIZATION_CASE_STUDY.pdf) covers the implementation,
+test procedures and release results. The [measurement supplement](measurements.tex)
+compares three committed trees and documents how the historical counts were reconciled.
 The original [September measurements](../metrics.json) remain available
 for comparison. Their version field tracks the game release independently.
 
@@ -11,6 +13,18 @@ for comparison. Their version field tracks the game release independently.
 | [288](https://github.com/jmf-pobox/xboing-c/pull/288) | `5b39392` | December 23, after the 2.5.3 release and verification |
 
 ## Build and check
+
+To build the supplementary tables and methods as `build/study/measurements.pdf`:
+
+```bash
+make docs-gen
+mkdir -p build/study
+(
+  cd docs
+  pdflatex -halt-on-error -output-directory=../build/study study/measurements.tex
+  pdflatex -halt-on-error -output-directory=../build/study study/measurements.tex
+)
+```
 
 Run from the repository root. `make docs-gen` renders [comparison.tex](comparison.tex)
 from [measurements.json](measurements.json) using Python 3. It also runs

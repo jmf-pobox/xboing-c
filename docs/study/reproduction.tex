@@ -1,0 +1,56 @@
+\section{Reproduction of the test harness and scoring test}
+\label{sec:reproduction}
+
+The following procedure uses the February 2026 source tree at commit
+\code{a5d5de0}. It requires a full Git checkout, Bash, the Linux native
+build dependencies in \filename{docs/BUILDING.md}, and the X11 and Xpm
+development headers. On Ubuntu the additional packages are
+\code{libx11-dev} and \code{libxpm-dev}. The temporary directory contains
+both the unmodified sources and a separate copy of the altered function.
+
+\begin{lstlisting}[language={},numbers=none,basicstyle=\ttfamily\footnotesize,upquote=true]
+(
+  set -eo pipefail
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  git archive a5d5de0 | tar -xf - -C "$work"
+  cd "$work"
+  unset DISPLAY WAYLAND_DISPLAY
+  cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+  cmake --build build --target test_score test_level_parse test_ball_math test_blocks
+  ctest --test-dir build -R '^test_(score|level_parse|ball_math|blocks)$' -V
+  sed 's/else if (x4_active)/if (x4_active)/' src/score_logic.c > changed.c
+  cc -Iinclude tests/test_score.c changed.c -lcmocka -o changed-test
+  if ./changed-test > result 2>&1; then echo 'Unexpected pass'; exit 1; fi
+  grep -E 'FAILED.*test_multiplier_both_x2_wins' result
+  ./build/tests/test_score
+)
+\end{lstlisting}
+
+\subsection{Observed results}
+\begin{center}\small
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrl@{}}
+		\toprule
+		Executable & Passed & Failed & Condition \\
+		\midrule
+		\code{test\_ball\_math} & 16 & 0 & Original calculation tests \\
+		\code{test\_score} & 16 & 0 & Original branch precedence \\
+		\code{test\_level\_parse} & 15 & 0 & X11 functions replaced at link time \\
+		\code{test\_blocks} & 28 & 0 & Grid and block definitions \\
+		\midrule
+		\code{changed-test} & 15 & 1 & Both multipliers applied \\
+		\code{test\_score} & 16 & 0 & Unmodified control repeated \\
+		\bottomrule
+	\end{tabular*}
+\end{center}
+
+The first four executables passed 75 cases without a display. The
+altered calculation returned 800 instead of 200. The final control
+confirmed the original result. These counts refer to the selected
+historical tests. The December Linux build registered \StudyLastTests{}
+CTest entries, each of which can contain multiple test cases.
+
+The current Linux checkout provides \code{nix run .\#test} for CTest,
+\code{nix run .\#visual} for gameplay comparisons and
+\code{nix run .\#automation} for isolated launch, replay and generated
+scenario tests. These commands use the committed reference images.

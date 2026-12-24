@@ -1,0 +1,465 @@
+\clearpage
+\section{Simulation timing and input processing}
+
+\subsection{Time as a test input}
+The game loop accepts elapsed time in milliseconds and converts it to
+microseconds. It accumulates the elapsed time, executes one update per
+complete tick and retains the remainder. The interval is
+\[
+	t_{\mathrm{tick}} = 1{,}500\,(10-s)\ \mathrm{microseconds},
+	\qquad s\in\{1,\ldots,9\}.
+\]
+At the default speed $s=5$, a tick takes 7.5 ms. Starting with an empty
+accumulator, \code{sdl2\_loop\_update(loop, 30)} executes four ticks.
+The loop limits each call to ten ticks and discards any excess time at
+that limit. Resuming after a pause clears the accumulator. Tests supply
+elapsed time directly, eliminating dependence on operating system sleep
+accuracy (\adref{013}).
+
+The original default interval was also 7.5 ms. The runtime delay was
+$5\times5\times300$ microseconds (\filename{original/main.c:155--160}
+and \filename{original/misc.c:102--108}). The automatic launch delay
+of 3,000 ticks therefore corresponds to 22.5 seconds in both designs.
+The comparison established that no change to the default launch interval
+was required (\adref{071}).
+
+\subsection{Single actions and continuous input}
+One displayed frame can contain several simulation ticks. A key press
+processed once per tick could trigger several screen transitions in the
+same frame. The port processes single actions once per frame. Continuous
+movement uses the held-key state during simulation updates.
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}p{3.3cm}XX@{}}
+		\toprule
+		Case                & Test input                                                                          & Required result                                  \\
+		\midrule
+		Screen transition   & One Space press on the title screen followed by multiple updates.                   & One transition to the instructions screen.       \\
+		Ball launch         & Three balls held on a sticky paddle, one Space press and four updates in one frame. & One active ball and two waiting balls.           \\
+		Single-ball control & One waiting ball and one press.                                                     & The waiting ball becomes active.                 \\
+		Pause               & Pause, supply elapsed time, then resume.                                            & No accumulated movement from the pause interval. \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+The three-ball test detects repeated processing because additional balls
+remain eligible after the first launch. The single-ball case alone cannot
+detect this error. The title-screen destination is a separate change to
+the original input mapping (\adref{053}).
+
+\clearpage
+\section{Formal verification of state transitions}
+
+The project used Z specifications and the ProB model checker for
+properties affected by sequences of operations. Each model represents a
+limited set of state variables. A search for the negation of a safety
+property identifies transitions that violate it. The property must remain
+observable during the search. Adding it as a precondition could exclude
+the transition being investigated \citep{newcombe2015}.
+
+\subsection{Ammunition count}
+The original game represents unlimited ammunition by a flag and a count
+of 21, one above the normal maximum. Firing leaves this count unchanged.
+The original display draws the stored count
+(\filename{original/blocks.c:1588--1593}, \filename{original/level.c:324--334}).
+The initial SDL2 renderer suppressed the icons when the flag was set and
+otherwise capped the count at 20. The bonus calculation used the stored
+count. Collecting unlimited ammunition and entering the bonus screen
+therefore produced a displayed count of zero and a bonus count of 21.
+
+The required invariant at bonus entry is
+\[
+	\mathrm{inBonus}\ \Rightarrow\ \mathrm{displayedAmmo}=\mathrm{bonusAmmo}.
+\]
+The \code{Gun} schema includes this condition. Operations using
+$\Delta\mathrm{Gun}$ constrain both the initial and resulting states.
+The 45 states visited by ProB therefore describe the constrained model.
+The search excludes violations by construction and cannot independently
+verify the condition. The corrected renderer reads the stored count
+without a cap or a separate unlimited case. C regression tests check the
+value 21 and agreement with the bonus calculation (\adref{063}).
+
+\subsection{Screen transitions}
+The screen model covered three independent conditions. The counts below
+refer to the states explored in each corrected model configuration.
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}XrX@{}}
+		\toprule
+		Required condition                                                               & States & Implementation change                                                                            \\
+		\midrule
+		Gameplay requires a loaded board.                                                & 76     & A failed level load returns to the title screen instead of triggering a bonus for an empty grid. \\
+		An empty shared table must not hide available personal entries.                  & 138    & The high-score display selects the personal table when the shared table is empty.                \\
+		Demonstration screens other than the high-score screen require an inactive game. & 90     & Entry to the title screen clears the active-game flag.                                           \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+The model results apply to the specified transitions and bounds. The
+corresponding implementation tests run in \src{tests/test_integration_modes.c}.
+The specifications are \filename{docs/bullet\_ammo.tex} and
+\filename{docs/specs/2026-07-04-screen-state-machine.tex}.
+
+\clearpage
+\section{Rendering equivalence}
+
+\subsection{Reference capture}
+The reference driver executes the X11 update and drawing routines at
+specified ticks. \code{XGetImage} reads the mapped play window. The
+driver stores selected regions as lossless PNG files. Both implementations
+use a solid background for these comparisons. The test requires exact
+pixel equality within each region.
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}Xrrl@{}}
+		\toprule
+		Selected region        & Before & After & Reference under \filename{original/} \\
+		\midrule
+		Red Killer ball        & 316    & 0     & \filename{ball.c:390--422}           \\
+		Normal ball at tick 15 & 83     & 0     & \filename{ball.c:390--422}           \\
+		First explosion grid   & 7,387  & 0     & \filename{blocks.c:863--968}         \\
+		Bullet at top edge     & 36     & 0     & \filename{gun.c:173--215}            \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+The values are counts of differing pixels before and after the changes
+in pull request \#271. All 33 sampled regions matched after correction.
+The samples include 22 ball images at speeds 1 and 9, three explosion
+grids, one paddle contact, three bullet impacts at specified ticks and
+four frames covering two collision paths for the moving character.
+The bullet impact is present at tick 336 and absent at 337. Testing both
+frames distinguishes an incorrect duration from a positioning error.
+
+\subsection{Translation of the playfield}
+The original implementation moved an X11 child window during an
+explosion (\filename{original/sfx.c:277--316}). SDL2 draws the playfield
+and status display in one window. The replacement applies a displacement
+to the playfield background, objects, border and clipping rectangle.
+The status display retains its coordinates.
+
+Separate SDL frame tests compare the displaced playfield and the fixed
+status display. Additional cases check disabled effects, pause and reset
+on a new board. The port retains the immediate removal of matching blocks
+by dynamite. The original scheduled removal for a later hit. The port
+starts a 70-tick displacement effect only when the operation removes a
+block (\adref{079}).
+
+\subsection{Source and display discrepancies}
+The X11 bonus routine calls two drawing functions before unmapping a
+child window (\filename{original/bonus.c:215--218}). Neither the border
+nor the title was visible in the 32 captured outputs from four scenarios.
+The SDL2 implementation follows the captured output (\adref{039}).
+
+\clearpage
+\section{Save restoration and automated replay}
+
+The original load routine reset the paddle and placed a new ball on it
+(\filename{original/file.c:217--237}). Version 2 of the SDL2 save format
+restores the position, velocity and state of a moving ball. This is an
+intentional compatibility change (\adref{038}). The save files also
+provide test fixtures for operations that otherwise require extended
+gameplay to reproduce.
+
+\subsection{Test procedure}
+\begin{enumerate}
+	\item Create a temporary home and data directory. Isolate both because
+	      existing save files in the home directory take precedence over the XDG
+	      data directory. Start a private Xvfb display with its own authentication
+	      cookie and use dummy audio.
+	\item Run the C replay harness with a specified seed and signed number
+	      of paddle movement ticks. Save the game with a ball in motion. Compare
+	      the restored simulation state with the recorded checkpoints.
+	\item Start a separate instance of the ordinary executable with
+	      \code{-load}. Capture the pause message, resume play, pause again and
+	      verify the visible state. Test the quit dialogue through the application.
+	\item Retain the scenario, observed checkpoints, screenshots and logs.
+	      Replay in a new directory so the original evidence remains available.
+\end{enumerate}
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[box/.style={draw,rounded corners,align=center,text width=3.8cm,
+				minimum height=1.25cm,font=\small},arrow/.style={-{Stealth},thick}]
+		\node[box] (a) at (0,0) {C replay harness\\Seed and input ticks};
+		\node[box] (b) at (5,0) {Temporary profile\\Version 2 save files};
+		\node[box] (c) at (10,0) {SDL2 executable\\\code{xboing -load}};
+		\node[box] (d) at (0,-2) {Simulation checks\\Ball, paddle and score};
+		\node[box] (e) at (10,-2) {Display checks\\Pause, resume and quit};
+		\node[box] (f) at (5,-2) {Run directory\\Scenario and results};
+		\draw[arrow] (a) -- (b); \draw[arrow] (b) -- (c);
+		\draw[arrow] (a) -- (d); \draw[arrow] (c) -- (e);
+		\draw[arrow] (d) -- (f); \draw[arrow] (e) -- (f);
+	\end{tikzpicture}
+	\caption{Simulation and process-level checks use the same saved state.}
+\end{figure}
+
+The Linux automation suite includes 16 generated scenarios. A separate
+stress test repeated the live scenario five times with matching checkpoints.
+The three desktop reference regions allow up to 1\% of pixels to differ
+by more than 8\% in grayscale intensity. This tolerance applies only to
+the desktop comparisons. Simulation checkpoints and the 33 original
+gameplay regions use exact comparisons.
+
+\clearpage
+\section{Rendering performance}
+
+\subsection{Workload and measurements}
+The performance test used release builds on a private $1280\times900$
+Xvfb display. The game and ten CPU workers shared two logical CPUs.
+Two paired trials compared the previous renderer and the optimized
+renderer under the same load. The simulation interval, input handling
+and frame limit remained unchanged (\adref{077}).
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+		\toprule
+		Measurement                                        & Before    & After  \\
+		\midrule
+		Software rendering, 95th-percentile frame interval & 37 ms     & 22 ms  \\
+		Mesa OpenGL, 95th-percentile frame interval        & 32--34 ms & 27 ms  \\
+		Text texture uploads per frame after warmup        & 20        & $<0.1$ \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+\subsection{Text texture reuse}
+The level title, timer and eight power-up labels each use a foreground
+and a shadow (\filename{original/misc.c:122--185}). The SDL2 renderer
+initially rasterized and uploaded both layers of each label every frame.
+The revised implementation reuses textures keyed by font, string and
+color, including alpha. Position is independent of the texture.
+
+Each font context retains up to 64 textures. Labels longer than 95 bytes
+or larger than 16,384 pixels use temporary textures. The two limits
+constrain different resources. A short string at a large font size can
+exceed the area limit. At four bytes per pixel, retained pixel storage
+is bounded by $64\times16{,}384\times4=4$ MiB per context, excluding
+driver overhead. Device reset invalidates the cache. Teardown releases
+the cached textures before destroying the renderer.
+
+\subsection{Blending and background drawing}
+The loader checks image opacity once. Fully opaque images can be copied
+without blending. During gameplay and pause, the renderer skips background
+tiles completely covered by the opaque playfield. It retains partially
+covered tiles at their original positions.
+
+\subsection{Verification}
+Eight fixed-seed frames per renderer matched byte for byte before and after
+the change. Process CPU time per frame decreased by approximately 38\%.
+The three optimizations were measured together. The results do not
+separate their individual contributions or measure input-to-display
+latency on physical hardware. The experiment is recorded in
+\href{https://github.com/jmf-pobox/xboing-c/pull/266}{pull request \#266}.
+
+\clearpage
+\section{File handling and data integrity}
+
+\subsection{Input validation}
+The application handles level titles, paths and persistent records
+according to their use. A display label may be shortened. Shortening a
+path can select a different file. The same validation policy cannot be
+used for both operations.
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}p{2.7cm}XX@{}}
+		\toprule
+		Input        & Required behavior                                                                  & Regression case                                                                                                            \\
+		\midrule
+		Level title  & Preserve complete UTF-8 characters and both separators. Remove control characters. & A multibyte character begins near the end of an 80-byte buffer. Reserve four bytes for separators and one for termination. \\
+		File path    & Accept the complete validated path or reject it.                                   & Reject a parent component after a valid directory name. Verify that the destination contains no usable prefix.             \\
+		Texture name & Check the directory offset and separator within the supplied capacity.             & Reject an offset inside a directory name, one beyond the buffer and an unterminated path.                                  \\
+		Score file   & Retain a nonempty shared table if parsing fails or its version is unsupported.     & Attempt an update and compare the original file contents afterward.                                                        \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+\subsection{Personal files}
+The original level and score writers opened their destinations directly
+(\filename{original/file.c:274}, \filename{original/highscore.c:946}).
+A regression test demonstrated that a symbolic link could redirect a
+level write. The replacement creates a private temporary file in the
+destination directory, closes it and renames it using the same directory
+descriptor. New directories use mode 0700 and files use 0600. Existing
+parent directories retain their permissions. Each replacement is atomic;
+the two files that constitute a save are separate updates.
+
+\subsection{Shared files}
+The Debian installation uses the \code{games} group for shared scores.
+The writer locks a separate lock file and updates the checked score file
+in place to retain its inode, owner and group. An interrupted write can
+leave partial data. Recovery requires a known good copy. The setgid
+installation ignores \code{XBOING\_SCORE\_FILE}. An installation test
+confirmed that personal scores remained readable through a linked home
+directory while the shared table remained under \filename{/var/games/xboing/}
+(\adref{075}, \adref{083}).
+
+\clearpage
+\section{Static analysis and runtime verification}
+
+\subsection{Analysis configuration}
+The maintained SDL2 implementation and the X11 reference tree have
+separate SonarQube projects and quality gates. The maintained scan uses
+the compilation database and headers from the instrumented build. It
+includes the C test harnesses because they perform file and memory
+operations. The workflow verifies the source revision of the coverage
+report before importing it.
+
+The build job executes the tests without permission to request a scanner
+identity token. Each scan job uses GitHub OpenID Connect to obtain a
+short-lived credential for one project. Both scan jobs wait for their
+quality gates. The main branch and pull request analyses have different
+comparison periods. Both results are checked after a change to the
+analysis configuration.
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}lX@{}}
+		\toprule
+		Maintained revision                                                                   & Observed result                                                                                                          \\
+		\midrule
+		\href{https://github.com/jmf-pobox/xboing-c/actions/runs/50842503942}{\code{be576d5}} & Main-branch security gate failed. Analysis recorded 71 security findings, nine on new code.                              \\
+		\href{https://github.com/jmf-pobox/xboing-c/actions/runs/51102270619}{\code{3b434e4}} & Three security findings remained overall and zero on new code. Both gates passed.                                        \\
+		\href{https://github.com/jmf-pobox/xboing-c/actions/runs/51155260386}{\code{ec2bb59}} & Three reliability findings in test code were resolved.                                                                   \\
+		\href{https://github.com/jmf-pobox/xboing-c/actions/runs/51210015828}{\code{330258d}} & The remaining security findings were resolved. Main-branch analysis reported a path-handling error.                      \\
+		\href{https://github.com/jmf-pobox/xboing-c/actions/runs/51225378771}{\code{a426584}} & After path and texture bounds checks, the maintained project reported zero open issues.                                  \\
+		\href{https://github.com/jmf-pobox/xboing-c/actions/runs/51380150009}{\code{36691ab}} & Post-release coverage was 88.0\% overall and 84.8\% on new code. Security, reliability and maintainability were rated A. \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+\subsection{Verification outside the scanner}
+The reliability changes included a bound on the 256-entry sound history
+and a test of the 257th append. Correcting ownership of an offscreen
+dialogue buffer eliminated a measured leak of 1,656,000 bytes. Sanitizer
+tests covered the test executables and their teardown paths.
+
+Runtime tracing identified a separate configuration discrepancy in 2.5.3.
+\code{-setup} reported \code{XBOING\_SOUND\_DIR}, but playback opened WAV
+files from another directory. Setting \code{XDG\_DATA\_DIRS} directly on
+the executable selected the intended files. The discrepancy remained
+open at the study cutoff. Static analysis results do not establish
+correct configuration lookup.
+
+\clearpage
+\section{Build reproducibility and distribution}
+
+\subsection{Development environment}
+Nix pins development tools for Linux x86-64, Linux ARM64 and Apple Silicon
+macOS. The Linux build uses GCC 16. The macOS configuration requires
+Clang and compiler-rt 22.1.8 or later. Make supplies the same target
+definitions to the native and Nix builds. Separate build directories
+prevent CMake from reusing compiler and library paths across environments.
+Debian packages and Homebrew bottles use native toolchains.
+
+\subsection{Minimum supported platform}
+The 2.5.1 Debian package required versions of the C library and SDL mixer
+unavailable on Ubuntu 22.04. Building on the oldest supported distribution
+removed those requirements. Three window tests also introduced a
+dependency on SDL 2.24. Running them under Xvfb allowed the package to
+retain the SDL 2.0.18 minimum (\adref{078}).
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}p{3cm}XX@{}}
+		\toprule
+		2.5.3 distribution  & Platform                                                  & Verification                                                                                                            \\
+		\midrule
+		Debian package      & Ubuntu 22.04, 24.04, 26.04 and Debian 13, amd64           & The same package installed and launched on all four systems.                                                            \\
+		Signed APT          & Ubuntu 22.04, amd64                                       & The index signature verified. The downloaded package matched the GitHub artifact byte for byte.                         \\
+		Homebrew bottles    & Apple Silicon macOS 15, 26 and 27; Linux x86-64 and ARM64 & All five binaries passed architecture, version and launch checks.                                                       \\
+		Public Homebrew tap & Clean Linux x86-64 installation                           & The installation receipt confirmed a prebuilt bottle. The executable reported 2.5.3 and remained running until timeout. \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+\subsection{Upgrade ordering}
+Debian orders the existing package version \code{2.4-2} above
+\code{1.0.13-1}. The project resumed the 2.x sequence to allow upgrades
+from both versions. APT selected \code{2.5.0-1} over \code{2.4-2} without
+a Debian epoch. The release workflow checks agreement between the
+CMake version, the Debian changelog and the Git tag. An upgrade from
+2.5.2 to 2.5.3 on Ubuntu 24.04 retained the shared score file contents,
+ownership and permissions.
+
+\clearpage
+\section{Release verification}
+
+\subsection{Installation failures and corrective actions}
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}XXX@{}}
+		\toprule
+		Observed failure                                            & Cause                                                                              & Correction                                                                                     \\
+		\midrule
+		A successful Homebrew installation failed its output check. & Terminal color codes preceded the expected line prefix.                            & Disable color and verify the structured bottle installation receipt.                           \\
+		The public bottle URL returned HTTP 404.                    & The local filename used two hyphens. Homebrew requested a single hyphen.           & Publish the filename in the bottle metadata and verify installation through the public tap.    \\
+		The macOS audio build failed to link.                       & A private transitive dependency caused pkg-config to return an empty library list. & Use imported CMake targets with a pkg-config fallback for companion libraries on Ubuntu 22.04. \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+\subsection{Artifact identity}
+The release workflow built the package from revision \code{a3936ad}.
+Signed build provenance identifies the source repository, revision,
+release tag and workflow. The APT repository signs the package index
+separately. Verification included checking the provenance, validating
+the index with the repository key, downloading the selected package
+and comparing its bytes with the release artifact. An isolated test
+using a temporary key confirmed rejection of a modified index.
+
+The Homebrew release contained five archives and five metadata files.
+Each archive digest matched its JSON record and the published formula.
+Installing a local archive verifies the binary. A separate clean
+installation through the public tap verifies URL resolution, platform
+selection and the absence of a source-build fallback.
+
+\subsection{Release criteria}
+The installation test runs the packaged executable outside the source
+tree, checks its version and waits for a bounded headless launch. An
+early exit can indicate failed initialization even with exit status zero.
+The upgrade test also compares persistent data and permissions.
+
+GitHub publishes the Debian package before the provenance job attaches
+the attestation. APT publication requires successful verification. The
+Homebrew tap update is separate. Completion of all three operations
+must be checked independently.
+
+\clearpage
+\section{Acceptance criteria and limitations}
+
+\subsection{Verification by component}
+Each test configuration covers a specific dependency or interface.
+The following checks apply to the corresponding changes in XBoing.
+
+\begin{center}\small
+	\begin{tabularx}{\linewidth}{@{}p{3.2cm}XX@{}}
+		\toprule
+		Change               & Required comparison                                                 & Additional check                                                                                                   \\
+		\midrule
+		Function extraction  & Original and replacement results for identical inputs.              & Change one branch condition in a temporary copy and verify that the test detects the difference.                   \\
+		State ownership      & State before and after each operation, including callback counts.   & Repeat initialization with previously populated state.                                                             \\
+		Platform replacement & Compare output at specified simulation ticks.                       & Verify that unaffected regions and event counts remain unchanged.                                                  \\
+		Persistent storage   & Compare saved values with the state restored by a separate process. & Check invalid input, file permissions and preservation of existing records.                                        \\
+		Distribution         & Install the published package on each target platform.              & Upgrade an existing installation and verify the downloaded artifact against its signed provenance where available. \\
+		\bottomrule
+	\end{tabularx}
+\end{center}
+
+\subsection{Test environment limitations}
+The keyboard sanitizer test exceeded its 30-second CTest timeout under
+CPU contention. A direct run took 30.28 seconds. Other runs completed
+in 8--21 seconds. The X11 capture suite also recorded intermittent SDL
+initialization failures. Subsequent runs passed all ten capture cases.
+The causes remained unresolved at the December cutoff. These failures
+are tracked separately from differences in game output.
+
+\subsection{Release limitations}
+The public GitHub release can contain a Debian package without its
+attestation if provenance generation fails. The signed APT repository
+requires provenance verification before publication. The public Homebrew
+tap was tested directly on Linux x86-64. The other four prebuilt packages
+were installed and tested from their local archives on the corresponding
+build runners.
+
+The upgrade tests verified forward installation and score preservation.
+They did not establish that a previous executable can read every file
+written by a later version. A rollback procedure must account for both
+the executable and the persisted data format.

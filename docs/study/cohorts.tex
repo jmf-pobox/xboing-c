@@ -1,55 +1,48 @@
 \clearpage
-\section{Three views of the same project}
+\section{Measurements by revision}
 \label{sec:cohorts}
 
-The February milestone said that every epic was complete. The very next
-pull request began wiring the game together. Both statements make sense
-once we specify what was being counted. The boards tracked the work known
-at the time. The integration work exposed another set of questions.
-
-We chose three last-included pull requests so each observation has a
-recoverable source tree. Dates use the author date on the merge commit.
-The first boundary is a proxy for the dated milestone, which did not
-identify its exact commit. In particular, it is \emph{not} the end of
-26 February: PR~\#65 also landed that day.
+Each observation uses a fixed Git revision. Dates refer to the author
+date of the merge commit. The February milestone did not specify a
+revision. Pull request \#64 provides the comparison point before the
+integration work in \#65, which merged on the same date.
 
 \begin{table}[htbp]
-\centering\small
-\caption{Cumulative counts from fixed Git trees. The last column compares
-September with December. A dash means there was no tracked mission ledger.}
-\label{tab:reconstructed}
-\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
-\toprule
- & 26 Feb & 26 Sep & 23 Dec & Change \\
-Last PR & \#64 & \#228 & \#288 & \\
-Revision & \code{a5d5de0} & \code{659c717} & \code{5b39392} & \\
-\midrule
-\StudyRows
-\bottomrule
-\end{tabular*}
+	\centering\small
+	\caption{Cumulative counts from fixed Git trees. The last column compares
+		September with December. A dash means there was no tracked mission ledger.}
+	\label{tab:reconstructed}
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+		\toprule
+		& 26 Feb & 26 Sep & 23 Dec & Change \\
+		Last PR & \#64 & \#228 & \#288 & \\
+		Revision & \code{a5d5de0} & \code{659c717} & \code{5b39392} & \\
+		\midrule
+		\StudyRows
+		\bottomrule
+	\end{tabular*}
 \end{table}
 
 \textbf{November 2025 to February 2026: components.}
 The February tree has 34 C files under \filename{src/} and 14,581 raw
-lines, exactly the milestone's source count. CTest lists \StudyFirstTests{} entries.
+lines, matching the milestone's source count. CTest lists \StudyFirstTests{} entries.
 The February note reports 265 commits and 940 tests. At PR~\#64 we can
-recover \StudyFirstCommits{} reachable commits and \StudyFirstCases{} CMocka registration lines. Local
+identify \StudyFirstCommits{} reachable commits and \StudyFirstCases{} CMocka registration lines. Local
 branches, individual assertions and unreleased work cannot be reconstructed
-from that tree. We preserve the original figures in the milestone record.
+from that tree.
 
 \textbf{Integration through September: behavior.}
-Between PRs \#65 and \#81 the project connected the modules into a game.
-The editor, save format and timing audits followed. Public header code
-fell by \StudyHeaderDrop{} lines while game C code grew by \StudySourceGain{}. An API line count
-alone would have suggested contraction during the largest expansion.
+Integration took place between PRs \#65 and \#81. The February to September
+comparison includes the editor, save format and timing audits. Public header
+code decreased by \StudyHeaderDrop{} lines and game C code increased by \StudySourceGain{}.
 
 \textbf{Late September to December: maintenance.}
-For every net line added to game C files, just over three were added to
-test C files. This is a ratio of changes in two stocks, not a measure of
-labor. It omits the Python runner, shell helpers, fixtures and workflows.
+The net increase in test C code was approximately three times the net
+increase in game C code. This comparison excludes the Python runner,
+shell helpers, fixtures and workflows.
 
 \clearpage
-\subsection{Why the September figures changed}
+\subsection{Reconciliation of September measurements}
 
 \paragraph{Merged work.}
 The original command looked for a parenthesized PR number in each commit
@@ -57,7 +50,7 @@ subject. It found the squash message ending in \code{(\#228)} and missed
 the older form \code{Merge pull request \#89}. Joining the GitHub merge
 commit IDs to reachable Git history recovered \StudyMissedMerges{} such merges: PRs
 \#1--9, \#11, \#20 and \#82--89. The error affected both endpoints
-equally. The original method happened to give the correct increase of \StudyFollowup{}.
+equally. Both methods give an increase of \StudyFollowup{}.
 The highest PR number is a third quantity: two numbers through \#288
 have no merged record into \code{master} in the extract.
 
@@ -70,16 +63,16 @@ all \StudyMiddleTests{} names, enabled that test and added nine. A comparison of
 \StudyLastTests{} would have doubled the observed increase in enabled tests.
 
 \begin{center}\small
-\begin{tabularx}{\linewidth}{@{}r l X@{}}
-\toprule
-Gain & Mechanism & Evidence in the December inventory \\
-\midrule
-5 & Bounded parser inputs & Four parser harnesses and their common input helper \\
-2 & File boundaries & Private writes and command-line output \\
-2 & Game fixtures & Bonus fixture files and gameplay pixel comparisons \\
-1 & Reactivation & Attract screenshots with software rendering and sound disabled \\
-\bottomrule
-\end{tabularx}
+	\begin{tabularx}{\linewidth}{@{}r l X@{}}
+		\toprule
+		Gain & Mechanism             & Evidence in the December inventory                             \\
+		\midrule
+		5    & Bounded parser inputs & Four parser harnesses and their common input helper            \\
+		2    & File boundaries       & Private writes and command-line output                         \\
+		2    & Game fixtures         & Bonus fixture files and gameplay pixel comparisons             \\
+		1    & Reactivation          & Attract screenshots with software rendering and sound disabled \\
+		\bottomrule
+	\end{tabularx}
 \end{center}
 
 \paragraph{Issue history.}
@@ -88,18 +81,16 @@ out of 261. The export at \code{659c717} contains \StudyFirstClosed{} closed out
 unique IDs. The report merge, \code{90e6059}, retains those counts.
 Two days after the cutoff, PR~\#235 documented a machine with 263 local
 records against 296 in Git. Importing the 33 missing records restored
-that machine's history. This establishes a mechanism for divergence.
-It does not identify which 35 records were absent from the earlier tally.
+that machine's history. The identities of the 35 records absent from the
+earlier tally could not be established.
 
 We therefore matched IDs between the committed exports. All \StudyFirstClosed{} closed
 issues were closed at both endpoints. Of \StudyFirstOpen{} open in September, \StudyRetired{} closed,
 \StudyStillOpen{} stayed open and one was deferred. Of \StudyAdditional{} additional records, \StudyNewClosed{} were
 closed by December, four were open and one deferred. The increase in
 closed records is $\StudyRetired+\StudyNewClosed=\StudyChangeClosed$. Only \StudyRetired{} represent retirement of the
-September backlog. Endpoint matching cannot reveal every temporary
-reopening: PR~\#268 supplies a concrete example in the shake investigation.
+September backlog. Endpoint matching omits intermediate status changes.
 
-\paragraph{What a day measures.}
+\paragraph{Author dates.}
 The \StudyFollowup{} later merge commits have \StudyExtraDates{} distinct author dates. Nineteen share
-19 December. Dividing PRs by those dates would treat a batch of merges
-as a timed work session. No such interpretation is used here.
+19 December. Author dates do not measure working time.

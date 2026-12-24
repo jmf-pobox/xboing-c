@@ -1,0 +1,53 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{xboing-doc}
+\input{metrics.tex}
+\input{study/comparison.tex}
+\begin{document}
+\input{study/cohorts.tex}
+\clearpage
+\section{Changes by directory and review account}
+For each of the \StudyFollowup{} follow-up merges the collector compares
+the merged tree with its first parent. Each directory contributes at most
+one count per merge. A single merge can change several directories.
+
+\begin{figure}[htbp]
+	\centering
+	\begin{tikzpicture}[x=0.21cm,y=0.64cm,font=\small]
+		\foreach \row/\amount/\name in \StudyPaths {
+			\node[anchor=east] at (-1,-\row) {\name};
+			\fill[blue!65!black] (0,-\row+0.21) rectangle (\amount,-\row-0.21);
+			\node[anchor=west] at (\amount,-\row) {\amount};
+		}
+	\end{tikzpicture}
+	\caption{Directory changes across \StudyFollowup{} merges. Counts
+		overlap. A change to a test and its implementation contributes to both.
+		Root files such as the Makefile fall outside these eight directories.}
+	\label{fig:paths}
+\end{figure}
+
+\begin{table}[htbp]
+	\centering\small
+	\caption{PRs with a review from each named account. A PR can have several.
+		The last column counts PRs without a review from any of these three accounts.}
+	\label{tab:reviews}
+	\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+		\toprule
+		PR interval & Merged & Copilot & Cursor & Qodo & None of these \\
+		\midrule
+		\StudyReviewRows
+		\bottomrule
+	\end{tabular*}
+\end{table}
+
+
+The review extract counts each named GitHub account once per pull request
+if it submitted a review by merge time. The extract excludes issue comments
+and local reviews. Review activity does not establish approval of the
+final revision, human effort or code authorship.
+
+The mission ledger contained \StudyFirstLedger{} entries in September and
+\StudyLastLedger{} in December. Of the \StudyFollowup{} follow-up commits,
+\StudyClaude{} contained a Claude co-author marker. Neither count measures
+the proportion of code written by agents. The records contain no complete
+series of human work hours, model costs or unmerged changes.
+\end{document}

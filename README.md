@@ -105,7 +105,7 @@ This is an incremental modernization, not a rewrite. The 1996 Xlib sources stay 
 
 For deeper detail:
 
-- [Modernization case study (PDF)](docs/MODERNIZATION_CASE_STUDY.pdf) — the port through December 2026, including agent reviews, gameplay verification and production releases. See the [LaTeX source](docs/MODERNIZATION_CASE_STUDY.tex) and [reproducible measurements](docs/study/README.md). Build with `make docs-pdf`.
+- [AI-Assisted Software Modernization: XBoing II (PDF)](docs/MODERNIZATION_CASE_STUDY.pdf) — test scaffolding, pure C module extraction, AI-assisted implementation, independent verification and release results. See the [LaTeX source](docs/MODERNIZATION_CASE_STUDY.tex) and [supporting measurements](docs/study/README.md). Build with `make docs-pdf`.
 - [`docs/SPECIFICATION.md`](docs/SPECIFICATION.md) — full technical spec of the original game's 16 subsystems.
 - [`docs/ARCHITECTURE_MODERN.tex`](docs/ARCHITECTURE_MODERN.tex) — from-to architectural changes and the modern codebase architecture.
 - [`docs/INTEGRATION_ROADMAP.md`](docs/INTEGRATION_ROADMAP.md) — phase-by-phase port plan.
