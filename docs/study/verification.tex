@@ -420,51 +420,43 @@ Homebrew tap update is separate. Completion of all three operations
 must be checked independently.
 
 \clearpage
-\section{Application to batch processing}
+\section{Acceptance criteria and limitations}
 
-\subsection{Example: invoice adjustments}
-The following example applies the same test design to a hypothetical
-batch invoicing system. The input amount is 100.00. The two adjustments
-are a fixed reduction of 10.00 and a discount of 20\%.
+\subsection{Verification by component}
+Each test configuration covers a specific dependency or interface.
+The following checks apply to the corresponding changes in XBoing.
 
 \begin{center}\small
-	\begin{tabularx}{\linewidth}{@{}Xrr@{}}
+	\begin{tabularx}{\linewidth}{@{}p{3.2cm}XX@{}}
 		\toprule
-		Adjustments       & Fixed amount first & Percentage first \\
+		Change               & Required comparison                                                 & Additional check                                                                                                   \\
 		\midrule
-		Neither           & 100.00             & 100.00           \\
-		Fixed amount only & 90.00              & 90.00            \\
-		Percentage only   & 80.00              & 80.00            \\
-		Both              & 72.00              & 70.00            \\
+		Function extraction  & Original and replacement results for identical inputs.              & Change one branch condition in a temporary copy and verify that the test detects the difference.                   \\
+		State ownership      & State before and after each operation, including callback counts.   & Repeat initialization with previously populated state.                                                             \\
+		Platform replacement & Compare output at specified simulation ticks.                       & Verify that unaffected regions and event counts remain unchanged.                                                  \\
+		Persistent storage   & Compare saved values with the state restored by a separate process. & Check invalid input, file permissions and preservation of existing records.                                        \\
+		Distribution         & Install the published package on each target platform.              & Upgrade an existing installation and verify the downloaded artifact against its signed provenance where available. \\
 		\bottomrule
 	\end{tabularx}
 \end{center}
 
-As in the multiplier test, the input containing both conditions is the
-only one that distinguishes the two rules. The required order must be
-confirmed from an accepted posting or an approved business rule. Rounding
-precision and the effective date of any policy change must be specified
-separately.
+\subsection{Test environment limitations}
+The keyboard sanitizer test exceeded its 30-second CTest timeout under
+CPU contention. A direct run took 30.28 seconds. Other runs completed
+in 8--21 seconds. The X11 capture suite also recorded intermittent SDL
+initialization failures. Subsequent runs passed all ten capture cases.
+The causes remained unresolved at the December cutoff. These failures
+are tracked separately from differences in game output.
 
-\subsection{Migration procedure}
-\begin{enumerate}
-	\item Retain a sanitized input file, the accepted postings and the
-	      rejection report from a closed period. Record the program version,
-	      configuration and scheduler account.
-	\item Run the existing parser with a disposable output destination.
-	      Compare field values, record counts, signs and decimal scale.
-	\item Extract the adjustment calculation into a function with explicit
-	      inputs and rounding rules. Test the four combinations above, credit
-	      amounts, zero amounts and rounding boundaries.
-	\item Execute both implementations against the same input. Compare
-	      records by business key before comparing totals. Check missing keys,
-	      duplicate keys and rejected records. Only one process should write to
-	      the live destination.
-	\item Interrupt a test run after a write and restart it with the same
-	      batch identifier. Verify that each accepted record has one posting and
-	      that the next input position matches an uninterrupted run.
-	\item Install the candidate package in a test environment with the
-	      scheduler's permissions and directory layout. Confirm that the receiving
-	      system accepts the output. Verify restoration of the prior executable
-	      and data from a backup before enabling production writes.
-\end{enumerate}
+\subsection{Release limitations}
+The public GitHub release can contain a Debian package without its
+attestation if provenance generation fails. The signed APT repository
+requires provenance verification before publication. The public Homebrew
+tap was tested directly on Linux x86-64. The other four prebuilt packages
+were installed and tested from their local archives on the corresponding
+build runners.
+
+The upgrade tests verified forward installation and score preservation.
+They did not establish that a previous executable can read every file
+written by a later version. A rollback procedure must account for both
+the executable and the persisted data format.

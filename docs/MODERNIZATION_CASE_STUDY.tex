@@ -9,7 +9,7 @@
 \begin{document}
 \sloppy
 \input{study/implementation.tex}
-\input{study/followup.tex}
+\input{study/verification.tex}
 \clearpage
 \appendix
 \input{study/reproduction.tex}
@@ -22,21 +22,21 @@ links to a representative change.
 % The index test checks that the inclusive ranges match every follow-up merge.
 \newcommand{\StudyRange}[3]{\href{https://github.com/jmf-pobox/xboing-c/pull/#3}{#1--#2} & \the\numexpr#2-#1+1\relax}
 \begin{center}\small
-\begin{tabularx}{\linewidth}{@{}lrX@{}}
-\toprule
-PRs & Count & Work included \\
-\midrule
-\StudyRange{229}{235}{233} & September study, first Homebrew bottles, release repairs and tracker import. \\
-\StudyRange{236}{237}{236} & October reconciliation of completed work. \\
-\StudyRange{238}{246}{244} & November scanner fixes, runner changes, review policy and SDL discovery. \\
-\StudyRange{248}{252}{251} & December tooling, notifications, scanner separation and workflow permissions. \\
-\StudyRange{253}{261}{254} & File safety, fixture isolation, build provenance and reliability. \\
-\StudyRange{262}{270}{266} & Releases 1.0.13 through 2.5.2, APT, frame delays, tracker audit and platform floor. \\
-\StudyRange{271}{275}{275} & Rendering, Nix, OpenCode, scanner identity and game automation. \\
-\StudyRange{276}{285}{276} & Security, reliability, archive configuration and verification. \\
-\StudyRange{286}{288}{286} & Release 2.5.3, public installation checks and documentation. \\
-\bottomrule
-\end{tabularx}
+	\begin{tabularx}{\linewidth}{@{}lrX@{}}
+		\toprule
+		PRs                        & Count                                                                               & Work included \\
+		\midrule
+		\StudyRange{229}{235}{233} & September study, first Homebrew bottles, release repairs and tracker import.                        \\
+		\StudyRange{236}{237}{236} & October reconciliation of completed work.                                                           \\
+		\StudyRange{238}{246}{244} & November scanner fixes, runner changes, review policy and SDL discovery.                            \\
+		\StudyRange{248}{252}{251} & December tooling, notifications, scanner separation and workflow permissions.                       \\
+		\StudyRange{253}{261}{254} & File safety, fixture isolation, build provenance and reliability.                                   \\
+		\StudyRange{262}{270}{266} & Releases 1.0.13 through 2.5.2, APT, frame delays, tracker audit and platform floor.                 \\
+		\StudyRange{271}{275}{275} & Rendering, Nix, OpenCode, scanner identity and game automation.                                     \\
+		\StudyRange{276}{285}{276} & Security, reliability, archive configuration and verification.                                      \\
+		\StudyRange{286}{288}{286} & Release 2.5.3, public installation checks and documentation.                                        \\
+		\bottomrule
+	\end{tabularx}
 \end{center}
 
 
