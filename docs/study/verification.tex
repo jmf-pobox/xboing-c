@@ -71,10 +71,13 @@ The required invariant at bonus entry is
 \[
 	\mathrm{inBonus}\ \Rightarrow\ \mathrm{displayedAmmo}=\mathrm{bonusAmmo}.
 \]
-The corrected renderer reads the stored count without a cap or a separate
-unlimited case. All 45 reachable states of the corrected bounded model
-satisfied the property. The C tests separately check the value 21 and
-agreement with the bonus calculation (\adref{063}).
+The \code{Gun} schema includes this condition. Operations using
+$\Delta\mathrm{Gun}$ constrain both the initial and resulting states.
+The 45 states visited by ProB therefore describe the constrained model.
+The search excludes violations by construction and cannot independently
+verify the condition. The corrected renderer reads the stored count
+without a cap or a separate unlimited case. C regression tests check the
+value 21 and agreement with the bonus calculation (\adref{063}).
 
 \subsection{Screen transitions}
 The screen model covered three independent conditions. The counts below
