@@ -168,26 +168,46 @@ implementation stores it in the score object.
 
 \code{score\_system\_set} initializes the score and threshold without
 issuing an award. \code{score\_system\_add} updates the score, compares
-the thresholds and invokes the extra-life callback on an increase. A test
-callback counted the awards in the following sequence.
+the thresholds and invokes the extra-life callback on an increase.
+The table reports a standalone test of both functions. The fourth operation
+sets the score directly to simulate restoration; it does not read a file.
 
 \begin{center}\small
 	\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
 		\toprule
-		Operation             & Score   & Threshold & Cumulative awards \\
+		Operation          & Score   & Threshold & Cumulative awards \\
 		\midrule
-		Initialize            & 99,999  & 0         & 0                 \\
-		Add one point         & 100,000 & 1         & 1                 \\
-		Add one point         & 100,001 & 1         & 1                 \\
-		Restore a saved score & 150,000 & 1         & 1                 \\
-		Add 50,000 points     & 200,000 & 2         & 2                 \\
+		Initialize         & 99,999  & 0         & 0                 \\
+		Add one point      & 100,000 & 1         & 1                 \\
+		Add one point      & 100,001 & 1         & 1                 \\
+		Set restored value & 150,000 & 1         & 1                 \\
+		Add 50,000 points  & 200,000 & 2         & 2                 \\
 		\bottomrule
 	\end{tabularx}
 \end{center}
 
-Separating initialization from incremental updates prevents the restoration
-of a saved score from repeating an award. The same distinction applies to
-loading an existing order and issuing a new shipment request.
+The following program checks the cumulative callback count after each
+operation. Compile with \code{cc -Iinclude probe.c src/score\_system.c
+	src/score\_logic.c -o probe} and run \code{./probe}.
+
+\begin{lstlisting}[language=C,numbers=none,basicstyle=\ttfamily\footnotesize]
+#include <assert.h>
+#include <stddef.h>
+#include "score_system.h"
+static void award(u_long score, void *p) { (void)score; ++*(int *)p; }
+int main(void) {
+    int n = 0;
+    score_system_callbacks_t cb = { .on_extra_life = award };
+    score_system_t *s = score_system_create(&cb, &n, NULL);
+    assert(s);
+    score_system_set(s, 99999);       assert(n == 0);
+    score_system_add(s, 1, NULL);     assert(n == 1);
+    score_system_add(s, 1, NULL);     assert(n == 1);
+    score_system_set(s, 150000);      assert(n == 1);
+    score_system_add(s, 50000, NULL); assert(n == 2);
+    score_system_destroy(s);
+}
+\end{lstlisting}
 
 \subsection{Ball physics}
 The ball module owns the array of balls and their movement states. The
