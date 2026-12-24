@@ -92,5 +92,5 @@ Recommended order after this doc:
 Reference material, as needed:
 
 - [docs/SPECIFICATION.md](docs/SPECIFICATION.md) — technical spec of the original game's 16 subsystems
-- [Modernizing a 30-year-old system with AI](docs/MODERNIZATION_CASE_STUDY.pdf) — test scaffolding, pure C extraction, agent assignments and release checks
+- [docs/MODERNIZATION_CASE_STUDY.tex](docs/MODERNIZATION_CASE_STUDY.tex) — modernization case study: method, tooling, outcomes
 - [docs/DESIGN.md](docs/DESIGN.md) — architecture decision records
